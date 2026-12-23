@@ -53,19 +53,19 @@ Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. S
 
 Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wecker, weil Apple das einer Web-App nicht erlaubt.
 
-## 4. Claude
-
-**Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App. Rezepte und Einkaufsliste sind dann eingetragen. Für den bisherigen Essensplan: Öffne ihn im Claude-Chat, füge den Auftrag aus der App dazu und bitte Claude, den Plan in dieser Form auszugeben.
-
-**Direkte Verbindung (Versuch):** Auf derselben Seite steht eine Adresse für einen eigenen Konnektor in claude.ai. Damit könnte Claude eure Termine und Listen selbst lesen und ergänzen. Ob claude.ai sie annimmt, ist nicht erprobt. Googles Antwort läuft über eine Umleitung, die manche Programme ablehnen.
-
-### Felder in den Kalender ziehen
+## 4. Felder in den Kalender ziehen
 
 Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
 
 Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
 
-## 5. Geld und Budget
+## 5. Claude
+
+**Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App. Rezepte und Einkaufsliste sind dann eingetragen. Für den bisherigen Essensplan: Öffne ihn im Claude-Chat, füge den Auftrag aus der App dazu und bitte Claude, den Plan in dieser Form auszugeben.
+
+**Direkte Verbindung (Versuch):** Auf derselben Seite steht eine Adresse für einen eigenen Konnektor in claude.ai. Damit könnte Claude eure Termine und Listen selbst lesen und ergänzen. Ob claude.ai sie annimmt, ist nicht erprobt. Googles Antwort läuft über eine Umleitung, die manche Programme ablehnen.
+
+## 6. Geld und Budget
 
 Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 
@@ -76,7 +76,7 @@ Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 
 Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
 
-## 6. Was ist wo gespeichert?
+## 7. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
@@ -90,7 +90,7 @@ Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten 
 
 Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 7. Wie genau ist das?
+## 8. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.
