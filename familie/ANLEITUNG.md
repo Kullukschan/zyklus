@@ -92,10 +92,10 @@ Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon 
 
 Unter **Mehr**, **Arbeitszeit**:
 
-1. **Arbeitsorte eintragen:** deine erste Tätigkeitsstätte und dein Zuhause. Tippe auf **Ich bin gerade hier**, wenn du dort bist. Ab dann erkennt die App den Ort.
+1. **Tätigkeitsstätten und Zuhause** aufklappen und eintragen, so viele du brauchst. Je Arbeitsverhältnis gibt es höchstens eine **erste** Tätigkeitsstätte, bei einem zweiten Arbeitgeber legst du noch eine an. Alle anderen festen Einsatzorte sind **weitere** und zählen für die Steuer als auswärts. Tippe auf **Ich bin gerade hier**, wenn du dort bist. Ab dann erkennt die App den Ort.
    Bist du nicht dort, füge stattdessen die Koordinaten aus Google Maps ein.
    **Umzug oder neue Stelle:** den Ort antippen und ändern. Schon eingetragene Arbeitstage behalten Ort und Kilometer. Zieht dein Zuhause um, fragt die App nach dem neuen Arbeitsweg.
-2. **Arbeit beginnen** und **Beenden**, auch auf der Seite **Heute**. Die App trägt den Ort selbst ein. Bist du woanders, fragt sie nach Ort, Anlass und Kilometern.
+2. **Arbeit beginnen** und **Beenden**, auch auf der Seite **Heute**. Die App trägt den Ort selbst ein. Bist du woanders, fragt sie nach Ort, Anlass und Kilometern. Mit **Als Tätigkeitsstätte merken** kennt sie den Ort beim nächsten Mal.
 3. **Vergessen?** Mit **Nachtragen** geht es auch später.
 4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).
 
@@ -106,7 +106,7 @@ Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den übli
 Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Die App liest nur, deine Dateien bleiben unverändert.
 
 - **Fertige Importdatei (.json):** Datei auswählen, Vorschau prüfen, eintragen.
-- **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
+- **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu, auch direkt deinen Tätigkeitsstätten. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
 - **IT-Protokolle** (Text oder JSON): auch viele Dateien auf einmal.
 - **Andere Dokumentation in Claude:** **Auftrag kopieren**, im passenden Claude-Projekt einfügen, die Antwort in der App einfügen.
 

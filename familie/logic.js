@@ -497,12 +497,12 @@
   function commute(km, year) { const k = Math.floor(+km || 0); return year >= 2026 ? k * 38 : Math.min(k, 20) * 30 + Math.max(0, k - 20) * 38; }
   /** Jahresübersicht einer Person: Tage und überschlagene Pauschalen */
   function workYear(list, year) {
-    const D = {}, r = { min: 0, days: 0, erste: 0, ersteC: 0, noKm: 0, home: 0, homeAll: 0, homeC: 0, aus: 0, km: 0, kmC: 0, meal: 0, mealC: 0, extra: 0 };
+    const D = {}, r = { min: 0, days: 0, erste: 0, ersteC: 0, noKm: 0, home: 0, homeAll: 0, homeC: 0, aus: 0, km: 0, kmC: 0, meal: 0, mealC: 0, extra: 0, multi: 0 };
     (list || []).filter(w => (w.b || w.min != null) && w.d.slice(0, 4) === String(year)).forEach(w => { (D[w.d] = D[w.d] || []).push(w); });
     Object.keys(D).forEach(d => {
       const W = D[d], sum = k => W.filter(w => !k || w.kind === k).reduce((a, w) => a + workMin(w), 0), tot = sum(), h = sum("home"), E = W.filter(w => w.kind === "erste"), A = W.filter(w => w.kind === "aus");
       r.days++; r.min += tot;
-      if (E.length) { r.erste++; const km = Math.max(...E.map(w => +w.km || 0)); if (km) r.ersteC += commute(km, year); else r.noKm++; if (E.some(w => w.extra)) r.extra++; }
+      if (E.length) { r.erste++; const km = Math.max(...E.map(w => +w.km || 0)); if (km) r.ersteC += commute(km, year); else r.noKm++; if (E.some(w => w.extra)) r.extra++; if (new Set(E.map(w => +w.km || 0).filter(Boolean)).size > 1) r.multi++; }
       // Homeoffice: überwiegend zu Hause und nicht im Betrieb, oder dort fehlt dauerhaft ein eigener Arbeitsplatz
       if (W.some(w => w.kind === "home")) { r.homeAll++; if (W.some(w => w.kind === "home" && w.nd) || (!E.length && (h * 2 > tot || W.every(w => w.kind === "home")))) r.home++; }
       if (A.length) { r.aus++; A.forEach(w => { if (w.auto) r.km += +w.km || 0; }); if (A.some(w => w.h8)) r.meal++; }

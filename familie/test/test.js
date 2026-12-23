@@ -197,3 +197,11 @@ test("Import: Tagesprotokolle, Steuer-Markierungen und JSON", () => {
   A.equal(I.fromText("Hallo", io), null); const f = I.fresh(r.work, [r.work[0]], I.wKey); A.equal(f.length, 4);
   A.equal(L.workYear(c.work.map(w => Object.assign(w, { nd: w.kind === "home" })), 2026).home, 1);
 });
+test("Mehrere Tätigkeitsstätten: Zuordnung im Import und längster Weg", () => {
+  const places = [{ id: "a", n: "Schule Nord", kind: "erste", km: 12, job: "Unterricht" }, { id: "b", n: "Verein", kind: "erste", km: 30 }, { id: "c", n: "Schule Süd", kind: "aus", km: 18, auto: true }], o = { who: "p1", places, defKind: "erste", head: 0, map: ["d", "a", "b", "ort"] };
+  const R = [["Datum", "Beginn", "Ende", "Ort"], ["2026-10-05", "08:00", "10:00", "schule nord"], ["2026-10-05", "11:00", "12:00", "Raum 7"], ["2026-10-05", "14:00", "15:00", "Verein"], ["2026-10-06", "08:00", "10:00", "Schule Süd"], ["2026-10-07", "08:00", "10:00", "Aula"]];
+  const r = I.convert(R, Object.assign({}, o, { kinds: { "Raum 7": "p:a", Aula: "p:c" } }));
+  A.deepEqual(r.work.map(w => [w.kind, w.ort, w.km, w.auto, w.job, w.note]), [["erste", "schule nord", 12, false, "Unterricht", ""], ["erste", "Schule Nord", 12, false, "Unterricht", "Raum 7"], ["erste", "Verein", 30, false, "", ""], ["aus", "Schule Süd", 18, true, "", ""], ["aus", "Schule Süd", 18, true, "", "Aula"]]);
+  const y = L.workYear(r.work, 2026); A.deepEqual([y.erste, y.ersteC, y.multi, y.aus, y.kmC], [1, 30 * 38, 1, 2, 1080]);
+  const p = I.fromText("IT-Einsätze am Montag, 05.10.2026\n• 08:00–09:00 Uhr (1 Std.), Schule Süd: Test.", o); A.deepEqual([p.work[0].kind, p.work[0].km], ["aus", 18]);
+});
