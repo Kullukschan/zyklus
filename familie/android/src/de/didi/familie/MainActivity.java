@@ -46,6 +46,11 @@ public class MainActivity extends Activity {
         web = new WebView(this); WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(true);
         web.setWebViewClient(new WebViewClient() {
+            // Android beendet die Anzeige bei knappem Speicher. Ohne diese Behandlung würde die ganze App samt Schlafmessung enden.
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                if (v == web) { drop(); long now = android.os.SystemClock.elapsedRealtime(); if (visible && now - gone > 10000) { gone = now; recreate(); } else finish(); }
+                return true;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return HOST.equals(r.getUrl().getHost()) ? local(r) : null; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (HOST.equals(r.getUrl().getHost())) return false; view(r.getUrl()); return true; }
         });
@@ -82,10 +87,12 @@ public class MainActivity extends Activity {
     private void js(String what, JSONObject o) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__onNative&&window.__onNative(" + JSONObject.quote(what) + "," + (o == null ? "null" : o.toString().replace("\u2028", "").replace("\u2029", "")) + ")", null); }); }
     private void msg(String what, String t) { try { js(what, new JSONObject().put("msg", t)); } catch (Exception ignored) { } }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.__onResume&&window.__onResume()", null); }
-    @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { WebView w = web; web = null; if (w != null) { ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); } super.onDestroy(); }
-    @Override public void onBackPressed() { web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
+    private boolean visible; private static long gone = -10000;
+    private void drop() { WebView w = web; web = null; if (w == null) return; ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); }
+    @Override protected void onResume() { super.onResume(); visible = true; if (web == null) return; web.onResume(); web.evaluateJavascript("window.__onResume&&window.__onResume()", null); }
+    @Override protected void onPause() { visible = false; if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { drop(); super.onDestroy(); }
+    @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
     @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_FILE && chooser != null) { chooser.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); chooser = null; } }
 
     private boolean ask(int code, String... ps) { List<String> l = new ArrayList<>(); for (String p : ps) if (!Steps.has(this, p)) l.add(p); if (l.isEmpty()) return false; requestPermissions(l.toArray(new String[0]), code); return true; }
@@ -99,7 +106,7 @@ public class MainActivity extends Activity {
         if (!ok) { msg("sleep", "Der Wecker konnte nicht gestellt werden. Erlaube „Wecker und Erinnerungen“ in den App-Einstellungen."); return; }
         if (!Steps.has(this, Manifest.permission.RECORD_AUDIO)) { msg("sleep", wake > 0 ? "Ohne Mikrofon läuft keine Messung. Der Wecker ist aber gestellt." : "Ohne Mikrofon läuft keine Messung."); return; }
         try { startForegroundService(new Intent(this, SleepService.class).setAction("start").putExtra("win", o.optInt("win")).putExtra("snore", o.optBoolean("snore", true))); } catch (Exception e) { msg("sleep", "Die Messung konnte nicht starten." + (wake > 0 ? " Der Wecker ist gestellt." : "")); return; }
-        web.postDelayed(() -> { if (SleepService.running == null) msg("sleep", "Die Messung konnte nicht starten."); else msg("sleep", "Gute Nacht"); }, 900);
+        getWindow().getDecorView().postDelayed(() -> { if (SleepService.running == null) msg("sleep", "Die Messung konnte nicht starten."); else msg("sleep", "Gute Nacht"); }, 900);
     }
     private void steps2() {
         // erst Health Connect, danach der Sensor als Ersatz
