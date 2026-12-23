@@ -85,3 +85,22 @@ test("Zugang für Claude", () => {
   const u = JSON.parse(tool("uebersicht", { tage: 60 }).content[0].text); A.equal(u.essen.length, 1); A.equal(u.essen[0].titel, "Eintopf"); A.equal(u.einkaufsliste[0].menge, "4 Stange"); A.equal(u.termine.length, 1); A.ok(!JSON.stringify(u).includes("GEHEIM"));
   tool("abhaken", { id: u.einkaufsliste[0].id }); A.equal(JSON.parse(tool("uebersicht", {}).content[0].text).einkaufsliste.length, 0);
 });
+test("Geld: Beträge, feste Posten, Budgets, Sparziele", () => {
+  A.deepEqual(["1.234,56 €", "12,5", "12.50", "1.200", "0", "abc", "-5", "12,345"].map(L.cents), [123456, 1250, 1250, 120000, 0, null, null, null]);
+  A.deepEqual([L.euro(123456), L.euro(-5), L.euro(0), L.euro(123456, true), L.euro(100000000)], ["1.234,56 €", "−0,05 €", "0,00 €", "1.235 €", "1.000.000,00 €"]);
+  A.deepEqual(L.parseSpend("12,50 Rewe"), { c: 1250, t: "Rewe", cat: "Lebensmittel" }); A.deepEqual(L.parseSpend("Kino 9 €"), { c: 900, t: "Kino", cat: "Freizeit" }); A.equal(L.parseSpend("7,20").c, 720); A.equal(L.parseSpend("Rewe"), null); A.equal(L.parseSpend("0 Rewe"), null);
+  A.equal(L.parseSpend("5 Rewe", [{ t: "rewe", d: "2026-01-01", cat: "Kinder" }]).cat, "Kinder"); // früher gewählte Kategorie gilt weiter
+  const y = { id: "b", t: "Kfz", c: 40000, cat: "Versicherungen", every: 12, due: "2025-12-31" };
+  A.equal(L.billDay(y, "2026-12"), "2026-12-31"); A.equal(L.billDay(y, "2026-11"), null); A.equal(L.billDay(y, "2024-12"), null);
+  A.equal(L.billDay({ every: 1, due: "2026-01-31" }, "2026-02"), "2026-02-28"); A.equal(L.billDay({ every: 1, due: "2026-01-31", end: "2026-02-10" }, "2026-02"), null); A.equal(L.mAdd("2026-12", 1), "2027-01"); A.equal(L.mAdd("2026-01", -1), "2025-12");
+  const ctx = { today: "2026-12-23", events: [], bills: [y, { id: "g", t: "Gehalt", c: 200000, in: true, cat: "Einnahme", every: 1, due: "2026-01-01" }], money: [{ id: "1", d: "2026-12-02", c: 47000, cat: "Lebensmittel" }, { id: "2", d: "2026-11-30", c: 999, cat: "Lebensmittel" }, { id: "3", d: "2026-12-05", c: 1000, cat: "Sparen", goal: "z" }], budgets: [{ cat: "Lebensmittel", c: 50000 }] };
+  const m = L.money(ctx, "2026-12"); A.deepEqual([m.in, m.out, m.soon, m.left, m.days, m.budgets[0].used], [200000, 88000, 40000, 112000, 9, 47000]);
+  const h = L.hints(ctx).filter(x => x.k === "money").map(x => x.title); A.deepEqual(h.sort(), ["Budget für Lebensmittel fast aufgebraucht", "Kfz wird bald fällig"]);
+  A.deepEqual(L.goal({ id: "z", target: 10000, saved: 3000, by: "2027-03-01" }, ctx.money, "2026-12-23"), { saved: 4000, rest: 6000, per: 2000 });
+});
+test("Google-Teil: Geld wird abgeglichen, Claude sieht es nicht", () => {
+  const g = gas(); g.ctx.einrichten(); const t = g.props.token;
+  const r = g.call({ t, a: "sync", since: 0, ops: [["money", { d: "2026-12-23", c: 777, t: "Geheimladen", cat: "Sonstiges" }], ["bill", { t: "Miete", c: 1 }], ["budget", { cat: "Sonstiges", c: 1 }], ["goal", { t: "Rad", target: 1 }]].map((x, i) => ({ op: "put", id: "abcdefg" + i, type: x[0], data: x[1] })) });
+  A.equal(r.errors.length, 0); A.equal(r.items.filter(i => ["money", "bill", "budget", "goal"].includes(i.type)).length, 4);
+  A.doesNotMatch(JSON.stringify(g.ctx.mcpOne_({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "uebersicht", arguments: {} } })), /Geheimladen|Miete|Budget/);
+});

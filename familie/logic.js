@@ -170,6 +170,7 @@
         title: x.f.name + " seit " + ago(x.s.since) + " nicht gesehen",
         text: "Ihr wolltet euch etwa alle " + ago(x.every, true) + " sehen." + (slots.length ? " Gute freie Zeiten:" : " In den nächsten Wochen ist gerade kein Abend frei.") }));
 
+    H.push(...moneyHints(ctx));
     const late = (ctx.todos || []).filter(x => !x.done && x.due && x.due < t && (!x.who || !ctx.me || x.who === ctx.me));
     if (late.length) H.push({ k: "todo", pr: 5, title: late.length === 1 ? "Ein To-do ist überfällig" : late.length + " To-dos sind überfällig", text: late.slice(0, 3).map(x => x.title).join(", ") + (late.length > 3 ? " …" : "") });
 
@@ -242,6 +243,55 @@
     return { meals, shop, bad };
   }
 
+  // ---------------------------------------------------------------- Geld (Beträge in Cent)
+  const CATS = ["Lebensmittel", "Wohnen", "Drogerie & Haushalt", "Auto & Bahn", "Kinder", "Gesundheit", "Kleidung", "Essen gehen", "Freizeit", "Urlaub", "Versicherungen", "Telefon & Abos", "Geschenke", "Sparen", "Sonstiges"];
+  const CATW = [["Lebensmittel", "rewe|edeka|lidl|aldi|penny|netto|kaufland|bäcker|markt|einkauf"], ["Drogerie & Haushalt", "dm|rossmann|müller|ikea|baumarkt|obi"], ["Auto & Bahn", "tank|aral|shell|bahn|ticket|parken|werkstatt|taxi|bus"], ["Essen gehen", "restaurant|café|cafe|eis|pizzeria|imbiss|döner|kantine"], ["Gesundheit", "apotheke|arzt|zahnarzt|brille"], ["Kinder", "kita|schule|spielzeug|windeln"], ["Kleidung", "schuhe|hose|jacke|kleidung"], ["Wohnen", "miete|strom|gas|heizung|nebenkosten"], ["Versicherungen", "versicherung|haftpflicht"], ["Telefon & Abos", "handy|internet|netflix|spotify|abo|telefon|rundfunk"], ["Freizeit", "kino|zoo|schwimmbad|buch|sport|verein"], ["Geschenke", "geschenk|blumen"], ["Urlaub", "hotel|flug|ferienwohnung"]];
+  /** "1.234,56 €", "12,5", "12.50" → Cent, sonst null */
+  function cents(s) {
+    let x = String(s == null ? "" : s).replace(/[\s€]/g, "");
+    if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(x)) x = x.replace(/\./g, "");
+    if (!/^\d{1,8}([.,]\d{1,2})?$/.test(x)) return null;
+    return Math.round(parseFloat(x.replace(",", ".")) * 100);
+  }
+  const euro = (c, short) => { const a = Math.abs(Math.round(c)), r = short && a >= 10000 ? Math.round(a / 100) * 100 : a; return (c < 0 && r ? "−" : "") + String(Math.floor(r / 100)).replace(/\B(?=(\d{3})+$)/g, ".") + (short && r % 100 === 0 ? "" : "," + String(r % 100).padStart(2, "0")) + " €"; };
+  const catOf = (text, old) => { const n = norm(text), o = (old || []).filter(x => !x.in && norm(x.t) === n).sort((a, b) => a.d < b.d ? 1 : -1)[0]; if (o) return o.cat; const w = n.split(/[^a-zäöüß0-9]+/), g = CATW.find(c => c[1].split("|").some(k => w.some(y => k.length < 5 ? y === k : y.includes(k)))); return g ? g[0] : "Sonstiges"; };
+  /** Schnelleingabe "12,50 Rewe" oder "Rewe 12,50" */
+  function parseSpend(s, old) {
+    s = String(s || "").trim().replace(/\s+/g, " "); const n = "(\\d[\\d.]*(?:,\\d{1,2})?)\\s*(?:€|euro)?";
+    let m = s.match(new RegExp("^" + n + "\\s+(.+)$", "i")), a = m && m[1], t = m && m[2];
+    if (!m) { m = s.match(new RegExp("^(.+?)\\s+" + n + "$", "i")); if (m) { a = m[2]; t = m[1]; } else { a = s.replace(/euro$/i, ""); t = ""; } }
+    const c = cents(a); return c ? { c, t: str(t, 120), cat: catOf(t, old) } : null;
+  }
+  const mAdd = (ym, n) => { const i = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + n; return Math.floor(i / 12) + "-" + String(i % 12 + 1).padStart(2, "0"); };
+  const mEnd = ym => addDays(mAdd(ym, 1) + "-01", -1);
+  /** Tag, an dem ein fester Posten in diesem Monat fällig ist, sonst null. Der 31. rutscht in kurzen Monaten auf den letzten Tag. */
+  function billDay(b, ym) {
+    const s = b.due.slice(0, 7), n = (+ym.slice(0, 4) - +s.slice(0, 4)) * 12 + +ym.slice(5, 7) - +s.slice(5, 7); if (n < 0 || n % (+b.every || 1)) return null;
+    const e = mEnd(ym), k = ym + "-" + b.due.slice(8); const d = k > e ? e : k; return b.end && d > b.end ? null : d;
+  }
+  function money(ctx, ym) {
+    const L = (ctx.money || []).filter(x => x.d.slice(0, 7) === ym).concat((ctx.bills || []).map(b => { const d = billDay(b, ym); return d && Object.assign({}, b, { d, bill: b.id }); }).filter(Boolean)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+    const r = { list: L, in: 0, out: 0, soon: 0, cat: {}, who: {} };
+    L.forEach(x => { if (x.in) { r.in += x.c; return; } r.out += x.c; if (x.d > ctx.today) r.soon += x.c; r.cat[x.cat] = (r.cat[x.cat] || 0) + x.c; if (x.who) r.who[x.who] = (r.who[x.who] || 0) + x.c; });
+    r.left = r.in - r.out; const e = mEnd(ym); r.days = ym === ctx.today.slice(0, 7) ? diff(ctx.today, e) + 1 : 0;
+    r.budgets = (ctx.budgets || []).map(b => ({ id: b.id, cat: b.cat, c: b.c, used: r.cat[b.cat] || 0 })).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat));
+    return r;
+  }
+  const billMonth = b => b.c / (+b.every || 1);
+  function goal(g, list, t) {
+    const saved = (g.saved || 0) + (list || []).filter(x => x.goal === g.id).reduce((a, x) => a + x.c, 0), rest = Math.max(0, g.target - saved);
+    const n = g.by ? Math.max(1, (+g.by.slice(0, 4) - +t.slice(0, 4)) * 12 + +g.by.slice(5, 7) - +t.slice(5, 7)) : 0;
+    return { saved, rest, per: n && rest ? Math.ceil(rest / n) : 0 };
+  }
+  function moneyHints(ctx) {
+    const H = [], t = ctx.today, ym = t.slice(0, 7), m = money(ctx, ym);
+    m.budgets.filter(b => b.used >= b.c * 0.9 && b.c > 0).forEach(b => { const o = b.used - b.c; H.push({ k: "money", pr: o > 0 ? 6 : 5, title: "Budget für " + b.cat + (o > 0 ? " überschritten" : o === 0 ? " aufgebraucht" : " fast aufgebraucht"), text: euro(b.used) + " von " + euro(b.c) + " in diesem Monat, feste Posten eingerechnet. " + (m.days === 1 ? "Heute ist der letzte Tag." : "Der Monat hat noch " + m.days + " Tage.") }); });
+    if (m.in && m.left < 0) H.push({ k: "money", pr: 7, title: "Diesen Monat reicht das Geld nicht ganz", text: "Mit allen festen Posten gebt ihr " + euro(-m.left) + " mehr aus, als an Einnahmen eingetragen ist." });
+    // große, seltene Rechnungen früh ankündigen
+    (ctx.bills || []).filter(b => !b.in && +b.every >= 3).forEach(b => { for (let i = 0; i < 2; i++) { const d = billDay(b, mAdd(ym, i)); if (d && d >= t && d <= addDays(t, 21)) { H.push({ k: "money", pr: 5, day: d, title: b.t + " wird bald fällig", text: euro(b.c) + " am " + wdm(d).replace(/\.$/, "") + "." }); break; } } });
+    return H;
+  }
+
   // ---------------------------------------------------------------- Schlaf
   /** epochs: [[zeit_ms, bewegung 0–10 (Sekunden mit Bewegung / 3), lautstärke_dB, schnarchen 0/1], ...] je 30 s. Grobe Schätzung, keine Medizin. */
   function sleepStats(epochs) {
@@ -270,6 +320,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm };
+    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

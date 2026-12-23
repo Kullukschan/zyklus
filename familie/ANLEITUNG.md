@@ -59,21 +59,32 @@ Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wec
 
 **Direkte Verbindung (Versuch):** Auf derselben Seite steht eine Adresse für einen eigenen Konnektor in claude.ai. Damit könnte Claude eure Termine und Listen selbst lesen und ergänzen. Ob claude.ai sie annimmt, ist nicht erprobt. Googles Antwort läuft über eine Umleitung, die manche Programme ablehnen.
 
-## 5. Was ist wo gespeichert?
+## 5. Geld und Budget
+
+Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
+
+1. **Feste Posten:** Gehalt, Miete, Strom, Versicherungen und Abos einmal eintragen. Sie zählen danach von selbst mit, auch Rechnungen, die nur alle paar Monate kommen.
+2. **Budgets festlegen:** zum Beispiel 600 Euro für Lebensmittel. Leere Felder heißen ohne Budget.
+3. **Ausgaben:** „12,50 Rewe“ eintippen genügt, die Kategorie wählt die App selbst. Tippe auf eine Buchung, um sie zu ändern.
+4. **Sparziele:** Ziel und Datum eintragen, die App rechnet aus, wie viel im Monat nötig ist.
+
+Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
+
+## 6. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
 | Termine | euer Google Kalender |
-| Einkauf, To-dos, Essen, Haushalt, Freunde | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Einkauf, To-dos, Essen, Haushalt, Freunde, Geld | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
 | Tonaufnahmen | nur auf dem Handy |
 
-Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt keine Gesundheitsdaten.
+Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge.
 
 Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 6. Wie genau ist das?
+## 7. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.

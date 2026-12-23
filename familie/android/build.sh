@@ -5,10 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${SDK:?SDK fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-familie}; OUT=${OUT:-out}; WEB=../..; BT=$SDK/android-15; JAR=$SDK/android-35/android.jar
-CODE=${CODE:-1}; NAME=${NAME:-1.0}
+CODE=${CODE:-2}; NAME=${NAME:-1.1}
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex,assets/web/familie}
 cp "$WEB"/{model.js,qrcode.js} "$OUT/assets/web/"
-cp ../{index.html,style.css,logic.js,demo.js,app.js,health.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
+cp ../{index.html,style.css,logic.js,demo.js,app.js,geld.js,health.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
 cp ../icon-512.png res/drawable/icon.png
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code "$CODE" --version-name "$NAME" -A "$OUT/assets" --java "$OUT/gen" -o "$OUT/base.apk" "$OUT/res.zip"

@@ -157,3 +157,8 @@ label.c small { display: block; }
 .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; z-index: 20; width: max-content; max-width: 90vw; }
 .demo { background: var(--acc); color: var(--accink); padding: 8px 16px; font-size: 14px; text-align: center; }
 .demo button { background: none; border: 0; text-decoration: underline; font-weight: 700; min-height: 32px; }
+
+/* Geld */
+.amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.amt.in { color: var(--ok); }
+#view .bars { font-variant-numeric: tabular-nums; }
