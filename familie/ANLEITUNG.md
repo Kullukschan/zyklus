@@ -101,6 +101,17 @@ Unter **Mehr**, **Arbeitszeit**:
 
 Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Markieren kannst du jede Ausgabe und jeden festen Posten im Feld **Steuer**, mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
 
+### Vorhandene Daten übernehmen
+
+Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Die App liest nur, deine Dateien bleiben unverändert.
+
+- **Fertige Importdatei (.json):** Datei auswählen, Vorschau prüfen, eintragen.
+- **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
+- **IT-Protokolle** (Text oder JSON): auch viele Dateien auf einmal.
+- **Andere Dokumentation in Claude:** **Auftrag kopieren**, im passenden Claude-Projekt einfügen, die Antwort in der App einfügen.
+
+Vor dem Eintragen siehst du alles, auch was die App nicht übernehmen konnte. Was mit gleichem Tag und gleicher Uhrzeit schon da ist, überspringt sie. Jeden Import kannst du im selben Fenster **rückgängig** machen. Nachnamen anderer Personen kürzt die App bei Protokollen auf den Anfangsbuchstaben, bei Excel-Tabellen nicht.
+
 ## 9. Was ist wo gespeichert?
 
 | Daten | Ort |

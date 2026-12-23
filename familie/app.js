@@ -26,6 +26,8 @@ function put(type, data, id) {
   id = id || data.id || uid(); const d = Object.assign({}, data); delete d.id;
   S.items[id] = { type, data: d }; queue({ op: "put", id, type, data: d }); return id;
 }
+/** viele Einträge auf einmal speichern oder löschen, mit nur einer Anzeige und einem Abgleich */
+function putMany(list) { list.forEach(o => { if (o.del) delete S.items[o.id]; else S.items[o.id] = { type: o.type, data: o.data }; }); const ids = new Set(list.map(o => o.id)); S.out = S.out.filter(x => !(x.op === "put" && ids.has(x.id) && !x.sent)).concat(list.map(o => o.del ? { op: "put", id: o.id, del: true } : { op: "put", id: o.id, type: o.type, data: o.data })); save(); render(); syncSoon(); }
 function del(id) { delete S.items[id]; queue({ op: "put", id, del: true }); }
 function queue(o) {
   // mehrere Änderungen am selben Eintrag zusammenfassen, außer sie sind schon unterwegs
@@ -71,7 +73,7 @@ async function sync(manual) {
     if (manual) toast(S.err, 5000);
   }
   busy = false; save(); render();
-  if (again) { again = false; syncSoon(200); }
+  if (again || (S.out.length && !S.err)) { again = false; syncSoon(200); } // große Importe gehen in mehreren Paketen
 }
 /** beim ersten Verbinden den Hauptkalender auswählen */
 function firstCals() {

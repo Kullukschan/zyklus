@@ -492,19 +492,19 @@
   function coords(s) { const m = /(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/.exec(String(s || "")); return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? { lat: +m[1], lon: +m[2] } : null; }
   const hmin = s => { const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
   /** Arbeitsminuten ohne Pause; über Mitternacht zählt weiter */
-  function workMin(w) { const a = hmin(w.a), b = hmin(w.b); if (a == null || b == null) return 0; return Math.max(0, (b < a ? b + 1440 : b) - a - (+w.pause || 0)); }
+  function workMin(w) { if (w.min != null) return +w.min || 0; const a = hmin(w.a), b = hmin(w.b); if (a == null || b == null) return 0; return Math.max(0, (b < a ? b + 1440 : b) - a - (+w.pause || 0)); }
   /** Pauschalen je Jahr in Cent. Quelle: EStG § 4 Abs. 5 Nr. 6c, § 9; Stand Dezember 2026 */
   function commute(km, year) { const k = Math.floor(+km || 0); return year >= 2026 ? k * 38 : Math.min(k, 20) * 30 + Math.max(0, k - 20) * 38; }
   /** Jahresübersicht einer Person: Tage und überschlagene Pauschalen */
   function workYear(list, year) {
     const D = {}, r = { min: 0, days: 0, erste: 0, ersteC: 0, noKm: 0, home: 0, homeAll: 0, homeC: 0, aus: 0, km: 0, kmC: 0, meal: 0, mealC: 0, extra: 0 };
-    (list || []).filter(w => w.b && w.d.slice(0, 4) === String(year)).forEach(w => { (D[w.d] = D[w.d] || []).push(w); });
+    (list || []).filter(w => (w.b || w.min != null) && w.d.slice(0, 4) === String(year)).forEach(w => { (D[w.d] = D[w.d] || []).push(w); });
     Object.keys(D).forEach(d => {
       const W = D[d], sum = k => W.filter(w => !k || w.kind === k).reduce((a, w) => a + workMin(w), 0), tot = sum(), h = sum("home"), E = W.filter(w => w.kind === "erste"), A = W.filter(w => w.kind === "aus");
       r.days++; r.min += tot;
       if (E.length) { r.erste++; const km = Math.max(...E.map(w => +w.km || 0)); if (km) r.ersteC += commute(km, year); else r.noKm++; if (E.some(w => w.extra)) r.extra++; }
       // Homeoffice: überwiegend zu Hause und nicht im Betrieb, oder dort fehlt dauerhaft ein eigener Arbeitsplatz
-      if (h) { r.homeAll++; if (W.some(w => w.kind === "home" && w.nd) || (h * 2 > tot && !E.length)) r.home++; }
+      if (W.some(w => w.kind === "home")) { r.homeAll++; if (W.some(w => w.kind === "home" && w.nd) || (!E.length && (h * 2 > tot || W.every(w => w.kind === "home")))) r.home++; }
       if (A.length) { r.aus++; A.forEach(w => { if (w.auto) r.km += +w.km || 0; }); if (A.some(w => w.h8)) r.meal++; }
     });
     r.homeC = Math.min(r.home, 210) * 600; r.kmC = Math.round(r.km * 30); r.mealC = r.meal * 1400; return r;

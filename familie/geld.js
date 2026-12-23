@@ -22,8 +22,8 @@ const taxRead = (d, inc) => inc || !d.tx ? { tx: inc ? null : "", txp: null, bl:
 function spendSheet(x0) {
   const x = x0 || { d: today(), c: null, t: "", cat: "Lebensmittel", who: S.me };
   form(x0 ? "Buchung ändern" : "Neue Ausgabe", `<div class="two">${amountField("c", x.c, "Betrag in Euro")}<label class="f">Datum<input type="date" name="d" required value="${esc(x.d)}"></label></div><label class="f">Text<input type="text" name="t" maxlength="120" value="${esc(x.t)}" placeholder="z. B. Rewe"></label>
-    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : taxFields(x)}`,
-    d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in; put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, x.goal ? {} : taxRead(d, inc)), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
+    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : taxFields(x)}${x.note ? `<label class="f">Notiz<textarea name="note" maxlength="1000" rows="2">${esc(x.note)}</textarea></label>` : ""}`,
+    d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in; put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, d.note == null ? {} : { note: d.note.trim() }, x.goal ? {} : taxRead(d, inc)), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
   const f = $("ff"); let own = !!x0; f.elements.cat.onchange = () => { own = true; }; f.elements.t.oninput = () => { if (!own && f.elements.t.value) f.elements.cat.value = L.catOf(f.elements.t.value, all("money")); };
   bindKind(); if (!x.goal) bindTax(!x0); if (!x0) f.elements.c.focus();
 }

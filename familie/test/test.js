@@ -170,3 +170,30 @@ test("Arbeitsorte: Koordinaten und Umzug", () => {
   A.deepEqual(L.coords("51.12345, 7.5432"), { lat: 51.12345, lon: 7.5432 }); A.deepEqual(L.coords("https://www.google.com/maps/@-33.8567,151.2152,17z"), { lat: -33.8567, lon: 151.2152 }); A.deepEqual(["Musterweg 5", "", "95.1234, 7.1234", "51,12345, 7,1"].map(L.coords), [null, null, null, null]);
   const w = (d, km) => ({ d, kind: "erste", a: "08:00", b: "13:00", pause: 0, km }); A.equal(L.workYear([w("2026-03-02", 14), w("2026-09-01", 30)], 2026).ersteC, 44 * 38);
 });
+const I = require("../import.js"), io = { who: "p1", places: [], defKind: "erste", defOrt: "Schule Nord", defKm: 12 };
+test("Import: Tabelle mit Datum nur in der ersten Zeile und Fortsetzungszeilen", () => {
+  const R = [["Datum", "Uhrzeit von", "Uhrzeit bis", "Dauer nach Abzug von Pausenzeiten", "Pause zwischendurch", "Ort", "Geräte", "Tätigkeit / Störung behoben", "Anmerkungen"],
+    ["2026-10-05", "08:00", "10:00", "01:45", "00:15", "A101", null, "Beamer geprüft", null], [null, null, null, null, null, "A102", null, "Kabel getauscht", "Ersatz bestellt"], [null, "19:00", "20:00", "01:00", null, "Homeoffice", null, "Plan erstellt", null],
+    ["6.10.", "07:30", "08:00", "00:30", null, null, null, "Drucker", null], ["2026-10-07", "09:00", "10:00", "01:00", null, "Gesamtes Haus", null, "WLAN", null], ["Summe", null, null, "04:15", null, null, null, null, null], ["2026-10-08", null, null, null, null, "Urlaub", null, null, null]];
+  const g = I.guess(R); A.deepEqual(g.map, ["d", "a", "b", "h", "pause", "ort", "", "job", "note"]);
+  const r = I.convert(R, Object.assign({}, io, g, { kinds: { [I.NOORT]: "home" } }));
+  A.deepEqual(r.work.map(w => [w.d, w.a, w.b, w.pause, w.kind, w.ort, w.job, L.workMin(w)]), [["2026-10-05", "08:00", "10:00", 15, "erste", "A101, A102", "Beamer geprüft; Kabel getauscht", 105], ["2026-10-05", "19:00", "20:00", 0, "home", "Homeoffice", "Plan erstellt", 60], ["2026-10-06", "07:30", "08:00", 0, "home", "Zu Hause", "Drucker", 30], ["2026-10-07", "09:00", "10:00", 0, "aus", "Gesamtes Haus", "WLAN", 60]]);
+  A.equal(r.unknown["Gesamtes Haus"].guess, ""); A.equal(r.work[0].note, "Ersatz bestellt"); A.equal(r.bad.length, 0); A.equal(r.empty, 2);
+});
+test("Import: Ausgaben, Minusbeträge und Zahlen aus Tabellen", () => {
+  A.deepEqual([I.day("3.2.26"), I.day("31.2.2026"), I.day(46000), I.day("5. März 2026")], ["2026-02-03", null, "2025-12-09", "2026-03-05"]); A.deepEqual([I.minutes("7:30"), I.minutes("7,5"), I.minutes("45", true), I.nmb("1.234,50 €")], [450, 450, 45, 1234.5]);
+  const R = I.parseCsv("Datum;Bezeichnung;Betrag;Kategorie;Beleg\n01.03.2026;Toner;-49,90;Arbeitsmittel;ja\n02.03.2026;\"Kurs; online\";-120;Fortbildung;offen\n03.03.2026;Rückgabe;20,00;;\n04.03.2026;Heft;abc;;"), r = I.convert(R, Object.assign({}, io, I.guess(R), { tag: true }));
+  A.deepEqual(r.money.map(m => [m.c, m.t, m.tx, m.bl]), [[2000, "Rückgabe", "Sonstiges", null], [4990, "Toner", "Arbeitsmittel", "ja"], [12000, "Kurs; online", "Fortbildung", null]]); A.equal(r.bad[0].why, "Betrag nicht lesbar");
+});
+test("Import: Tagesprotokolle, Steuer-Markierungen und JSON", () => {
+  const t = "IT-Einsätze am Mittwoch, 07.10.2026 – Kim Muster\n\n• 08:00–10:00 Uhr (1 Std. 30 Min., abzgl. 30 Min. Pause), Raum A101 (Labor): Mit Frau Beispiel: Beamer geprüft.\n• 11:00–12:00 Uhr (20 Min.), A102: Kabel.\n• 13:00–13:30 Uhr + 30 Min. (1 Std.), Schule: Rest.\n• 21:00–01:00 Uhr (4 Std.), Homeoffice: Plan.\n\nGesamtdauer: 6 Std. 50 Min.\n*\t08:00–10:00 Uhr\t*\t1 Std. 30 Min.\t*\tZiel: x\t*";
+  const r = I.fromText(t, io); A.deepEqual(r.work.map(w => [w.a, w.pause, L.workMin(w), w.kind, w.ort]), [["08:00", 30, 90, "erste", "A101 (Labor)"], ["11:00", 40, 20, "erste", "A102"], ["13:00", 0, 30, "erste", "Schule"], ["", 0, 30, "erste", "Schule"], ["21:00", 0, 240, "home", "Homeoffice"]]); A.equal(r.work[0].note, "Mit Frau B.: Beamer geprüft."); A.equal(r.work[0].job, "IT-Betreuung");
+  A.equal(I.join([r, I.fromText(t, io)]).work.length, 5);
+  const e = I.fromText("IT-Einsätze am Montag, 12.10.2026\n\nEintrag 1\nUhrzeit: 04:10–05:55\nEinsatzort: Zu Hause\nAufgabe: Liste erstellt\n\nEintrag 2\nUhrzeit: 06:20 – offen\nEinsatzort: Zu Hause\nAufgabe: Mails", io); A.deepEqual([e.work.length, e.work[0].kind, e.bad.length], [1, "home", 1]);
+  const j = I.fromText('{"datum":"2026-10-09","eintraege":[{"von":"08:00","bis":"09:00","pause_min":"15","ort":"Auf dem Weg zur Schule","kurz":"Mail"},{"dauer_min":"20","ort":"Schule","kurz":"Zwischendurch"}]}', io); A.deepEqual(j.work.map(w => [w.kind, L.workMin(w)]), [["aus", 45], ["erste", 20]]);
+  const s = I.fromText("💶 [STEUER | 2026 | Werbungskosten Arbeitsmittel | 2026-10-05 | 22,65 € | Beleg: ja (Rechnung)]\n   Erde für das Schulbeet, privat bezahlt.\n- 💶 [STEUER | 2026 | Werbungskosten Homeoffice-Tagespauschale | 2026-10-06 | 6,00 € | Beleg: entfällt] Abends\n💶 [STEUER | 2026 | Einnahmen Nebentätigkeit | 2026-10-07 | 2.400,00 € | Beleg: ja] Rechnung\n💶 [STEUER | 2026 | Fahrtkosten | 2026-10-08 | offen | Beleg: offen] Bus", io);
+  A.deepEqual(s.money.map(m => [m.c, m.tx, m.bl, m.t]), [[2265, "Arbeitsmittel", "ja", "Erde für das Schulbeet, privat bezahlt."]]); A.deepEqual(s.work.map(w => [w.d, w.kind, w.min]), [["2026-10-06", "home", 0]]); A.deepEqual(s.bad.map(b => b.why), ["Keine Ausgabe, bitte selbst prüfen", "Kein Betrag"]);
+  const c = I.fromText('Hier:\n```json\n{"kein_eigener_arbeitsplatz":true,"arbeitszeiten":[{"datum":"2026-10-05","beginn":"08:00","ende":"12:00","art":"erste Tätigkeitsstätte","ort":"Gesamtes Haus"},{"datum":"2026-10-05","stunden":1.5,"art":"Homeoffice"}],"ausgaben":[],"offen":["Bus"]}\n```', io); A.deepEqual([c.work.length, c.work[0].km, c.nd, c.bad.length], [2, 12, true, 1]);
+  A.equal(I.fromText("Hallo", io), null); const f = I.fresh(r.work, [r.work[0]], I.wKey); A.equal(f.length, 4);
+  A.equal(L.workYear(c.work.map(w => Object.assign(w, { nd: w.kind === "home" })), 2026).home, 1);
+});
