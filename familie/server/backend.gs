@@ -192,7 +192,13 @@ function hist_(cals) {
   var t = FL.keyOf(new Date()), out = [];
   cals.forEach(function (c) {
     try {
-      list_(c, FL.addDays(t, -400), FL.addDays(t, -30), function (e) { var k = e.start.date || FL.keyOf(new Date(e.start.dateTime)); return { t: e.summary || '', s: k, e: k, ad: true }; })
+      list_(c, FL.addDays(t, -400), FL.addDays(t, -30), function (e) { var k = e.start.date || FL.keyOf(new Date(e.start.dateTime)); 
+        var x = { t: e.summary || '', s: k, e: k, ad: true, cal: c };
+        // übliche Uhrzeit, Dauer und Ort für Vorschläge beim Eintragen
+        if (e.start.dateTime && e.end && e.end.dateTime) { x.at = e.start.dateTime.slice(11, 16); x.min = Math.round((new Date(e.end.dateTime) - new Date(e.start.dateTime)) / 6e4); }
+        if (e.location) x.loc = String(e.location).slice(0, 200);
+        if (e.recurringEventId) x.rec = 1;
+        return x; })
         .forEach(function (x) { out.push(x); });
     } catch (x) { /* nicht mehr freigegebener Kalender */ }
   });

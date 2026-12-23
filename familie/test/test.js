@@ -104,3 +104,25 @@ test("Google-Teil: Geld wird abgeglichen, Claude sieht es nicht", () => {
   A.equal(r.errors.length, 0); A.equal(r.items.filter(i => ["money", "bill", "budget", "goal"].includes(i.type)).length, 4);
   A.doesNotMatch(JSON.stringify(g.ctx.mcpOne_({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "uebersicht", arguments: {} } })), /Geheimladen|Miete|Budget/);
 });
+test("Ziehen auf einen Tag: Vorschläge", () => {
+  const H = (s, at, min, t, x) => Object.assign({ t, s, e: s, ad: true, at, min, cal: "k" }, x), now = new Date("2026-12-23T12:00");
+  // Samstage: 5.12., 12.12., 19.12.; 2.1.2027 ist Samstag
+  const hist = [H("2026-10-10", "09:30", 90, "Wocheneinkauf", { loc: "Markthalle" }), H("2026-10-17", "09:30", 90, "Wocheneinkauf", { loc: "Markthalle" }), H("2026-10-21", "18:00", 45, "Einkaufen"), H("2026-09-01", "15:00", 60, "Oma besuchen"), H("2026-09-20", "15:00", 60, "Oma besuchen"), H("2026-10-20", "15:00", 60, "oma besuchen"), H("2026-09-01", "15:00", 60, "Chor", { rec: 1 }), H("2026-09-08", "15:00", 60, "Chor", { rec: 1 }), H("2026-09-15", "15:00", 60, "Chor", { rec: 1 })];
+  const ctx = { today: "2026-12-23", events: [], hist, cfg: {}, friends: [{ id: "a", name: "Sam", every: 30, last: "2026-10-01" }, { id: "b", name: "Jule", every: 300, last: "2026-10-01" }], shop: [{ n: "Milch" }], me: "p" };
+  let s = L.suggest(ctx, L.chipOf("shop"), "2027-01-02", now); A.deepEqual([s.t, s.t1, s.t2, s.loc, s.cal], ["Wocheneinkauf", "09:30", "11:00", "Markthalle", "k"]); A.match(s.why, /samstags meist um 09:30/); A.match(s.why, /eine Sache/);
+  ctx.events = [{ id: "1", cal: "k", t: "Frühstück", s: new Date("2027-01-02T09:00").toISOString(), e: new Date("2027-01-02T10:00").toISOString() }];
+  s = L.suggest(ctx, L.chipOf("shop"), "2027-01-02", now); A.equal(s.t1, "10:00"); A.match(s.why, /„Frühstück“/);
+  s = L.suggest(ctx, L.chipOf("doc"), "2026-12-23", now); A.equal(s.t1, "12:30"); // heute nicht in der Vergangenheit
+  s = L.suggest(ctx, L.chipOf("friend"), "2027-01-02", now); A.equal(s.t, "Treffen mit Sam"); A.equal(s.t1, "15:00"); A.equal(s.names.length, 2);
+  s = L.suggest(ctx, L.chipOf("bday"), "2027-01-02", now); A.deepEqual([s.t1, s.r], ["", "YEARLY"]);
+  s = L.suggest({ today: "2026-12-23" }, L.chipOf("sport"), "2026-12-24", now); A.deepEqual([s.t, s.t1, s.why], ["Sport", "18:00", ""]);
+  s = L.suggest({ today: "2026-12-23" }, L.chipOf("sport"), "2026-12-23", new Date("2026-12-23T23:50")); A.ok(s.t1 < s.t2);
+  A.deepEqual(L.chips(ctx).filter(c => c.own).map(c => c.label).map(x => x.toLowerCase()), ["oma besuchen"]); // Serientermine wie Chor nicht
+  A.deepEqual(L.chips({ cfg: { chipsOff: ["shop"], chipsOwn: ["Garten"] } }).map(c => c.label), ["Freunde", "Essen", "To-do", "Arzt", "Arbeit", "Sport", "Geburtstag", "Garten"]);
+  const M = [["2026-11-01", "Suppe"], ["2026-11-20", "Suppe"], ["2026-12-20", "Pizza"], ["2026-10-01", "Pizza"], ["2026-10-08", "Pizza"]].map(x => ({ date: x[0], slot: "Abend", title: x[1] })); A.equal(L.suggestMeal({ meals: M }, "2026-12-24").meal.title, "Suppe"); A.equal(L.suggestMeal({ meals: M }, "2026-12-20").slot, "Mittag");
+});
+test("Google-Teil: frühere Termine mit Uhrzeit und Ort", () => {
+  const g = gas(); g.ctx.einrichten(); const t = g.props.token, me = "ich@example.org", d = L.addDays(L.keyOf(new Date()), -60);
+  g.call({ t, a: "sync", since: 1, tz: "Europe/Berlin", ops: [{ op: "evPut", id: "abcdef99", cal: me, isNew: true, ev: { t: "Yoga", d1: d, d2: d, t1: "19:00", t2: "20:30", loc: "Studio" } }] });
+  const h = g.call({ t, a: "hist", cals: [me] }).hist; A.equal(h.length, 1); A.deepEqual([h[0].t, h[0].s, h[0].min, h[0].loc, h[0].cal], ["Yoga", d, 90, "Studio", me]); A.match(h[0].at, /^\d\d:\d\d$/);
+});

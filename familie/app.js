@@ -140,6 +140,7 @@ function head(title, extra) {
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
 }
 function render() {
+  if (DRAG) { DRAG.late = true; return; } // während des Ziehens nichts umbauen
   const v = $("view"), a = document.activeElement, keep = a && a.id && v.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, val: a.value, s: a.selectionStart } : null;
   if (!DEMO && !S.me) { $("tabs").classList.add("hidden"); welcome(); return; }
   $("tabs").classList.remove("hidden");
@@ -152,7 +153,7 @@ function render() {
 
 // ------------------------------------------------------------------ Hinweise
 function context() {
-  return { today: today(), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"),
+  return { today: today(), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"), shop: all("shop"),
     hard: window.HEALTH ? HEALTH.hard() : [], sleep: window.HEALTH ? HEALTH.nights() : [], me: S.me };
 }
 function hintCards(H) {
@@ -191,26 +192,77 @@ function vToday(v) {
 }
 
 // ------------------------------------------------------------------ Kalender
-function vCal(v) {
-  const t = today(); if (!V.day) { V.day = t; const p = t.split("-"); V.y = +p[0]; V.m = +p[1] - 1; }
-  const f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", a = L.monday(f), hard = window.HEALTH ? HEALTH.hard() : [];
-  head("Kalender");
+function monthHtml() {
+  const t = today(), f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", a = L.monday(f), hard = window.HEALTH ? HEALTH.hard() : [];
   let c = ""; const last = L.addDays(L.addDays(f, 31).slice(0, 8) + "01", -1), n = Math.ceil((L.diff(a, last) + 1) / 7) * 7;
   for (let i = 0; i < n; i++) {
     const k = L.addDays(a, i), ev = L.dayEvents(S.events, k), hs = hard.some(h => h.from <= k && h.to >= k), max = ev.length > 3 ? 2 : 3;
     c += `<button class="day${k.slice(0, 7) !== f.slice(0, 7) ? " out" : ""}${k === t ? " now" : ""}${k === V.day ? " sel" : ""}${hs ? " hard" : ""}" data-k="${k}" aria-label="${esc(L.wdm(k))}, ${ev.length} Termine"><b>${+k.slice(8)}</b>${ev.slice(0, max).map(e => `<em style="--c:${esc(calColor(e))}">${esc(e.t)}</em>`).join("")}${ev.length > max ? `<em class="more">+${ev.length - max}</em>` : ""}</button>`;
   }
-  const w = L.week(S.events, cfg(), L.monday(V.day)), ds = L.dayEvents(S.events, V.day), far = V.day > L.addDays(t, 200) || V.day < L.addDays(t, -45);
-  v.innerHTML = `<div class="mnav"><button id="pm" aria-label="Vorheriger Monat">‹</button><button class="mid" id="tm">${MON[V.m]} ${V.y}</button><button id="nm" aria-label="Nächster Monat">›</button></div>
-    <div class="month">${L.WD.map(x => `<span class="wd">${x}</span>`).join("")}${c}</div>
+  return L.WD.map(x => `<span class="wd">${x}</span>`).join("") + c;
+}
+function moveMonth(d) { V.m += d; if (V.m < 0) { V.m = 11; V.y--; } if (V.m > 11) { V.m = 0; V.y++; } V.day = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01"; if (today().slice(0, 7) === V.day.slice(0, 7)) V.day = today(); }
+function vCal(v) {
+  const t = today(); if (!V.day) { V.day = t; const p = t.split("-"); V.y = +p[0]; V.m = +p[1] - 1; }
+  const hard = window.HEALTH ? HEALTH.hard() : [], CH = L.chips(context()); if (V.chip && !CH.some(c => c.key === V.chip)) V.chip = "";
+  head("Kalender");
+  const w = L.week(S.events, cfg(), L.monday(V.day)), ds = L.dayEvents(S.events, V.day), far = V.day > L.addDays(t, 200) || V.day < L.addDays(t, -45), arm = V.chip && L.chipOf(V.chip);
+  v.innerHTML = `<div class="chips" id="chips">${CH.map(c => `<button class="chip" data-chip="${esc(c.key)}" aria-pressed="${c.key === V.chip}">${esc(c.label)}</button>`).join("")}<button class="chip edit" id="ce">Anpassen</button></div>
+    <p class="mute" id="chint" role="status">${arm ? `Tippe jetzt auf den Tag für „${esc(arm.label)}“.` : "Zieh ein Feld auf einen Tag, oder tippe erst das Feld und dann den Tag an."}</p>
+    <div class="mnav"><button id="pm" aria-label="Vorheriger Monat">‹</button><button class="mid" id="tm">${MON[V.m]} ${V.y}</button><button id="nm" aria-label="Nächster Monat">›</button></div>
+    <div class="month" id="mbox">${monthHtml()}</div>
     <div class="key">${persons().map(p => `<span><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`).join("")}${hard.length ? '<span><i style="background:var(--hard)"></i>anstrengendere Tage (geschätzt)</span>' : ""}</div>
     <h2>${esc(L.WDL[L.wday(V.day)] + ", " + L.dm(V.day))}</h2>${far ? '<p class="empty">Angezeigt werden 45 Tage zurück und 200 Tage voraus.</p>' : ds.map(e => evRow(e, V.day)).join("") || '<p class="empty">Keine Termine.</p>'}
     ${w.count ? `<p class="mute">In dieser Woche ${w.count === 1 ? "ein beruflicher Termin" : w.count + " berufliche Termine"}${w.full ? ", das gilt als volle Woche" : ""}.</p>` : ""}
     <div class="row"><button class="btn main" id="nev">Neuer Termin</button></div>`;
-  const mv = d => { V.m += d; if (V.m < 0) { V.m = 11; V.y--; } if (V.m > 11) { V.m = 0; V.y++; } V.day = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01"; if (t.slice(0, 7) === V.day.slice(0, 7)) V.day = t; render(); };
-  $("pm").onclick = () => mv(-1); $("nm").onclick = () => mv(1); $("tm").onclick = () => { V.day = ""; render(); };
-  v.querySelectorAll("[data-k]").forEach(b => { b.onclick = () => { V.day = b.dataset.k; render(); }; });
+  $("pm").onclick = () => { moveMonth(-1); render(); }; $("nm").onclick = () => { moveMonth(1); render(); }; $("tm").onclick = () => { V.day = ""; render(); };
+  $("mbox").onclick = x => { const b = x.target.closest("[data-k]"); if (!b) return; if (V.chip) { const c = V.chip; V.chip = ""; dropChip(c, b.dataset.k); } else { V.day = b.dataset.k; render(); } };
   $("nev").onclick = () => eventSheet(null, { d1: V.day, d2: V.day }); bindEv(v);
+  $("ce").onclick = chipSheet;
+  v.querySelectorAll("[data-chip]").forEach(b => { b.onpointerdown = x => dragStart(x, b); b.oncontextmenu = x => x.preventDefault(); b.onclick = () => { if (b.dragged) { b.dragged = false; return; } V.chip = V.chip === b.dataset.chip ? "" : b.dataset.chip; render(); }; });
+}
+
+// Ziehen mit Finger, Stift oder Maus. Eigene Lösung, weil das eingebaute Drag and Drop auf Handys nicht mit dem Finger geht.
+let DRAG = null;
+function dragStart(x, b) {
+  if (DRAG || x.button) return;
+  const D = { b, id: x.pointerId, x: x.clientX, y: x.clientY, ghost: null, day: null, hold: null, tick: 0 }; b.dragged = false;
+  const over = () => {
+    const el = document.elementFromPoint(D.x, D.y), d = el && el.closest("#mbox [data-k]"), nav = el && el.closest("#pm, #nm");
+    if (d !== D.day) { if (D.day) D.day.classList.remove("drop"); D.day = d; if (d) d.classList.add("drop"); $("chint").textContent = d ? "Loslassen für " + L.wdm(d.dataset.k) : "Zieh das Feld auf einen Tag."; }
+    if (nav !== D.nav) { clearInterval(D.hold); D.nav = nav; if (nav) D.hold = setInterval(() => { moveMonth(nav.id === "pm" ? -1 : 1); $("mbox").innerHTML = monthHtml(); $("tm").textContent = MON[V.m] + " " + V.y; }, 700); }
+  };
+  const move = e => {
+    if (e.pointerId !== D.id) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+    if (!D.ghost) { if (Math.hypot(dx, dy) < 7) return; DRAG = D; b.dragged = true; V.chip = ""; b.classList.add("lift"); D.ghost = document.createElement("div"); D.ghost.className = "chip ghost"; D.ghost.textContent = b.textContent; document.body.append(D.ghost);
+      D.tick = setInterval(() => { const h = innerHeight - $("tabs").offsetHeight, s = D.y > h - 40 ? 6 : D.y < 50 ? -6 : 0; if (s) { scrollBy(0, s); over(); } }, 16); }
+    D.x = e.clientX; D.y = e.clientY; D.ghost.style.transform = `translate(${D.x}px, ${D.y}px) translate(-50%, -120%)`; over(); e.preventDefault();
+  };
+  const end = (e, ok) => {
+    if (e.pointerId !== undefined && e.pointerId !== D.id) return;
+    ["pointermove", "pointerup", "pointercancel"].forEach((n, i) => removeEventListener(n, [move, up, stop][i])); removeEventListener("keydown", esc2); clearInterval(D.hold); clearInterval(D.tick);
+    if (!D.ghost) return;
+    D.ghost.remove(); DRAG = null; const k = ok && D.day && D.day.dataset.k; setTimeout(() => { b.dragged = false; }, 60); render(); if (k) dropChip(b.dataset.chip, k);
+  };
+  const up = e => end(e, true), stop = e => end(e, false), esc2 = e => { if (e.key === "Escape") end({}, false); };
+  if (b.hasPointerCapture && b.hasPointerCapture(x.pointerId)) b.releasePointerCapture(x.pointerId);
+  addEventListener("pointermove", move, { passive: false }); addEventListener("pointerup", up); addEventListener("pointercancel", stop); addEventListener("keydown", esc2);
+}
+/** Feld auf einem Tag abgelegt: passende Maske öffnen, so weit wie möglich ausgefüllt */
+function dropChip(key, day) {
+  V.day = day; const c = L.chipOf(key), C = context(); render();
+  if (key === "meal") return mealSheet(null, day, L.suggestMeal(C, day));
+  if (key === "todo") return form("Neues To-do", `<label class="f">Was<input type="text" name="title" id="td1" required maxlength="200"></label><div class="two"><label class="f">Bis wann<input type="date" name="due" value="${day}"></label><label class="f">Wer<select name="who">${whoOpts(S.me)}</select></label></div>`,
+    d => { put("todo", { title: d.title.trim(), due: d.due || null, who: d.who || null, done: false }); toast("To-do gespeichert"); }), $("td1").focus();
+  const s = L.suggest(C, c, day), rw = S.cals.filter(x => x.rw), K = cfg().cals || {};
+  if (!rw.some(x => x.id === s.cal && (K[x.id] || {}).on)) delete s.cal;
+  if (key === "work" && !s.cal) { const w = rw.find(x => (K[x.id] || {}).on && K[x.id].work && (!K[x.id].who || K[x.id].who === S.me)); if (w) s.cal = w.id; }
+  eventSheet(null, s);
+}
+function chipSheet() {
+  const C = cfg(), off = C.chipsOff || [], seen = L.chips(Object.assign(context(), { cfg: Object.assign({}, C, { chipsOff: [] }) })).filter(c => !(C.chipsOwn || []).some(o => "t:" + o === c.key));
+  form("Felder anpassen", `<p class="mute">Welche Felder sollen über dem Kalender stehen?</p>${seen.map((c, i) => `<label class="c"><input type="checkbox" name="c${i}"${off.includes(c.key) ? "" : " checked"}> <span>${esc(c.label)}${c.own ? "<small>steht oft in eurem Kalender</small>" : ""}</span></label>`).join("")}<label class="f">Eigene Felder, eins pro Zeile<textarea name="own" placeholder="Schwimmkurs&#10;Oma besuchen">${esc((C.chipsOwn || []).join("\n"))}</textarea></label>`,
+    d => { const keep = off.filter(k => !seen.some(c => c.key === k)), c = cfg(); c.chipsOff = keep.concat(seen.filter((_, i) => !d["c" + i]).map(x => x.key)); c.chipsOwn = [...new Set(d.own.split("\n").map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 12); put("cfg", c, "cfg"); });
 }
 function eventSheet(e, pre) {
   const rw = S.cals.filter(c => c.rw), on = calIds(), mine = Object.keys(cfg().cals || {}).find(k => cfg().cals[k].on && cfg().cals[k].who === S.me && rw.some(c => c.id === k));
@@ -218,18 +270,19 @@ function eventSheet(e, pre) {
   if (!rw.length && !DEMO && !e) { sheet(`<h2>Noch kein Kalender</h2><p>Termine werden im Google Kalender gespeichert. Verbinde die App dafür zuerst mit eurem Google-Konto.</p><div class="row"><button class="btn" data-x>Später</button><button class="btn main" id="cn">Verbinden</button></div>`, () => { $("cn").onclick = () => { closeSheet(); go("mehr", "google"); }; }); return; }
   const v = e ? { t: e.t, d1: L.evFrom(e), d2: L.evTo(e), t1: e.ad ? "" : time(e.s), t2: e.ad ? "" : (L.keyOf(new Date(e.e)) > L.evTo(e) ? "23:59" : time(e.e)), loc: e.loc, desc: e.desc, cal: e.cal } : Object.assign({ t: "", t1: h(nh), t2: h(nh + 1), cal: mine || (rw.find(c => on.includes(c.id)) || rw[0] || {}).id }, pre);
   const ad = !v.t1, dis = can ? "" : " disabled";
-  sheet(`<h2>${e ? (can ? "Termin ändern" : "Termin") : "Neuer Termin"}</h2><form id="ef">
-    <label class="f">Titel<input type="text" name="t" required maxlength="300" value="${esc(v.t)}"${dis}></label>
+  sheet(`<h2>${e ? (can ? "Termin ändern" : "Termin") : "Neuer Termin"}</h2>${v.why ? `<p class="hint">${esc(v.why)}</p>` : ""}<form id="ef">
+    <label class="f">Titel<input type="text" name="t" required maxlength="300" autocomplete="off" list="en" value="${esc(v.t)}"${dis}></label><datalist id="en">${(v.names || []).map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     <label class="c"><input type="checkbox" name="ad" id="ad"${ad ? " checked" : ""}${dis}> Ganztägig</label>
     <div class="two"><label class="f">Von<input type="date" name="d1" required value="${v.d1}"${dis}></label><label class="f tm">Uhrzeit<input type="time" name="t1" value="${v.t1 || h(nh)}"${dis}></label>
     <label class="f">Bis<input type="date" name="d2" required value="${v.d2}"${dis}></label><label class="f tm">Uhrzeit<input type="time" name="t2" value="${v.t2 || h(nh + 1)}"${dis}></label></div>
-    ${e ? "" : `<label class="f">Wiederholen<select name="r">${opts([["", "Nie"], ["DAILY", "Täglich"], ["WEEKLY", "Wöchentlich"], ["WEEKLY;INTERVAL=2", "Alle zwei Wochen"], ["MONTHLY", "Monatlich"], ["YEARLY", "Jährlich"]], "")}</select></label>`}
+    ${e ? "" : `<label class="f">Wiederholen<select name="r">${opts([["", "Nie"], ["DAILY", "Täglich"], ["WEEKLY", "Wöchentlich"], ["WEEKLY;INTERVAL=2", "Alle zwei Wochen"], ["MONTHLY", "Monatlich"], ["YEARLY", "Jährlich"]], v.r || "")}</select></label>`}
     <label class="f">Kalender<select name="cal"${dis}>${opts((can ? rw : S.cals.filter(c => c.id === v.cal)).map(c => [c.id, c.name]), v.cal)}</select></label>
     <label class="f">Ort<input type="text" name="loc" value="${esc(v.loc)}"${dis}></label><label class="f">Notiz<textarea name="desc"${dis}>${esc(v.desc)}</textarea></label>
     ${e && e.rec && can ? '<label class="c"><input type="checkbox" name="all"> <span>Für die ganze Serie<small>Titel, Ort, Notiz und Uhrzeit ändern sich überall, die Tage bleiben.</small></span></label>' : ""}
     ${can ? "" : '<p class="mute">Dieser Kalender ist für euch nur lesbar.</p>'}
     <div class="row">${e && can ? '<button type="button" class="btn bad" id="ed">Löschen</button>' : ""}<button type="button" class="btn" data-x>${can ? "Abbrechen" : "Schließen"}</button>${can ? '<button class="btn main">Speichern</button>' : ""}</div></form>`, s => {
     const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); f.ad.onchange = tm;
+    if (pre && pre.why != null && !/\S$/.test(v.t)) { f.t.focus(); f.t.setSelectionRange(v.t.length, v.t.length); }
     f.d1.onchange = () => { if (f.d2.value < f.d1.value) f.d2.value = f.d1.value; };
     f.t1.onchange = () => { if (f.d1.value === f.d2.value && f.t2.value <= f.t1.value) { const H = +f.t1.value.slice(0, 2) + 1; f.t2.value = H > 23 ? "23:59" : String(H).padStart(2, "0") + f.t1.value.slice(2); } };
     f.onsubmit = x => {
@@ -336,9 +389,9 @@ function mealView(m) {
     <div class="row"><button class="btn" id="me">Ändern</button>${I.length ? '<button class="btn main" id="mi">Zutaten einkaufen</button>' : ""}<button class="btn" data-x>Schließen</button></div>`, () => { $("me").onclick = () => mealSheet(m); if (I.length) $("mi").onclick = () => ingSheet([m]); });
 }
 const ingLine = z => [L.fmtQ(z.q, z.u), z.n].filter(Boolean).join(" ");
-function mealSheet(m, day) {
-  const x = m || { date: day, slot: "Abend", title: "", ing: [], steps: [] }, old = {}; all("meal").forEach(o => { if ((o.ing || []).length || o.kcal) old[o.title] = o; });
-  form(m ? "Mahlzeit ändern" : "Mahlzeit eintragen", `<label class="f">Gericht<input type="text" name="title" list="mt" required value="${esc(x.title)}" autocomplete="off"><datalist id="mt">${Object.keys(old).map(o => `<option value="${esc(o)}">`).join("")}</datalist></label>
+function mealSheet(m, day, pre) {
+  const x = m || Object.assign({ date: day, slot: "Abend", title: "", ing: [], steps: [] }, pre && { slot: pre.slot }, pre && pre.meal && { title: pre.meal.title, ing: pre.meal.ing || [], steps: pre.meal.steps || [], kcal: pre.meal.kcal }), old = {}; all("meal").forEach(o => { if ((o.ing || []).length || o.kcal) old[o.title] = o; });
+  form(m ? "Mahlzeit ändern" : "Mahlzeit eintragen", `${pre && pre.why ? `<p class="hint">${esc(pre.why)}</p>` : ""}<label class="f">Gericht<input type="text" name="title" list="mt" required value="${esc(x.title)}" autocomplete="off"><datalist id="mt">${Object.keys(old).map(o => `<option value="${esc(o)}">`).join("")}</datalist></label>
     <div class="two"><label class="f">Tag<input type="date" name="date" required value="${x.date}"></label><label class="f">Wann<select name="slot">${opts(L.SLOTS.map(s => [s, s]), x.slot)}</select></label></div>
     <label class="f">Zutaten, eine pro Zeile<textarea name="ing" rows="6" placeholder="500 g Kartoffeln&#10;2 Zwiebeln">${esc((x.ing || []).map(ingLine).join("\n"))}</textarea></label><label class="f">Zubereitung<textarea name="steps">${esc((x.steps || []).join("\n"))}</textarea></label><label class="f">kcal pro Person<input type="number" name="kcal" min="0" value="${x.kcal || ""}"></label>`,
     d => { const prev = {}; (x.ing || []).forEach(z => { prev[L.norm(ingLine(z))] = z; });

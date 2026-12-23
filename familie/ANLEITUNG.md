@@ -59,6 +59,12 @@ Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wec
 
 **Direkte Verbindung (Versuch):** Auf derselben Seite steht eine Adresse für einen eigenen Konnektor in claude.ai. Damit könnte Claude eure Termine und Listen selbst lesen und ergänzen. Ob claude.ai sie annimmt, ist nicht erprobt. Googles Antwort läuft über eine Umleitung, die manche Programme ablehnen.
 
+### Felder in den Kalender ziehen
+
+Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
+
+Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
+
 ## 5. Geld und Budget
 
 Unter **Mehr**, **Geld und Budget**. So fangt ihr an:

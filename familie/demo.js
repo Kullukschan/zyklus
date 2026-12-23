@@ -11,6 +11,8 @@ window.familieDemo = function (L, t) {
   ev(m, "09:00", "12:00", "Fortbildung", "robin"); ev(m + 1, "14:00", "17:00", "Konferenz", "robin"); ev(m + 1, "15:00", "16:00", "Zahnarzt Mika", "familie"); ev(m + 2, "18:30", "20:30", "Meeting mit dem Vorstand", "robin"); ev(m + 3, "08:00", "13:00", "Dienstreise Leipzig", "robin"); ev(m + 5, "15:00", "18:00", "Kindergeburtstag", "familie");
   ev(-12, "19:00", "22:00", "Kochen mit Jule", "familie");
   [[-75, "Wandern mit Sam"], [-130, "Kino mit Sam"], [-190, "Grillen bei Sam"], [-40, "Jule zum Kaffee"]].forEach(x => hist.push({ t: x[1], s: L.addDays(t, x[0]), e: L.addDays(t, x[0]), ad: true }));
+  for (let i = 5; i < 12; i++) { const k = L.addDays(L.monday(t), 5 - 7 * i); hist.push({ t: "Wocheneinkauf", s: k, e: k, ad: true, at: "09:30", min: 90, loc: "Markthalle", cal: "familie" }); }
+  [-50, -80, -115].forEach(d => { const k = L.addDays(t, d); hist.push({ t: "Oma besuchen", s: k, e: k, ad: true, at: "15:00", min: 120, cal: "familie" }); });
   add("friend", { name: "Sam", every: 42 }); add("friend", { name: "Jule", every: 28 }); add("friend", { name: "Familie Berger", words: "Bergers", every: 91, last: L.addDays(t, -60) });
   [["Milch", 2, "l", "Kühlregal"], ["Joghurt", 500, "g", "Kühlregal"], ["Tomaten", 6, "Stück", "Obst & Gemüse"], ["Zwiebeln", 1, "Netz", "Obst & Gemüse"], ["Rote Linsen", 1, "Packung", "Trockenes & Konserven"], ["Spülmittel", null, "", "Drogerie & Haushalt"]].forEach(x => add("shop", { n: x[0], q: x[1], u: x[2], d: x[3], done: false }));
   add("shop", { n: "Brot", q: 1, u: "", d: "Backen", done: true, doneAt: Date.now() });
