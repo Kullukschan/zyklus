@@ -37,12 +37,12 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5;
-    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9;
+    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Alarms.channels(this); Alarms.restore(this); Nights.cleanup(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
+        Alarms.channels(this); Alarms.restore(this); Places.register(this); Nights.cleanup(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
         web = new WebView(this); WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(true);
         web.setWebViewClient(new WebViewClient() {
@@ -55,6 +55,11 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (HOST.equals(r.getUrl().getHost())) return false; view(r.getUrl()); return true; }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String from, android.webkit.GeolocationPermissions.Callback cb) {
+                if (!HOST.equals(Uri.parse(from).getHost())) { cb.invoke(from, false, false); return; }
+                if (Steps.has(MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION)) { cb.invoke(from, true, false); return; }
+                geo = cb; geoFrom = from; ask(REQ_LOC, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION);
+            }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null); chooser = cb;
                 String[] t = p.getAcceptTypes(); boolean img = t != null && t.length > 0 && t[0] != null && t[0].startsWith("image/");
@@ -95,7 +100,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { visible = false; if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { drop(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
-    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
+    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_SAVE) { store(r == RESULT_OK && d != null ? d.getData() : null); return; } if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
         Uri[] u = null;
         if (r == RESULT_OK && q == REQ_PHOTO) { if (PhotoProvider.file(this).length() > 0) u = new Uri[]{PhotoProvider.URI}; }
         else if (r == RESULT_OK && d != null && d.getClipData() != null) { android.content.ClipData c = d.getClipData(); u = new Uri[c.getItemCount()]; for (int i = 0; i < u.length; i++) u[i] = c.getItemAt(i).getUri(); }
@@ -106,7 +111,19 @@ public class MainActivity extends Activity {
     private boolean ask(int code, String... ps) { List<String> l = new ArrayList<>(); for (String p : ps) if (!Steps.has(this, p)) l.add(p); if (l.isEmpty()) return false; requestPermissions(l.toArray(new String[0]), code); return true; }
     @Override public void onRequestPermissionsResult(int code, String[] ps, int[] g) {
         super.onRequestPermissionsResult(code, ps, g);
-        if (code == REQ_SLEEP) begin(); else if (code == REQ_STEPS) steps2(); else js("sleep", null);
+        if (code == REQ_SLEEP) begin(); else if (code == REQ_STEPS) steps2();
+        else if (code == REQ_LOC) { if (geo != null) geo.invoke(geoFrom, Steps.has(this, Manifest.permission.ACCESS_COARSE_LOCATION), false); geo = null; }
+        else if (code == REQ_GEO) geo2(true); else if (code == REQ_BG) geo2(false); else js("sleep", null);
+    }
+    /** Standort im Hintergrund: Android verlangt dafür eine zweite, eigene Erlaubnis. */
+    private void geo2(boolean more) {
+        if (!Steps.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) { msg("geo", "Dafür braucht die App den genauen Standort. Du kannst ihn in den App-Einstellungen erlauben."); return; }
+        if (Build.VERSION.SDK_INT >= 29 && !Steps.has(this, Places.BG)) { if (more) requestPermissions(new String[]{Places.BG}, REQ_BG); else msg("geo", "Wähle in den App-Einstellungen unter Standort „Immer zulassen“ und schalte es hier noch einmal ein."); return; }
+        Places.prefs(this).edit().putBoolean("on", true).apply(); Places.register(this); msg("geo", "Eingeschaltet. Das Handy merkt sich ab jetzt, wann du ankommst und gehst.");
+    }
+    private void store(Uri u) {
+        String t = csv; csv = null; if (u == null) return;
+        try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { if (t == null) throw new java.io.IOException(); o.write(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)); msg("file", "Gespeichert"); } catch (Exception e) { msg("file", "Die Datei ließ sich nicht speichern. Versuch es bitte noch einmal."); }
     }
     private void begin() {
         JSONObject o = pending; pending = null; if (o == null) return;
@@ -154,6 +171,12 @@ public class MainActivity extends Activity {
             for (Intent i : l) try { startActivity(i); return; } catch (Exception ignored) { }
         }); }
         private boolean shouldAsk(String p) { boolean first = !getPreferences(0).getBoolean(p, false); getPreferences(0).edit().putBoolean(p, true).apply(); return first || shouldShowRequestPermissionRationale(p); }
+        @JavascriptInterface public String geoState() { return Places.state(MainActivity.this); }
+        @JavascriptInterface public void geoSet(String list) { Places.set(MainActivity.this, list); }
+        @JavascriptInterface public String geoEvents() { return Places.events(MainActivity.this).toString(); }
+        @JavascriptInterface public void geoOff() { Places.off(MainActivity.this); }
+        @JavascriptInterface public void geoRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_GEO, l.toArray(new String[0]))) geo2(true); }); }
+        @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(MainActivity.this, Steps.AR) || Steps.has(MainActivity.this, Steps.HC)) Steps.read(MainActivity.this, Math.min(30, days), o -> js("steps", o)); }
         @JavascriptInterface public void stepsRequest() { runOnUiThread(() -> { if (!(Build.VERSION.SDK_INT >= 34 && ask(REQ_STEPS, Steps.HC))) steps2(); }); }
     }

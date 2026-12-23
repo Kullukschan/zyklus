@@ -10,22 +10,31 @@ const catField = x => `<label class="f">Wofür<select name="cat">${opts(L.CATS.m
 /** Bei Einnahmen gibt es keine Kategorie */
 function bindKind() { const f = $("ff"), c = f.elements.cat.closest("label"), k = f.elements.in; if (!k) return; const u = () => c.classList.toggle("hidden", !!k.value); k.onchange = u; u(); }
 
+/** Steuer: Bereich, beruflicher Anteil und Beleg. "" heißt bewusst nicht markiert, fehlt der Wert, wurde noch nichts entschieden. */
+const TAXNOTE = { "Haushalt (§ 35a)": "Nur Arbeitslohn und Fahrtkosten zählen, kein Material. Bar Bezahltes erkennt das Finanzamt nicht an.", "Beruf (Anlage N)": "Nutzt du es auch privat, trag nur den beruflichen Anteil ein." };
+const taxFields = x => `<div id="txw"><label class="f">Steuer<select name="tx">${opts([["", "Nicht für die Steuer"]].concat(L.TAX.map(t => [t[0], t[0]])), x.tx || "")}</select><small id="txn"></small></label><div class="two" id="txd"><label class="f">Anteil in Prozent<input type="number" name="txp" min="1" max="100" value="${x.txp == null ? 100 : x.txp}"></label><label class="f">Beleg<select name="bl">${opts([["", "noch offen"], ["ja", "vorhanden"], ["nein", "gibt es nicht"]], x.bl || "")}</select></label></div></div>`;
+function bindTax(auto) {
+  const F = $("ff").elements, up = () => { const t = L.TAX.find(z => z[0] === F.tx.value); $("txd").classList.toggle("hidden", !t); $("txn").textContent = t ? [t[1], TAXNOTE[t[1]]].filter(Boolean).join(". ") : ""; $("txw").classList.toggle("hidden", !!(F.in && F.in.value)); };
+  let own = !auto; F.tx.onchange = () => { own = true; up(); }; F.t.addEventListener("input", () => { if (!own) { F.tx.value = L.taxGuess(F.t.value, all("money")); up(); } }); if (F.in) F.in.addEventListener("change", up); up();
+}
+const taxRead = (d, inc) => inc || !d.tx ? { tx: inc ? null : "", txp: null, bl: null } : { tx: d.tx, txp: Math.min(100, Math.max(1, +d.txp || 100)), bl: d.bl || null };
+
 function spendSheet(x0) {
   const x = x0 || { d: today(), c: null, t: "", cat: "Lebensmittel", who: S.me };
   form(x0 ? "Buchung ändern" : "Neue Ausgabe", `<div class="two">${amountField("c", x.c, "Betrag in Euro")}<label class="f">Datum<input type="date" name="d" required value="${esc(x.d)}"></label></div><label class="f">Text<input type="text" name="t" maxlength="120" value="${esc(x.t)}" placeholder="z. B. Rewe"></label>
-    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>`,
-    d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in; put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
+    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : taxFields(x)}`,
+    d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in; put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, x.goal ? {} : taxRead(d, inc)), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
   const f = $("ff"); let own = !!x0; f.elements.cat.onchange = () => { own = true; }; f.elements.t.oninput = () => { if (!own && f.elements.t.value) f.elements.cat.value = L.catOf(f.elements.t.value, all("money")); };
-  bindKind(); if (!x0) f.elements.c.focus();
+  bindKind(); if (!x.goal) bindTax(!x0); if (!x0) f.elements.c.focus();
 }
 function billSheet(x0) {
   const x = x0 || { t: "", c: null, cat: "Wohnen", every: 1, due: today().slice(0, 8) + "01", who: null };
   form(x0 ? "Fester Posten" : "Neuer fester Posten", `<label class="f">Name<input type="text" name="t" required maxlength="80" value="${esc(x.t)}" placeholder="z. B. Miete, Gehalt, Kfz-Versicherung"></label><div class="two">${amountField("c", x.c, "Betrag in Euro")}${kindField(x)}</div>${catField(x)}
     <div class="two"><label class="f">Wie oft<select name="every">${opts(EVERY, x.every)}</select></label><label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>
-    <div class="two"><label class="f">Erstmals fällig<input type="date" name="due" required value="${esc(x.due)}"></label><label class="f">Endet am<input type="date" name="end" value="${esc(x.end)}"></label></div>
+    <div class="two"><label class="f">Erstmals fällig<input type="date" name="due" required value="${esc(x.due)}"></label><label class="f">Endet am<input type="date" name="end" value="${esc(x.end)}"></label></div>${taxFields(x)}
     <p class="mute">Der Posten zählt in jedem fälligen Monat automatisch mit. Ändert sich der Betrag, trag beim alten ein Ende ein und leg einen neuen an, dann bleiben frühere Monate richtig.</p>`,
-    d => { const c = readAmount(d.c); if (c == null) return false; if (d.end && d.end < d.due) { toast("Das Ende liegt vor dem ersten Termin"); return false; } put("bill", Object.assign(x, { t: d.t.trim(), c, in: !!d.in, cat: d.in ? "Einnahme" : d.cat, every: +d.every, due: d.due, end: d.end || null, who: d.who || null }), x0 ? undefined : uid()); }, x0 ? () => { if (confirm("„" + x0.t + "“ ganz löschen? Der Posten verschwindet auch aus früheren Monaten.")) del(x0.id); } : null);
-  bindKind();
+    d => { const c = readAmount(d.c); if (c == null) return false; if (d.end && d.end < d.due) { toast("Das Ende liegt vor dem ersten Termin"); return false; } put("bill", Object.assign(x, { t: d.t.trim(), c, in: !!d.in, cat: d.in ? "Einnahme" : d.cat, every: +d.every, due: d.due, end: d.end || null, who: d.who || null }, taxRead(d, !!d.in)), x0 ? undefined : uid()); }, x0 ? () => { if (confirm("„" + x0.t + "“ ganz löschen? Der Posten verschwindet auch aus früheren Monaten.")) del(x0.id); } : null);
+  bindKind(); bindTax(!x0);
 }
 function budgetSheet() {
   const B = {}; all("budget").forEach(b => { B[b.cat] = b; });
@@ -48,7 +57,7 @@ function saveSheet(g) {
 
 PAGES.geld = { t: "Geld und Budget", s: () => { const m = L.money(context(), today().slice(0, 7)); return m.in ? "Diesen Monat noch " + E(m.left, true) + " übrig" : m.out ? "Diesen Monat " + E(m.out, true) + " ausgegeben" : "Ausgaben, feste Kosten, Budgets, Sparziele"; }, r: v => {
   const C = context(), now = today().slice(0, 7), ym = V.ym || now, m = L.money(C, ym), B = C.bills.filter(b => !b.end || b.end >= today()), G = all("goal"), sum = f => B.filter(f).reduce((a, b) => a + L.billMonth(b), 0);
-  const line = x => `<li><button class="body" data-${x.bill ? "bill" : "sp"}="${esc(x.bill || x.id)}">${esc(x.t || x.cat)}<small>${esc([x.in ? "Einnahme" : x.cat, pname(x.who), x.bill ? (x.d > C.today ? "kommt am " + L.dm(x.d) : "fester Posten") : ""].filter(Boolean).join(" · "))}</small></button><b class="amt${x.in ? " in" : ""}">${x.in ? "+" : ""}${E(x.c)}</b></li>`;
+  const line = x => `<li><button class="body" data-${x.bill ? "bill" : "sp"}="${esc(x.bill || x.id)}">${esc(x.t || x.cat)}<small>${esc([x.in ? "Einnahme" : x.cat, pname(x.who), x.bill ? (x.d > C.today ? "kommt am " + L.dm(x.d) : "fester Posten") : "", x.tx ? "Steuer: " + x.tx : ""].filter(Boolean).join(" · "))}</small></button><b class="amt${x.in ? " in" : ""}">${x.in ? "+" : ""}${E(x.c)}</b></li>`;
   const days = [...new Set(m.list.map(x => x.d))], max = V.mAll ? 999 : 8; let n = 0;
   const book = days.map(d => { if (n >= max) return ""; const X = m.list.filter(x => x.d === d); n += X.length; return `<div class="dept">${esc(L.wdm(d))}</div><ul class="list">${X.map(line).join("")}</ul>`; }).join("");
   const hist = []; for (let i = -5; i <= 0; i++) { const k = L.mAdd(ym, i); hist.push({ k, out: L.money(C, k).out }); } const top = Math.max(1, ...hist.map(h => h.out));
@@ -67,7 +76,7 @@ PAGES.geld = { t: "Geld und Budget", s: () => { const m = L.money(context(), tod
     <p class="mute">Alle verbundenen Handys sehen diese Zahlen. Sie liegen in eurer Google-Tabelle. In die Morgenmail und an Claude gehen sie nicht.</p>`;
   const mv = d => { V.ym = L.mAdd(ym, d); V.mAll = false; render(); };
   $("mp").onclick = () => mv(-1); $("mn2").onclick = () => mv(1); $("mt").onclick = () => { V.ym = ""; render(); };
-  $("ms").onsubmit = e => { e.preventDefault(); const x = L.parseSpend($("mq").value, C.money); if (!x) return toast("Bitte mit Betrag eingeben, zum Beispiel 12,50 Rewe", 4000); $("mq").value = ""; V.ym = ""; put("money", { d: today(), c: x.c, t: x.t, cat: x.cat, in: false, who: S.me }, uid()); toast(E(x.c) + " unter „" + x.cat + "“ eingetragen"); };
+  $("ms").onsubmit = e => { e.preventDefault(); const x = L.parseSpend($("mq").value, C.money); if (!x) return toast("Bitte mit Betrag eingeben, zum Beispiel 12,50 Rewe", 4000); $("mq").value = ""; V.ym = ""; const tx = L.taxGuess(x.t, C.money); put("money", Object.assign({ d: today(), c: x.c, t: x.t, cat: x.cat, in: false, who: S.me }, tx ? { tx, txp: 100 } : {}), uid()); toast(E(x.c) + " unter „" + x.cat + "“ eingetragen" + (tx ? ", für die Steuer als „" + tx + "“ markiert" : ""), tx ? 4500 : 2500); };
   $("mb").onclick = budgetSheet; $("mf").onclick = () => billSheet(null); $("mg").onclick = () => goalSheet(null); if ($("ma")) $("ma").onclick = () => { V.mAll = true; render(); };
   v.querySelectorAll("[data-bud]").forEach(b => { b.onclick = budgetSheet; }); v.querySelectorAll("[data-sp]").forEach(b => { b.onclick = () => spendSheet(get(b.dataset.sp)); }); v.querySelectorAll("[data-bill]").forEach(b => { b.onclick = () => billSheet(get(b.dataset.bill)); }); v.querySelectorAll("[data-goal]").forEach(b => { b.onclick = () => saveSheet(get(b.dataset.goal)); });
 } };

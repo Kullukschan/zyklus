@@ -157,7 +157,7 @@ function render() {
 
 // ------------------------------------------------------------------ Hinweise
 function context() {
-  return { today: today(), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"), shop: all("shop"), stock: all("stock"), dishes: all("dish"), uses: all("use"),
+  return { today: today(), work: all("work"), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"), shop: all("shop"), stock: all("stock"), dishes: all("dish"), uses: all("use"),
     hard: window.HEALTH ? HEALTH.hard() : [], sleep: window.HEALTH ? HEALTH.nights() : [], me: S.me };
 }
 function hintCards(H) {
@@ -186,11 +186,11 @@ function vToday(v) {
     `<h2>Termine</h2>${ev.map(e => evRow(e, t)).join("") || '<p class="empty">Heute steht nichts an.</p>'}` +
     (meals.length ? `<h2>Essen</h2>${meals.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}` : "") +
     (todo.length || ch.length ? `<h2>Zu tun</h2><ul class="list">${todo.map(todoRow).join("")}${ch.map(choreRow).join("")}</ul>` : "") +
-    (window.HEALTH ? HEALTH.todayCard() : "") +
+    workCard() + (window.HEALTH ? HEALTH.todayCard() : "") +
     (tm.length ? `<h2>Morgen</h2>${tm.map(e => evRow(e, L.addDays(t, 1))).join("")}` : "") +
     '<div class="row"><button class="btn main" id="nev">Neuer Termin</button><button class="btn" id="nsp">Neue Ausgabe</button></div>';
   $("nsp").onclick = () => spendSheet(null);
-  bindHints(v, H); bindEv(v); bindLists(v); bindMeals(v); if (window.HEALTH) HEALTH.bindToday(v);
+  bindHints(v, H); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); if (window.HEALTH) HEALTH.bindToday(v);
   $("nev").onclick = () => eventSheet(null, { d1: t, d2: t });
   if ($("allh")) $("allh").onclick = () => { sheet(`<h2>Hinweise</h2>${hintCards(H)}<div class="row"><button class="btn" data-x>Fertig</button></div>`, s => bindHints(s, H)); };
 }
@@ -415,7 +415,7 @@ function ingSheet(ms) {
 function vMore(v) {
   if (V.sub && PAGES[V.sub]) { const P = PAGES[V.sub]; head(P.t); v.innerHTML = '<button class="back" id="bk">‹ Zurück</button><div id="pg"></div>'; $("bk").onclick = () => go("mehr"); P.r($("pg")); return; }
   head("Mehr");
-  v.innerHTML = `<div class="menu">${["geld", "freunde", "schlaf", "schritte", "zyklus", "claude", "familie", "google"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
+  v.innerHTML = `<div class="menu">${["geld", "arbeit", "steuer", "freunde", "schlaf", "schritte", "zyklus", "claude", "familie", "google"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
   v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => go("mehr", b.dataset.p); });
 }
 

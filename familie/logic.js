@@ -478,6 +478,72 @@
     const n = g.by ? Math.max(1, (+g.by.slice(0, 4) - +t.slice(0, 4)) * 12 + +g.by.slice(5, 7) - +t.slice(5, 7)) : 0;
     return { saved, rest, per: n && rest ? Math.ceil(rest / n) : 0 };
   }
+  // ---------------------------------------------------------------- Arbeitszeit und Steuer
+  const KINDW = { erste: "Erste Tätigkeitsstätte", home: "Zu Hause, Homeoffice", aus: "Auswärts" };
+  /** Entfernung in Metern */
+  function dist(a, b) { const r = Math.PI / 180, s = Math.sin((b.lat - a.lat) * r / 2), t = Math.sin((b.lon - a.lon) * r / 2); return 12742000 * Math.asin(Math.sqrt(s * s + Math.cos(a.lat * r) * Math.cos(b.lat * r) * t * t)); }
+  /** Welcher gemerkte Ort passt zum Standort? unsure: zu ungenau, um es zu sagen */
+  function placeAt(places, pos) {
+    const acc = +pos.acc || 0, P = (places || []).filter(p => p.lat != null).map(p => ({ p, d: dist(p, pos) })).sort((a, b) => a.d - b.d), x = P[0];
+    if (acc > 400) return { place: null, unsure: true, near: x && x.d < acc + 400 ? x.p : null, d: x ? x.d : null };
+    return { place: x && x.d <= (x.p.r || 200) + Math.min(acc, 100) ? x.p : null, unsure: false, near: null, d: x ? x.d : null };
+  }
+  const hmin = s => { const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  /** Arbeitsminuten ohne Pause; über Mitternacht zählt weiter */
+  function workMin(w) { const a = hmin(w.a), b = hmin(w.b); if (a == null || b == null) return 0; return Math.max(0, (b < a ? b + 1440 : b) - a - (+w.pause || 0)); }
+  /** Pauschalen je Jahr in Cent. Quelle: EStG § 4 Abs. 5 Nr. 6c, § 9; Stand Dezember 2026 */
+  function commute(km, year) { const k = Math.floor(+km || 0); return year >= 2026 ? k * 38 : Math.min(k, 20) * 30 + Math.max(0, k - 20) * 38; }
+  /** Jahresübersicht einer Person: Tage und überschlagene Pauschalen */
+  function workYear(list, year) {
+    const D = {}, r = { min: 0, days: 0, erste: 0, ersteC: 0, noKm: 0, home: 0, homeAll: 0, homeC: 0, aus: 0, km: 0, kmC: 0, meal: 0, mealC: 0, extra: 0 };
+    (list || []).filter(w => w.b && w.d.slice(0, 4) === String(year)).forEach(w => { (D[w.d] = D[w.d] || []).push(w); });
+    Object.keys(D).forEach(d => {
+      const W = D[d], sum = k => W.filter(w => !k || w.kind === k).reduce((a, w) => a + workMin(w), 0), tot = sum(), h = sum("home"), E = W.filter(w => w.kind === "erste"), A = W.filter(w => w.kind === "aus");
+      r.days++; r.min += tot;
+      if (E.length) { r.erste++; const km = Math.max(...E.map(w => +w.km || 0)); if (km) r.ersteC += commute(km, year); else r.noKm++; if (E.some(w => w.extra)) r.extra++; }
+      // Homeoffice: überwiegend zu Hause und nicht im Betrieb, oder dort fehlt dauerhaft ein eigener Arbeitsplatz
+      if (h) { r.homeAll++; if (W.some(w => w.kind === "home" && w.nd) || (h * 2 > tot && !E.length)) r.home++; }
+      if (A.length) { r.aus++; A.forEach(w => { if (w.auto) r.km += +w.km || 0; }); if (A.some(w => w.h8)) r.meal++; }
+    });
+    r.homeC = Math.min(r.home, 210) * 600; r.kmC = Math.round(r.km * 30); r.mealC = r.meal * 1400; return r;
+  }
+  /** Ankunft und Abfahrt aus den Ortsmeldungen zu Besuchen verbinden. Kurze Lücken zählen als Pause, sehr kurze Besuche fallen weg. */
+  function visits(ev) {
+    const O = []; (ev || []).slice().sort((a, b) => a.at - b.at).forEach(e => {
+      const l = O.filter(v => v.p === e.p).pop();
+      if (e.in) { if (l && !l.to && keyOf(new Date(l.from)) !== keyOf(new Date(e.at))) { l.lost = true; O.push({ p: e.p, from: e.at, to: null }); } else if (l && l.to && e.at - l.to < 20 * 6e4) l.to = null; else if (!l || l.to) O.push({ p: e.p, from: e.at, to: null }); } else if (l && !l.to) l.to = e.at;
+    });
+    return O.filter(v => !v.to || v.to - v.from >= 10 * 6e4);
+  }
+  /** Wofür eine Ausgabe in der Steuererklärung zählen kann: Name, Bereich, Stichwörter */
+  const TAX = [
+    ["Arbeitsmittel", "Beruf (Anlage N)", "laptop|notebook|drucker|toner|druckerpatrone|schreibtisch|bürostuhl|monitor|tastatur|usb|festplatte|druckerpapier|kopierpapier|arbeitsmaterial|unterrichtsmaterial|laminier"],
+    ["Fachliteratur", "Beruf (Anlage N)", "fachbuch|fachliteratur|schulbuch|fachzeitschrift|lehrerhandbuch"],
+    ["Fortbildung", "Beruf (Anlage N)", "fortbildung|weiterbildung|seminar|lehrgang|tagung|fachkongress"],
+    ["Software und Abos", "Beruf (Anlage N)", "claude|chatgpt|microsoft 365|office 365|adobe|software|cloudspeicher|icloud|dropbox"],
+    ["Telefon und Internet", "Beruf (Anlage N)", "internet|telekom|vodafone|1&1|o2|handyvertrag|festnetz"],
+    ["Berufsverband", "Beruf (Anlage N)", "gewerkschaft|gew|verdi|vbe|philologenverband|berufsverband"],
+    ["Reisekosten", "Beruf (Anlage N)", "klassenfahrt|dienstreise|exkursion"],
+    ["Handwerker", "Haushalt (§ 35a)", "handwerker|elektriker|installateur|klempner|maler|schornsteinfeger|heizungswartung|dachdecker"],
+    ["Haushaltshilfe und Garten", "Haushalt (§ 35a)", "putzhilfe|reinigungskraft|haushaltshilfe|gärtner|winterdienst|fensterputzer|umzugsfirma"],
+    ["Kinderbetreuung", "Kinder", "kita|kindergarten|tagesmutter|hort|babysitter|ogs"],
+    ["Spenden und Beiträge", "Sonderausgaben", "spende|unicef|brot für die welt|rotes kreuz|kirchgeld"],
+    ["Versicherungen", "Vorsorge", "haftpflicht|berufsunfähigkeit|krankenversicherung|unfallversicherung|risikoleben|riester|rürup"],
+    ["Gesundheitskosten", "Außergewöhnliche Belastungen", "zahnersatz|brille|zuzahlung|physiotherapie|hörgerät|rezept"],
+    ["Sonstiges", "Sonstiges", ""]];
+  const taxOf = s => { const x = " " + norm(s) + " "; const h = TAX.find(t => t[2] && t[2].split("|").some(w => new RegExp("[^a-zäöüß0-9]" + w + (w.length < 6 ? "[^a-zäöüß0-9]" : "")).test(x))); return h ? h[0] : ""; };
+  /** Vorschlag für eine Ausgabe: erst, wie derselbe Text früher eingeordnet wurde, dann Stichwörter */
+  function taxGuess(t, old) { const k = norm(t); if (!k) return ""; const o = (old || []).filter(m => !m.in && m.tx != null && norm(m.t) === k).sort((a, b) => a.d < b.d ? 1 : -1)[0]; return o ? o.tx : taxOf(t); }
+  /** Alle Ausgaben eines Jahres, die für die Steuer markiert sind, feste Posten je Fälligkeit; dazu Unmarkiertes, das passen könnte */
+  function taxYear(ctx, year) {
+    const X = []; for (let i = 1; i <= 12; i++) { const ym = year + "-" + String(i).padStart(2, "0"); money(ctx, ym).list.forEach(x => { if (!x.in && !x.goal && x.d <= ctx.today) X.push(x); }); }
+    const tagged = X.filter(x => x.tx).map(x => Object.assign({}, x, { part: Math.round(x.c * (x.txp == null ? 100 : x.txp) / 100) })), seenB = {};
+    const maybe = X.filter(x => x.tx == null && taxGuess(x.t, ctx.money) && !(x.bill && seenB[x.bill]) && (!x.bill || (seenB[x.bill] = 1)));
+    return { groups: TAX.map(t => { const l = tagged.filter(x => x.tx === t[0]).sort((a, b) => a.d < b.d ? -1 : 1); return { n: t[0], area: t[1], list: l, c: l.reduce((a, x) => a + x.part, 0) }; }).filter(g => g.list.length), c: tagged.reduce((a, x) => a + x.part, 0), open: tagged.filter(x => !x.bl).length, maybe, tagged };
+  }
+  /** Tabelle für Excel: Strichpunkt, deutsches Komma. Formeln aus Texten werden entschärft. */
+  const csv = rows => "\ufeff" + rows.map(r => r.map(v => { if (v == null) return ""; if (typeof v === "number") return String(v).replace(".", ","); let s = String(v).replace(/\s+/g, " "); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[;"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n") + "\r\n";
+
   function moneyHints(ctx) {
     const H = [], t = ctx.today, ym = t.slice(0, 7), m = money(ctx, ym);
     m.budgets.filter(b => b.used >= b.c * 0.9 && b.c > 0).forEach(b => { const o = b.used - b.c; H.push({ k: "money", pr: o > 0 ? 6 : 5, title: "Budget für " + b.cat + (o > 0 ? " überschritten" : o === 0 ? " aufgebraucht" : " fast aufgebraucht"), text: euro(b.used) + " von " + euro(b.c) + " in diesem Monat, feste Posten eingerechnet. " + (m.days === 1 ? "Heute ist der letzte Tag." : "Der Monat hat noch " + m.days + " Tage.") }); });
@@ -515,6 +581,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2 };
+    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

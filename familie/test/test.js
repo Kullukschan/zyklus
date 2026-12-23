@@ -146,3 +146,23 @@ test("Speisekammer: Mengen, Anteile, Kalorien", () => {
   const e = L.eaten(ctx, "2026-12-21"); A.deepEqual([e.p.kcal, e.q.kcal], [843, 43]); A.equal(L.eaten(ctx, "2026-12-22").q.kcal, 500);
   A.deepEqual(L.hints(ctx).filter(h => h.k === "stock").map(h => h.title).sort(), ["Es ist noch etwas vom Kochen übrig", "H-Milch bald aufbrauchen"]);
 });
+test("Arbeitszeit: Ort, Dauer, Besuche", () => {
+  const P = [{ id: "s", n: "Schule", lat: 51, lon: 7, r: 200 }, { id: "h", n: "Zuhause", lat: 51.01, lon: 7, r: 200 }];
+  A.ok(Math.abs(L.dist(P[0], P[1]) - 1112) < 2); A.equal(L.placeAt(P, { lat: 51.001, lon: 7, acc: 20 }).place.id, "s"); A.equal(L.placeAt(P, { lat: 51.005, lon: 7, acc: 20 }).place, null); A.equal(L.placeAt(P, { lat: 51, lon: 7, acc: 1500 }).unsure, true); A.equal(L.placeAt([], { lat: 51, lon: 7, acc: 5 }).place, null); A.equal(L.placeAt([{ id: "x", n: "ohne" }], { lat: 0, lon: 0, acc: 5 }).place, null);
+  A.deepEqual([["07:40", "13:10", 20], ["22:00", "01:30", 0], ["08:00", "08:10", 30], ["08:00", null, 0]].map(x => L.workMin({ a: x[0], b: x[1], pause: x[2] })), [310, 210, 0, 0]);
+  const t = h => new Date("2026-12-21T" + h).getTime(), e = (p, i, h) => ({ p, in: i, at: t(h) });
+  A.deepEqual(L.visits([e("s", true, "07:42"), e("s", false, "10:00"), e("s", true, "10:15"), e("s", false, "13:20"), e("s", true, "17:00"), e("s", false, "17:04"), e("x", false, "09:00")]).map(v => [v.p, v.from, v.to]), [["s", t("07:42"), t("13:20")]]);
+  const o = L.visits([e("s", true, "07:42"), { p: "s", in: true, at: t("07:42") + 864e5 }]); A.deepEqual([o.length, o[0].lost, o[1].to], [2, true, null]);
+});
+test("Steuer: Pauschalen und markierte Ausgaben", () => {
+  A.deepEqual([L.commute(25.9, 2025), L.commute(25.9, 2026)], [20 * 30 + 5 * 38, 25 * 38]);
+  const w = (d, kind, a, b, x) => Object.assign({ d, kind, a, b, pause: 0 }, x);
+  const r = L.workYear([w("2026-01-05", "erste", "08:00", "13:00", { km: 14 }), w("2026-01-05", "home", "15:00", "17:00", { nd: true }), w("2026-01-06", "erste", "08:00", "10:00", { km: 14, extra: true }), w("2026-01-06", "home", "11:00", "18:00"), w("2026-01-07", "home", "08:00", "12:00"), w("2026-01-08", "home", "08:00", "10:00"), w("2026-01-08", "aus", "11:00", "20:00", { km: 100, auto: true, h8: true }), w("2026-01-09", "erste", "08:00", "09:00"), w("2026-01-09", "erste", "10:00", null, { km: 14 }), w("2025-12-30", "home", "08:00", "12:00")], 2026);
+  A.deepEqual([r.days, r.erste, r.ersteC, r.noKm, r.extra, r.homeAll, r.home, r.homeC, r.aus, r.kmC, r.mealC], [5, 3, 2 * 14 * 38, 1, 1, 4, 2, 1200, 1, 3000, 1400]);
+  A.equal(L.workYear(Array.from({ length: 230 }, (_, i) => w(L.addDays("2026-01-01", i), "home", "08:00", "12:00")), 2026).homeC, 126000);
+  A.deepEqual(["Toner für Drucker", "Rewe", "normaler Einkauf", "GEW Beitrag", "gewürze", "Kita Januar", "Kfz-Haftpflicht", "Sonnenbrille", "1&1 Internet"].map(L.taxOf), ["Arbeitsmittel", "", "", "Berufsverband", "", "Kinderbetreuung", "Versicherungen", "", "Telefon und Internet"]);
+  const M = [{ id: "a", d: "2026-03-01", c: 10000, t: "Laptop", tx: "Arbeitsmittel", txp: 60, bl: "ja" }, { id: "b", d: "2026-03-02", c: 500, t: "Seminar" }, { id: "c", d: "2026-03-03", c: 999, t: "Claude", tx: "" }, { id: "d", d: "2025-03-03", c: 1, t: "Laptop", tx: "Arbeitsmittel" }];
+  const y = L.taxYear({ today: "2026-04-10", money: M, bills: [{ id: "k", t: "Kita", c: 20000, every: 1, due: "2026-01-05", tx: "Kinderbetreuung" }, { id: "i", t: "Internet", c: 3000, every: 1, due: "2026-01-05" }] }, "2026");
+  A.deepEqual([y.c, y.open, y.groups.map(g => [g.n, g.c]), y.maybe.map(x => x.t).sort()], [86000, 4, [["Arbeitsmittel", 6000], ["Kinderbetreuung", 80000]], ["Internet", "Seminar"]]);
+  A.equal(L.taxGuess("claude", M), ""); A.equal(L.csv([["=1+1", 1.5, 'a;"b"', null]]), "\ufeff'=1+1;1,5;\"a;\"\"b\"\"\";\r\n");
+});
