@@ -1,0 +1,275 @@
+/* Familie – Regeln für Hinweise, Wochenlast, Freunde, Essensplan und Schlafauswertung.
+   Ohne Oberfläche: läuft im Browser, in Node (Tests) und in Google Apps Script (Morgenmail, Claude-Zugang).
+   Tage sind Texte wie "2026-12-23" in Ortszeit. */
+(function (root) {
+  "use strict";
+  const DAY = 864e5;
+  const p2 = n => String(n).padStart(2, "0");
+  const keyOf = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  const utc = k => { const a = k.split("-").map(Number); return Date.UTC(a[0], a[1] - 1, a[2]); };
+  const addDays = (k, n) => new Date(utc(k) + n * DAY).toISOString().slice(0, 10);
+  const diff = (a, b) => Math.round((utc(b) - utc(a)) / DAY);          // Tage von a bis b
+  const wday = k => (new Date(utc(k)).getUTCDay() + 6) % 7;            // 0 = Montag
+  const monday = k => addDays(k, -wday(k));
+  const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(utc(s)) && new Date(utc(s)).toISOString().slice(0, 10) === s;
+  const WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  const WDL = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+  const dm = k => { const a = k.split("-"); return +a[2] + "." + +a[1] + "."; };
+  const wdm = k => WD[wday(k)] + ", " + dm(k);
+  const span = (a, b) => a === b ? wdm(a) : wdm(a) + " bis " + wdm(b);
+
+  const DEPTS = ["Obst & Gemüse", "Kräuter", "Kühlregal", "Fleisch & Wurst", "Tiefkühl", "Trockenes & Konserven",
+    "Backen", "Öl, Essig & Gewürze", "Getränke", "Drogerie & Haushalt", "Sonstiges"];
+  const SLOTS = ["Frühstück", "Mittag", "Snack", "Abend"];
+  const WORK_WORDS = "konferenz, elternabend, elternsprechtag, korrektur, klassenarbeit, prüfung, dienstberatung, fortbildung, besprechung, meeting, dienstreise";
+
+  // ---------------------------------------------------------------- Termine
+  /** Termin: {id, cal, t, s, e, ad, loc, desc, rec}; ganztägig: s/e als Tag, e = Tag nach dem Ende (wie bei Google) */
+  function evFrom(ev) { return ev.ad ? ev.s : keyOf(new Date(ev.s)); }
+  function evTo(ev) {
+    if (ev.ad) return ev.e > ev.s ? addDays(ev.e, -1) : ev.s;
+    const s = new Date(ev.s), e = new Date(ev.e);
+    return keyOf(e > s ? new Date(e - 1) : s);
+  }
+  const onDay = (ev, k) => evFrom(ev) <= k && evTo(ev) >= k;
+  function dayEvents(events, k) {
+    return events.filter(e => onDay(e, k)).sort((a, b) => (b.ad ? 1 : 0) - (a.ad ? 1 : 0) || new Date(a.s) - new Date(b.s) || (a.t < b.t ? -1 : 1));
+  }
+  const hours = ev => ev.ad ? 0 : Math.max(0, (new Date(ev.e) - new Date(ev.s)) / 36e5);
+
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  /** kommt eines der Wörter als ganzes Wort (bzw. Wortanfang bei loose) vor? */
+  function hasWord(text, words, loose) {
+    const t = String(text || "").toLowerCase();
+    return words.some(w => w && new RegExp("(^|[^\\p{L}\\p{N}])" + reEsc(w) + (loose ? "" : "($|[^\\p{L}\\p{N}])"), "u").test(t));
+  }
+  const words = s => String(s || "").toLowerCase().split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+
+  function isWork(ev, cfg) {
+    const c = cfg && cfg.cals && cfg.cals[ev.cal];
+    if (c && c.work) return true;
+    return hasWord(ev.t, words(cfg && cfg.workWords != null ? cfg.workWords : WORK_WORDS), true);
+  }
+  /** Wochenlast ab Montag: Zahl und Stunden beruflicher Termine, Abendtermine */
+  function week(events, cfg, mon) {
+    const sun = addDays(mon, 6), w = events.filter(e => evFrom(e) <= sun && evTo(e) >= mon && isWork(e, cfg));
+    const h = w.reduce((a, e) => a + hours(e), 0);
+    const eve = w.filter(e => !e.ad && (new Date(e.e).getHours() >= 19 || evTo(e) > evFrom(e))).length;
+    const limit = Math.max(1, +(cfg && cfg.loadLimit) || 5);
+    return { mon, sun, count: w.length, hours: Math.round(h * 10) / 10, evenings: eve, full: w.length >= limit || eve >= 3, list: w };
+  }
+
+  // ---------------------------------------------------------------- Freunde
+  function friendWords(f) { return words(f.words).concat(words(f.name)); }
+  /** Treffen aus Terminen (Name im Titel) und dem von Hand gesetzten Datum */
+  function seen(f, events, today) {
+    const ws = friendWords(f), set = {};
+    events.forEach(e => { if (evFrom(e) <= today && hasWord(e.t, ws)) set[evFrom(e)] = 1; });
+    if (f.last && f.last <= today) set[f.last] = 1;
+    const days = Object.keys(set).sort();
+    const gaps = days.slice(1).map((d, i) => diff(days[i], d)).filter(g => g > 1).slice(-6);
+    const next = events.filter(e => evFrom(e) > today && hasWord(e.t, ws)).map(evFrom).sort()[0] || null;
+    const last = days[days.length - 1] || null;
+    return { last, since: last ? diff(last, today) : null, next, times: days.length,
+      avg: gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null };
+  }
+
+  /** freie Abende und Wochenend-Nachmittage der nächsten Wochen, gute zuerst */
+  function freeSlots(ctx, n) {
+    const out = [], today = ctx.today, weeks = {};
+    for (let i = 2; i <= 30; i++) {
+      const k = addDays(today, i), wd = wday(k), we = wd >= 5;
+      const slots = we ? [["14:00", "17:00"], ["18:30", "21:30"]] : [["18:30", "21:00"]];
+      const evs = dayEvents(ctx.events, k);
+      if (evs.some(e => e.ad && !isBackground(e))) continue;
+      const m = monday(k); weeks[m] = weeks[m] || week(ctx.events, ctx.cfg, m);
+      const hard = (ctx.hard || []).some(h => h.from <= k && h.to >= k);
+      const tomorrowWork = dayEvents(ctx.events, addDays(k, 1)).some(e => !e.ad && isWork(e, ctx.cfg) && new Date(e.s).getHours() < 9);
+      slots.forEach(s => {
+        const a = new Date(k + "T" + s[0]).getTime() - 36e5, b = new Date(k + "T" + s[1]).getTime() + 18e5;
+        if (evs.some(e => !e.ad && new Date(e.s).getTime() < b && new Date(e.e).getTime() > a)) return;
+        const score = i * 0.35 + (we ? 0 : wd === 4 ? 1 : 6) + (weeks[m].full ? 6 : 0) + (hard ? 14 : 0) + (tomorrowWork ? 3 : 0) + evs.length;
+        out.push({ day: k, from: s[0], to: s[1], score, hard, full: weeks[m].full });
+      });
+    }
+    out.sort((a, b) => a.score - b.score);
+    const days = {}, r = [];
+    out.forEach(s => { if (r.length < (n || 3) && !days[s.day]) { days[s.day] = 1; r.push(s); } });
+    return r;
+  }
+  /** Ganztägiges, das keinen Tag blockiert */
+  function isBackground(e) { return hasWord(e.t, ["geburtstag", "ferien", "feiertag", "müll", "abfall", "tonne", "kw", "namenstag"], true) || /geburtstag|ferien|tonne|müll/i.test(e.t) || !!e.bg; }
+
+  // ---------------------------------------------------------------- Zyklus
+  /** aus der Tageskarte des Zyklusmodells die Zeiträume, die die Person selbst als anstrengend markiert hat */
+  function hardRanges(map, dn, opts, len) {
+    const r = []; let run = null, perDay = 0;
+    const iso = n => new Date(n * DAY).toISOString().slice(0, 10);
+    for (let d = dn - 7; d <= dn + (len || 90); d++) {
+      const k = map[d] && map[d].k, per = k === "per" || k === "perp";
+      perDay = per ? perDay + 1 : 0;
+      const hard = (opts.pms && k === "pms") || (opts.per && per && perDay <= 2);
+      if (hard) { if (!run) { run = { from: iso(d), to: iso(d) }; r.push(run); } else run.to = iso(d); } else run = null;
+    }
+    return r.filter(x => x.to >= iso(dn));
+  }
+
+  // ---------------------------------------------------------------- Haushalt
+  function choreDue(c) { return c.last ? addDays(c.last, Math.max(1, +c.every || 7)) : (c.start || null); }
+  function choreWho(c) {
+    const w = c.who || []; if (!w.length) return null;
+    const i = w.indexOf(c.lastBy); return w[(i + 1) % w.length];
+  }
+
+  // ---------------------------------------------------------------- Hinweise
+  /** ctx: {today, events, hist, cfg, persons, todos, chores, meals, friends, hard:[{pid,from,to}], me, sleep} */
+  function hints(ctx) {
+    const H = [], t = ctx.today, nm = id => { const p = (ctx.persons || []).find(x => x.id === id); return p ? p.name : ""; };
+    const cfg = ctx.cfg || {}, evs = ctx.events || [];
+    const w0 = week(evs, cfg, monday(t)), w1 = week(evs, cfg, addDays(monday(t), 7));
+    const hard = (ctx.hard || []).filter(h => h.to >= t && h.from <= addDays(t, 14)).sort((a, b) => a.from < b.from ? -1 : 1);
+
+    hard.forEach(h => {
+      const own = h.pid === ctx.me, who = nm(h.pid) || "deiner Familie";
+      const from = h.from < t ? t : h.from;
+      const work = evs.filter(e => evFrom(e) <= h.to && evTo(e) >= from && isWork(e, cfg));
+      const all = evs.filter(e => evFrom(e) <= h.to && evTo(e) >= from && !(e.ad && isBackground(e)));
+      const when = h.from <= t ? "jetzt, etwa bis " + wdm(h.to) : "etwa " + span(h.from, h.to);
+      let text = "Geschätzter Zeitraum: " + when.replace(/\.$/, "") + ".";
+      if (work.length) text += " Beruflich " + (work.length === 1 ? "steht da ein Termin" : "stehen da " + work.length + " Termine") + " an.";
+      if (all.length >= 3) text += " Insgesamt sind es " + all.length + " Termine, vielleicht lässt sich einer verschieben.";
+      else text += own ? " Plan dir Zeit für dich ein." : " Ein guter Moment, etwas abzunehmen.";
+      H.push({ k: "cycle", pr: (h.from <= t ? 9 : 6) + (work.length ? 1 : 0), day: h.from, title: own ? "Bei dir könnten anstrengendere Tage kommen" : "Bei " + who + " könnten anstrengendere Tage kommen", text });
+    });
+
+    [[w0, "Diese Woche"], [w1, "Nächste Woche"]].forEach(x => {
+      const w = x[0]; if (!w.full || w.sun < t) return;
+      const left = w.list.filter(e => evTo(e) >= t); if (!left.length) return;
+      const free = []; for (let i = 0; i < 7; i++) { const k = addDays(w.mon, i); if (k >= t && !dayEvents(evs, k).some(e => !(e.ad && isBackground(e)))) free.push(WDL[wday(k)]); }
+      H.push({ k: "work", pr: 7, day: w.mon, title: x[1] + " ist beruflich voll",
+        text: w.count + " berufliche Termine" + (w.hours ? ", zusammen " + String(w.hours).replace(".", ",") + " Stunden" : "") + (w.evenings ? ", davon " + w.evenings + " am Abend" : "") + "." +
+          (free.length ? " Noch frei: " + free.join(", ") + "." : " Kein Tag ist mehr ganz frei.") + " Einfache Gerichte und wenig Haushalt einplanen hilft." });
+    });
+
+    // Überschneidungen am selben Tag im selben Kalender
+    const seenPair = {};
+    for (let i = 0; i < 14; i++) {
+      const L = dayEvents(evs, addDays(t, i)).filter(e => !e.ad);
+      for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+        if (L[a].cal !== L[b].cal || new Date(L[b].s) >= new Date(L[a].e) || L[a].t === L[b].t) continue;
+        const id = L[a].id + "|" + L[b].id; if (seenPair[id]) continue; seenPair[id] = 1;
+        H.push({ k: "clash", pr: 8, day: evFrom(L[b]), title: "Zwei Termine überschneiden sich", text: wdm(evFrom(L[b])) + ": „" + L[a].t + "“ und „" + L[b].t + "“." });
+      }
+    }
+
+    const slots = freeSlots(ctx, 3), hist = (ctx.hist || []).concat(evs);
+    (ctx.friends || []).map(f => ({ f, s: seen(f, hist, t) })).filter(x => !x.s.next)
+      .map(x => { x.every = +x.f.every || 42; x.over = x.s.since == null ? null : x.s.since - x.every; return x; })
+      .filter(x => x.over != null && x.over >= 0).sort((a, b) => b.over / b.every - a.over / a.every).slice(0, 3)
+      .forEach(x => H.push({ k: "friend", pr: 4 + Math.min(2, x.over / x.every), friend: x.f.id, slots,
+        title: x.f.name + " seit " + ago(x.s.since) + " nicht gesehen",
+        text: "Ihr wolltet euch etwa alle " + ago(x.every, true) + " sehen." + (slots.length ? " Gute freie Zeiten:" : " In den nächsten Wochen ist gerade kein Abend frei.") }));
+
+    const late = (ctx.todos || []).filter(x => !x.done && x.due && x.due < t && (!x.who || !ctx.me || x.who === ctx.me));
+    if (late.length) H.push({ k: "todo", pr: 5, title: late.length === 1 ? "Ein To-do ist überfällig" : late.length + " To-dos sind überfällig", text: late.slice(0, 3).map(x => x.title).join(", ") + (late.length > 3 ? " …" : "") });
+
+    const old = (ctx.chores || []).filter(c => { const d = choreDue(c); return d && diff(d, t) >= 3; });
+    if (old.length) H.push({ k: "chore", pr: 3, title: "Im Haushalt ist etwas liegen geblieben", text: old.slice(0, 4).map(c => c.title + " (" + (nm(choreWho(c)) || "alle") + ")").join(", ") });
+
+    if ((ctx.meals || []).some(m => m.date >= addDays(t, -21))) {
+      const miss = [0, 1, 2].map(i => addDays(t, i)).filter(k => !(ctx.meals || []).some(m => m.date === k && m.slot === "Abend"));
+      if (miss.length) H.push({ k: "meal", pr: 2, title: "Noch kein Abendessen geplant", text: miss.map(wdm).join(", ") });
+    }
+    if (ctx.sleep && ctx.sleep.length >= 3) {
+      const a = ctx.sleep.slice(-3).reduce((s, n) => s + n.asleep, 0) / 3;
+      if (a < 360) H.push({ k: "sleep", pr: 5, title: "Du schläfst gerade wenig", text: "Im Schnitt der letzten drei gemessenen Nächte etwa " + hm(a) + "." });
+    }
+    return H.sort((a, b) => b.pr - a.pr);
+  }
+  function ago(d, plain) {
+    if (d < 14) return d + (d === 1 ? " Tag" : plain ? " Tage" : " Tagen");
+    if (d < 60) return Math.round(d / 7) + " Wochen";
+    return Math.round(d / 30.4) + (plain ? " Monate" : " Monaten");
+  }
+  const hm = min => Math.floor(Math.round(min) / 60) + " Std. " + p2(Math.round(min) % 60) + " Min.";
+
+  // ---------------------------------------------------------------- Einkauf und Essensplan
+  const norm = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const num = q => { const v = parseFloat(String(q == null ? "" : q).replace(",", ".")); return isFinite(v) ? v : null; };
+  const str = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const fmtQ = (n, u) => (n == null ? "" : String(Math.round(n * 100) / 100).replace(".", ",")) + (u ? (n == null ? "" : " ") + u : "");
+  const dept = d => { const x = norm(d); return DEPTS.find(y => norm(y) === x) || DEPTS.find(y => x && norm(y).indexOf(x) >= 0) || "Sonstiges"; };
+
+  /** Zutaten in die Einkaufsliste einrechnen: gleiche Sache und Einheit wird addiert. Ergebnis: [{id|null, data}] */
+  function mergeShop(shop, ings) {
+    const out = [], pool = shop.filter(x => !x.done).map(x => ({ id: x.id, data: x }));
+    ings.forEach(z => {
+      const n = str(z.n, 80); if (!n) return;
+      const q = num(z.q), u = str(z.u, 20);
+      const hit = pool.find(x => norm(x.data.n) === norm(n) && norm(x.data.u) === norm(u) && (x.data.q == null) === (q == null));
+      if (hit) {
+        const d = Object.assign({}, hit.data); delete d.id; if (q != null) d.q = Math.round(((num(d.q) || 0) + q) * 100) / 100;
+        hit.data = d; if (out.indexOf(hit) < 0) out.push(hit);
+      } else { const x = { id: null, data: { n, q, u, d: dept(z.d), done: false } }; pool.push(x); out.push(x); }
+    });
+    return out;
+  }
+  function ing(z) {
+    if (typeof z === "string") return { n: str(z, 80), q: null, u: "", d: "Sonstiges" };
+    const raw = z.menge != null ? z.menge : z.q, q = num(raw);
+    let u = str(z.einheit != null ? z.einheit : z.u, 20);
+    if (q == null && raw) u = str(raw, 20);
+    else if (!u && typeof raw === "string") u = str(raw.replace(/^[\s\d.,]+/, ""), 20);
+    return { n: str(z.name != null ? z.name : z.n, 80), q, u, d: dept(z.abteilung != null ? z.abteilung : z.d) };
+  }
+  /** Essensplan aus Claude (eingefügter Text mit JSON oder fertiges Objekt) prüfen und in Einträge umwandeln */
+  function parsePlan(src) {
+    let o = src;
+    if (typeof src === "string") {
+      const m = src.match(/```(?:json)?\s*([\s\S]*?)```/), s = m ? m[1] : src.slice(src.indexOf("{"), src.lastIndexOf("}") + 1);
+      try { o = JSON.parse(s); } catch (e) { throw new Error("Im Text steckt kein lesbarer Essensplan. Kopiere bitte die ganze Antwort von Claude."); }
+    }
+    if (!o || typeof o !== "object") throw new Error("Kein Essensplan gefunden.");
+    const meals = [], bad = [];
+    (Array.isArray(o.mahlzeiten) ? o.mahlzeiten : []).slice(0, 200).forEach(m => {
+      if (!m || !isDay(m.datum) || !str(m.titel, 1)) { bad.push(m && m.titel || "?"); return; }
+      const sl = SLOTS.find(s => norm(s) === norm(m.mahlzeit)) || (/früh/i.test(m.mahlzeit) ? "Frühstück" : /mittag/i.test(m.mahlzeit) ? "Mittag" : /snack|dessert|kaffee/i.test(m.mahlzeit) ? "Snack" : "Abend");
+      meals.push({ date: m.datum, slot: sl, title: str(m.titel, 160), kcal: num(m.kcal), por: num(m.portionen) || null,
+        ing: (Array.isArray(m.zutaten) ? m.zutaten : []).slice(0, 60).map(ing).filter(z => z.n), steps: (Array.isArray(m.zubereitung) ? m.zubereitung : m.zubereitung ? [m.zubereitung] : []).slice(0, 30).map(s => str(s, 600)) });
+    });
+    const shop = (Array.isArray(o.einkauf) ? o.einkauf : []).slice(0, 200).map(ing).filter(z => z.n);
+    if (!meals.length && !shop.length) throw new Error("Im Text stehen keine Mahlzeiten und keine Einkäufe.");
+    return { meals, shop, bad };
+  }
+
+  // ---------------------------------------------------------------- Schlaf
+  /** epochs: [[zeit_ms, bewegung 0–10 (Sekunden mit Bewegung / 3), lautstärke_dB, schnarchen 0/1], ...] je 30 s. Grobe Schätzung, keine Medizin. */
+  function sleepStats(epochs) {
+    if (!epochs || epochs.length < 20) return null;
+    const E = epochs.slice().sort((a, b) => a[0] - b[0]), n = E.length;
+    const mv = E.map(e => +e[1] || 0), pos = mv.filter(x => x > 0).sort((a, b) => a - b);
+    const ref = Math.min(3, Math.max(1, pos.length ? pos[Math.floor(pos.length * 0.75)] : 1));
+    // gleitende Aktivität über ±2,5 Minuten
+    const act = mv.map((_, i) => { let s = 0, w = 0; for (let j = -5; j <= 5; j++) if (mv[i + j] != null) { const g = 1 - Math.abs(j) / 6; s += Math.min(4, mv[i + j] / ref) * g; w += g; } return s / w; });
+    let gaps = 0;
+    for (let i = 1; i < n; i++) { const g = E[i][0] - E[i - 1][0]; if (g > 12e4) gaps += g - 3e4; }
+    // eingeschlafen: erste 10 ruhigen Minuten; aufgewacht: Ende der letzten ruhigen 5 Minuten
+    const quiet = i => act[i] < 0.45; let on = 0, off = n - 1;
+    for (let i = 0, c = 0; i < n; i++) { c = quiet(i) ? c + 1 : 0; if (c >= 20) { on = i - 19; break; } if (i === n - 1) return null; }
+    for (let i = n - 1, c = 0; i > on; i--) { c = quiet(i) ? c + 1 : 0; if (c >= 10) { off = i + 9; break; } }
+    const st = act.map((a, i) => i < on || i > off ? "w" : a >= 1.3 ? "w" : null);
+    for (let i = on; i <= off; i++) if (!st[i]) { let still = true; for (let j = -10; j <= 10; j++) if (act[i + j] != null && act[i + j] > 0.25) { still = false; break; } st[i] = still ? "d" : "l"; }
+    const cnt = k => st.slice(on, off + 1).filter(x => x === k).length / 2;
+    const light = cnt("l"), deep = cnt("d"), awake = cnt("w"), asleep = light + deep;
+    const lat = (E[on][0] - E[0][0]) / 6e4, snore = E.slice(on, off + 1).filter(e => e[3]).length / 2;
+    let wakes = 0; for (let i = on + 1; i <= off; i++) if (st[i] === "w" && st[i - 1] !== "w") wakes++;
+    const eff = asleep / Math.max(1, asleep + awake + lat);
+    const q = Math.round(Math.max(0, Math.min(100, 50 * Math.min(1, asleep / 450) + 35 * Math.max(0, Math.min(1, (eff - 0.5) / 0.42)) + 15 * Math.max(0, 1 - wakes / 12))));
+    return { from: E[0][0], to: E[n - 1][0] + 3e4, on: E[on][0], off: E[off][0] + 3e4, asleep: Math.round(asleep), light: Math.round(light), deep: Math.round(deep),
+      awake: Math.round(awake), latency: Math.round(lat), wakes, snore: Math.round(snore), eff: Math.round(eff * 100), q, gap: Math.round(gaps / 6e4), st: st.join("") };
+  }
+
+  const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
+    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm };
+  if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

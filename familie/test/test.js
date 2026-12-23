@@ -1,0 +1,87 @@
+/* node --test familie/test/  (Zeitzone fest, damit Sommerzeit mitgeprüft wird) */
+"use strict";
+process.env.TZ = "Europe/Berlin";
+const test = require("node:test"), A = require("node:assert/strict");
+const L = require("../logic.js"), M = require("../../model.js"), gas = require("./gas.js");
+const ev = (d, a, b, t, x) => Object.assign({ id: "e" + Math.random(), cal: "c", t, ad: !a, s: a ? new Date(d + "T" + a).toISOString() : d, e: a ? new Date(d + "T" + b).toISOString() : L.addDays(d, 1) }, x);
+
+test("Tage und Sommerzeit", () => {
+  A.equal(L.addDays("2026-03-28", 2), "2026-03-30"); A.equal(L.diff("2026-10-24", "2026-10-26"), 2); A.equal(L.monday("2026-12-27"), "2026-12-21");
+  A.equal(L.isDay("2026-02-30"), false); A.equal(L.isDay("2026-02-28"), true);
+  A.equal(L.evTo(ev("2026-12-23", "20:00", "20:00", "x")), "2026-12-23");
+  const n = { ad: false, s: new Date("2026-12-23T22:00").toISOString(), e: new Date("2026-12-24T00:00").toISOString() }; A.equal(L.evTo(n), "2026-12-23");
+});
+test("Freunde werden am ganzen Namen erkannt", () => {
+  const H = [ev("2026-10-01", null, null, "Essen mit Sam"), ev("2026-12-01", null, null, "Samstag putzen"), ev("2026-08-20", null, null, "Kino Sam & Jo")];
+  const s = L.seen({ name: "Sam", every: 30 }, H, "2026-12-23"); A.equal(s.last, "2026-10-01"); A.equal(s.avg, 42); A.equal(s.since, 83);
+  A.equal(L.seen({ name: "Jörg" }, [ev("2026-12-01", null, null, "Bei Jörg")], "2026-12-23").last, "2026-12-01");
+  A.equal(L.seen({ name: "Neu" }, H, "2026-12-23").since, null);
+  const h = L.hints({ today: "2026-12-23", events: [], hist: H, friends: [{ id: "f", name: "Sam", every: 30 }] }); A.equal(h[0].k, "friend"); A.equal(h[0].slots.length, 3);
+  const h2 = L.hints({ today: "2026-12-23", events: [ev("2027-01-05", "19:00", "21:00", "Sam kommt")], hist: H, friends: [{ id: "f", name: "Sam", every: 30 }] }); A.equal(h2.length, 0);
+});
+test("volle Woche, anstrengende Tage und freie Zeiten", () => {
+  const E = ["2027-01-04", "2027-01-05", "2027-01-06"].map(d => ev(d, "14:00", "16:00", "Konferenz")), cfg = { loadLimit: 3 };
+  const w = L.week(E, cfg, "2027-01-04"); A.equal(w.full, true); A.equal(w.hours, 6); A.equal(L.week(E, { loadLimit: 4 }, "2027-01-04").full, false);
+  const H = L.hints({ today: "2027-01-01", events: E, cfg, persons: [{ id: "k", name: "Kim" }], hard: [{ pid: "k", from: "2027-01-04", to: "2027-01-08" }], me: "r" });
+  A.ok(H.find(x => x.k === "work" && /Nächste Woche/.test(x.title))); const c = H.find(x => x.k === "cycle"); A.match(c.title, /Kim/); A.match(c.text, /3 Termine/); A.doesNotMatch(c.title + c.text, /Periode|Zyklus/);
+  const busy = Array.from({ length: 40 }, (_, i) => ev(L.addDays("2027-01-01", i), "13:00", "23:00", "belegt")); A.equal(L.freeSlots({ today: "2027-01-01", events: busy, cfg }, 3).length, 0);
+  const s = L.freeSlots({ today: "2027-01-01", events: [], cfg, hard: [{ from: "2027-01-02", to: "2027-01-04" }] }, 3); A.ok(s.every(x => x.day > "2027-01-04"));
+});
+test("anstrengende Zeiträume aus dem Zyklusmodell", () => {
+  const t = M.fromISO("2026-12-10"), pd = [0, 1, 2, 3, 4].map(i => t + i), now = M.fromISO("2026-12-23");
+  const r = M.compute({ setup: { periodLen: 5, cycleLen: 28, regularity: "regular", contra: "none", age: "20_35", special: {} }, pd, lh: [] }, now), h = L.hardRanges(r.map, now, { pms: true, per: true });
+  A.deepEqual(h[0], { from: "2027-01-02", to: "2027-01-08" }); A.deepEqual(L.hardRanges(r.map, now, { per: true })[0], { from: "2027-01-07", to: "2027-01-08" }); A.deepEqual(L.hardRanges(r.map, now, {}), []);
+});
+test("Einkauf zusammenzählen und Plan lesen", () => {
+  const r = L.mergeShop([{ id: "1", n: "Zwiebeln", q: 2, u: "Stück", d: "Obst & Gemüse" }, { id: "2", n: "Milch", q: 1, u: "l", done: true }], [{ n: "zwiebeln", q: 3, u: "stück" }, { n: "Milch", q: 1, u: "l" }, { n: "Milch", q: "0,5", u: "l" }, { n: "Salz" }]);
+  A.equal(r.length, 3); A.equal(r[0].id, "1"); A.equal(r[0].data.q, 5); A.equal(r[1].id, null); A.equal(r[1].data.q, 1.5); A.equal(r[2].data.q, null);
+  const p = L.parsePlan('Gern!\n```json\n{"mahlzeiten":[{"datum":"2026-12-24","mahlzeit":"Abendessen","titel":"Suppe","zutaten":[{"name":"Mehl","menge":"200 g"},"Salz"]},{"datum":"morgen","titel":"x"}]}\n```\nViel Spaß'); A.equal(p.meals[0].slot, "Abend"); A.deepEqual(p.meals[0].ing[0], { n: "Mehl", q: 200, u: "g", d: "Sonstiges" }); A.equal(p.bad.length, 1);
+  A.throws(() => L.parsePlan("kein Plan"), /Essensplan/);
+});
+test("Schlaf: Einschlafen, Dauer, Unterbrechung", () => {
+  const a = new Date("2026-12-22T23:00").getTime(), E = []; for (let i = 0; i < 960; i++) E.push([a + i * 3e4, i < 40 || i > 940 ? 10 : i > 500 && i < 510 ? 12 : i % 30 === 0 ? 1 : 0, 30, i > 200 && i < 260 ? 1 : 0]);
+  const s = L.sleepStats(E); A.ok(Math.abs(s.latency - 20) <= 4, "Einschlafzeit " + s.latency); A.ok(s.asleep > 425 && s.asleep < 460, "Dauer " + s.asleep); A.ok(s.wakes >= 1, 'wach ' + s.wakes + ' ' + s.awake); A.equal(s.snore, 30); A.equal(s.gap, 0);
+  const g = L.sleepStats(E.filter((_, i) => i < 400 || i > 520)); A.ok(Math.abs(g.gap - 60) <= 1); A.equal(L.sleepStats(E.slice(0, 5)), null);
+});
+
+test("Google-Teil: Einrichten, Zugriff, Abgleich", () => {
+  const g = gas(); g.ctx.einrichten(); const t = g.props.token; g.ctx.einrichten(); A.equal(g.props.token, t); A.equal(g.triggers.length, 1); A.equal(t.length, 48);
+  A.equal(g.call({ t: "falsch", a: "sync" }).code, "token"); A.equal(g.call({ a: "sync" }).code, "token"); A.equal(g.call({ jsonrpc: "2.0", id: 1, method: "ping" }, { claude: "x" }).error.code, -32001); A.equal(g.call("kaputt").code, "format");
+  let r = g.call({ t, a: "sync", since: 0, ops: [{ op: "put", id: "a1", type: "shop", data: { n: "=1+1", q: 1 } }, { op: "put", id: "a2", type: "todo", data: { title: "x" } }, { op: "put", id: "schlecht!", type: "shop", data: {} }] });
+  A.equal(r.items.length, 2); A.equal(r.errors.length, 1); const rev = r.rev;
+  A.equal(g.call({ t, a: "sync", since: rev, ops: [] }).items.length, 0);
+  r = g.call({ t, a: "sync", since: rev, ops: [{ op: "put", id: "a1", del: true }, { op: "put", id: "a3", type: "shop", data: { n: "a" } }, { op: "put", id: "a3", type: "shop", data: { n: "b" } }] }); A.deepEqual(r.items, [{ id: "a1", del: true }, { id: "a3", type: "shop", data: { n: "b" } }]);
+  // alte Löschvermerke fallen weg, ältere Geräte bekommen dann alles neu
+  const sh = Object.values(g.sheets)[0]; sh.d.find(x => x[0] === "a1")[3] = String(Date.now() - 70 * 864e5); g.ctx.aufraeumen_(); A.ok(!sh.d.find(x => x[0] === "a1"));
+  r = g.call({ t, a: "sync", since: rev, ops: [] }); A.equal(r.full, true); A.equal(r.items.length, 2);
+  A.equal(g.call({ t, a: "sync", since: r.rev, ops: [] }).full, false);
+});
+test("Google-Teil: Termine", () => {
+  const g = gas(); g.ctx.einrichten(); const t = g.props.token, me = "ich@example.org", cal = { from: "2026-12-01", to: "2027-03-01", cals: [me] };
+  const S = ops => g.call({ t, a: "sync", since: 1, tz: "Europe/Berlin", ops, cal });
+  const put = (id, e, x) => Object.assign({ op: "evPut", id, cal: me, ev: e }, x);
+  let r = S([put("abcdef12", { t: "Zahnarzt", d1: "2026-12-28", d2: "2026-12-28", t1: "10:00", t2: "11:00" }, { isNew: true }), put("abcdef34", { t: "Urlaub", d1: "2026-12-29", d2: "2026-12-30" }, { isNew: true })]);
+  A.equal(r.events.length, 2); A.equal(r.events[0].s, "2026-12-28T09:00:00.000Z"); A.deepEqual([L.evFrom(r.events[1]), L.evTo(r.events[1])], ["2026-12-29", "2026-12-30"]);
+  r = S([put("abcdef12", { t: "Zahnarzt", d1: "2026-12-28", d2: "2026-12-28", t1: "10:00", t2: "11:00" }, { isNew: true })]); A.equal(r.events.length, 2); A.equal(r.errors.length, 0); // Wiederholung legt nichts doppelt an
+  r = S([put("abcdef12", { t: "Zahnarzt", d1: "2026-12-28", d2: "2026-12-28" }, { toCal: "arbeit@example.org" })]); A.equal(r.events.length, 1); A.ok(g.cal["arbeit@example.org"].abcdef12.start.date);
+  r = S([put("abcdef56", { t: "x", d1: "2026-12-28", d2: "2026-12-27" }, { isNew: true }), Object.assign(put("abcdef78", { t: "x", d1: "2026-12-28", d2: "2026-12-28" }, { isNew: true }), { cal: "nur-lesen@example.org" })]); A.equal(r.errors.length, 2); A.match(r.errors[1].msg, /nichts ändern/);
+  r = S([put("abc00000", { t: "Chor", d1: "2027-01-05", d2: "2027-01-05", t1: "19:00", t2: "21:00", rrule: "WEEKLY" }, { isNew: true })]); let c = r.events.filter(e => e.t === "Chor"); A.equal(c.length, 6);
+  r = S([put(c[2].id, { t: "Chor neu", d1: "2027-01-19", d2: "2027-01-19", t1: "20:00", t2: "22:00" }, { all: true })]); c = r.events.filter(e => e.t === "Chor neu"); A.equal(c.length, 6); A.equal(c[0].s, "2027-01-05T19:00:00.000Z");
+  r = S([{ op: "evDel", id: c[1].id, cal: me }]); A.equal(r.events.filter(e => e.t === "Chor neu").length, 5); r = S([{ op: "evDel", id: c[3].id, cal: me, all: true }, { op: "evDel", id: "weg00000", cal: me }]); A.equal(r.events.filter(e => e.t === "Chor neu").length, 0); A.equal(r.errors.length, 0);
+  A.throws(() => gas({ noCalendar: true }).ctx.einrichten(), /Dienste/);
+});
+test("Morgenmail ohne Gesundheitsdaten", () => {
+  const g = gas(); g.ctx.einrichten(); const t = g.props.token, d = L.keyOf(new Date());
+  g.call({ t, a: "sync", since: 0, ops: [{ op: "put", id: "p1", type: "person", data: { name: "Robin", mail: "robin@example.org", mailOn: true } }, { op: "put", id: "p2", type: "person", data: { name: "Kim", mail: "kim@example.org" } }, { op: "put", id: "share-cyc-p2", type: "share", data: { who: "p2", kind: "cyc", enc: "GEHEIM" } }, { op: "put", id: "t1", type: "todo", data: { title: "Paket", due: d } }, { op: "evPut", id: "aaaaaaa1", cal: "ich@example.org", isNew: true, ev: { t: "Frühstück", d1: d, d2: d } }] });
+  g.ctx.morgens(); A.equal(g.mails.length, 1); A.match(g.mails[0].body, /Frühstück/); A.match(g.mails[0].body, /Paket/); A.doesNotMatch(g.mails[0].body, /GEHEIM/);
+});
+test("Zugang für Claude", () => {
+  const g = gas(); g.ctx.einrichten(); const q = { claude: g.props.claude }, tool = (name, a) => g.call({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name, arguments: a } }, q).result;
+  A.equal(g.post({ jsonrpc: "2.0", method: "notifications/initialized" }, q), "");
+  g.call({ t: g.props.token, a: "sync", since: 0, ops: [{ op: "put", id: "share-cyc-p2", type: "share", data: { who: "p2", kind: "cyc", enc: "GEHEIM" } }] });
+  const M1 = { datum: "2026-12-28", mahlzeit: "Abend", titel: "Suppe", zutaten: [{ name: "Lauch", menge: 2, einheit: "Stange", abteilung: "Obst & Gemüse" }] };
+  A.ok(!tool("essen_planen", { mahlzeiten: [M1], zutaten_auf_einkaufsliste: true }).isError); tool("essen_planen", { mahlzeiten: [Object.assign({}, M1, { titel: "Eintopf" })], zutaten_auf_einkaufsliste: true });
+  tool("termin_anlegen", { titel: "Treffen", datum: L.addDays(L.keyOf(new Date()), 1), von: "23:30" }); A.ok(tool("termin_anlegen", { titel: "x", datum: "2026-12-28", kalender: "Feiertage" }).isError);
+  const u = JSON.parse(tool("uebersicht", { tage: 60 }).content[0].text); A.equal(u.essen.length, 1); A.equal(u.essen[0].titel, "Eintopf"); A.equal(u.einkaufsliste[0].menge, "4 Stange"); A.equal(u.termine.length, 1); A.ok(!JSON.stringify(u).includes("GEHEIM"));
+  tool("abhaken", { id: u.einkaufsliste[0].id }); A.equal(JSON.parse(tool("uebersicht", {}).content[0].text).einkaufsliste.length, 0);
+});
