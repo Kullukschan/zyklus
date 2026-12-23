@@ -93,6 +93,8 @@ Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon 
 Unter **Mehr**, **Arbeitszeit**:
 
 1. **Arbeitsorte eintragen:** deine erste Tätigkeitsstätte und dein Zuhause. Tippe auf **Ich bin gerade hier**, wenn du dort bist. Ab dann erkennt die App den Ort.
+   Bist du nicht dort, füge stattdessen die Koordinaten aus Google Maps ein.
+   **Umzug oder neue Stelle:** den Ort antippen und ändern. Schon eingetragene Arbeitstage behalten Ort und Kilometer. Zieht dein Zuhause um, fragt die App nach dem neuen Arbeitsweg.
 2. **Arbeit beginnen** und **Beenden**, auch auf der Seite **Heute**. Die App trägt den Ort selbst ein. Bist du woanders, fragt sie nach Ort, Anlass und Kilometern.
 3. **Vergessen?** Mit **Nachtragen** geht es auch später.
 4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).

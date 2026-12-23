@@ -488,6 +488,8 @@
     if (acc > 400) return { place: null, unsure: true, near: x && x.d < acc + 400 ? x.p : null, d: x ? x.d : null };
     return { place: x && x.d <= (x.p.r || 200) + Math.min(acc, 100) ? x.p : null, unsure: false, near: null, d: x ? x.d : null };
   }
+  /** "51.12345, 7.12345", auch aus einem Karten-Link */
+  function coords(s) { const m = /(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/.exec(String(s || "")); return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? { lat: +m[1], lon: +m[2] } : null; }
   const hmin = s => { const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
   /** Arbeitsminuten ohne Pause; über Mitternacht zählt weiter */
   function workMin(w) { const a = hmin(w.a), b = hmin(w.b); if (a == null || b == null) return 0; return Math.max(0, (b < a ? b + 1440 : b) - a - (+w.pause || 0)); }
@@ -581,6 +583,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
+    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

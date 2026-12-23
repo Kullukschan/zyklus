@@ -166,3 +166,7 @@ test("Steuer: Pauschalen und markierte Ausgaben", () => {
   A.deepEqual([y.c, y.open, y.groups.map(g => [g.n, g.c]), y.maybe.map(x => x.t).sort()], [86000, 4, [["Arbeitsmittel", 6000], ["Kinderbetreuung", 80000]], ["Internet", "Seminar"]]);
   A.equal(L.taxGuess("claude", M), ""); A.equal(L.csv([["=1+1", 1.5, 'a;"b"', null]]), "\ufeff'=1+1;1,5;\"a;\"\"b\"\"\";\r\n");
 });
+test("Arbeitsorte: Koordinaten und Umzug", () => {
+  A.deepEqual(L.coords("51.12345, 7.5432"), { lat: 51.12345, lon: 7.5432 }); A.deepEqual(L.coords("https://www.google.com/maps/@-33.8567,151.2152,17z"), { lat: -33.8567, lon: 151.2152 }); A.deepEqual(["Musterweg 5", "", "95.1234, 7.1234", "51,12345, 7,1"].map(L.coords), [null, null, null, null]);
+  const w = (d, km) => ({ d, kind: "erste", a: "08:00", b: "13:00", pause: 0, km }); A.equal(L.workYear([w("2026-03-02", 14), w("2026-09-01", 30)], 2026).ersteC, 44 * 38);
+});
