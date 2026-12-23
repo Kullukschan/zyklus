@@ -1,0 +1,51 @@
+"use strict";
+/* Kassenbon lesen: Foto aufbereiten und auf dem Gerät in Text umwandeln. Das Bild verlässt das Handy nicht. */
+window.OCR = (() => {
+  let worker = null, onP = null;
+  const script = src => new Promise((ok, no) => { if (window.Tesseract) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Die Texterkennung konnte nicht geladen werden. Beim ersten Mal braucht sie Internet.")); document.head.append(s); });
+  async function start() {
+    if (worker) return worker;
+    await script("ocr/tesseract.min.js"); const base = new URL("ocr/", location.href).href;
+    worker = await Tesseract.createWorker("deu", 1, { workerPath: base + "worker.min.js", corePath: base + "core.wasm.js", langPath: base.replace(/\/$/, ""), gzip: false, workerBlobURL: false, cacheMethod: "none", logger: m => { if (onP && m.status === "recognizing text") onP(m.progress); } });
+    await worker.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1", user_defined_dpi: "200" });
+    return worker;
+  }
+  /** Schatten und graues Papier ausgleichen: jeder Punkt wird mit seiner Umgebung verglichen */
+  function clean(cv) {
+    const c = cv.getContext("2d"), w = cv.width, h = cv.height, im = c.getImageData(0, 0, w, h), d = im.data, g = new Uint8Array(w * h), I = new Float64Array((w + 1) * (h + 1));
+    for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+    for (let y = 0; y < h; y++) { let r = 0; for (let x = 0; x < w; x++) { r += g[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + r; } }
+    // dunkle Unterlage rund um den Bon: grobes Raster, vom Rand her alles Dunkle wegnehmen
+    const B = Math.max(8, Math.round(w / 60)), bw = Math.ceil(w / B), bh = Math.ceil(h / B), M = new Float32Array(bw * bh), H = new Array(256).fill(0), off = new Uint8Array(bw * bh);
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const x0 = x * B, y0 = y * B, x1 = Math.min(w, x0 + B), y1 = Math.min(h, y0 + B); const v = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); M[y * bw + x] = v; H[Math.min(255, Math.round(v))]++; }
+    let best = 0, cut = 0, n0 = 0, s0 = 0, lo = 0, hi = 0; const N = M.length, sum = H.reduce((a, n, i) => a + n * i, 0);
+    for (let i = 0; i < 256; i++) { n0 += H[i]; s0 += H[i] * i; if (!n0 || n0 === N) continue; const a = s0 / n0, b = (sum - s0) / (N - n0), q = n0 * (N - n0) * (b - a) * (b - a); if (q > best) { best = q; cut = i; lo = a; hi = b; } }
+    if (hi - lo > 45) {
+      const st = []; for (let x = 0; x < bw; x++) st.push(x, (bh - 1) * bw + x); for (let y = 0; y < bh; y++) st.push(y * bw, y * bw + bw - 1);
+      while (st.length) { const i = st.pop(); if (off[i] || M[i] > cut) continue; off[i] = 1; const x = i % bw, y = (i - x) / bw; if (x) st.push(i - 1); if (x < bw - 1) st.push(i + 1); if (y) st.push(i - bw); if (y < bh - 1) st.push(i + bw); }
+      if (off.reduce((a, b) => a + b, 0) > N * 0.85) off.fill(0); // kaum etwas übrig: lieber alles lesen
+      const o2 = off.slice(); for (let i = 0; i < N; i++) if (o2[i]) { const x = i % bw; if (x) off[i - 1] = 1; if (x < bw - 1) off[i + 1] = 1; if (i >= bw) off[i - bw] = 1; if (i < N - bw) off[i + bw] = 1; }
+    }
+    const R = Math.max(12, Math.round(w / 40));
+    for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1); for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1), m = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      const v = off[Math.floor(y / B) * bw + Math.floor(x / B)] ? 255 : Math.max(0, Math.min(255, 255 - (m - 6 - g[y * w + x]) * 255 / Math.max(28, m * 0.35))), i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; } }
+    c.putImageData(im, 0, 0);
+  }
+  async function canvas(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = new Image(); im.src = url; await im.decode().catch(() => { throw new Error("Dieses Bild lässt sich nicht öffnen."); });
+      const iw = im.naturalWidth, ih = im.naturalHeight, w = Math.round(Math.min(1500, Math.max(1000, iw), 3600 * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
+      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height); clean(cv); return cv;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  /** files: ein oder mehrere Fotos desselben Bons, von oben nach unten */
+  async function read(files, progress) {
+    const w = await start(), out = [];
+    try { for (let i = 0; i < files.length; i++) { onP = p => progress && progress((i + p) / files.length); const cv = await canvas(files[i]); out.push((await w.recognize(cv, { rotateAuto: true })).data.text); cv.width = 1; } } finally { onP = null; }
+    return out.join("\n");
+  }
+  function stop() { if (worker) worker.terminate(); worker = null; }
+  return { read, stop };
+})();

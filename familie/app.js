@@ -95,16 +95,19 @@ function evOp(o) { applyEv(o); queue(o); }
 // ------------------------------------------------------------------ kleine Helfer
 let toastT;
 function toast(m, ms) { const t = $("toast"); t.textContent = m; t.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add("hidden"), ms || 2600); }
-let sheetFrom = null;
+let sheetFrom = null, sheetGuard = false;
+/** Tippen daneben, Escape und Zurück: bei langen Eingaben erst nachfragen */
+function leaveSheet() { if (sheetGuard && !confirm("Eingaben verwerfen?")) return; closeSheet(); }
 function sheet(html, mount) {
+  sheetGuard = false;
   if ($("modal").classList.contains("hidden")) sheetFrom = document.activeElement;
   $("sheet").innerHTML = html; $("modal").classList.remove("hidden"); $("sheet").scrollTop = 0;
-  $("sheet").querySelectorAll("[data-x]").forEach(b => { b.onclick = closeSheet; });
+  $("sheet").querySelectorAll("[data-x]").forEach(b => { b.onclick = leaveSheet; });
   if (mount) mount($("sheet"));
 }
-function closeSheet() { $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
-$("modal").addEventListener("click", e => { if (e.target === $("modal")) closeSheet(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+function closeSheet() { sheetGuard = false; $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
+$("modal").addEventListener("click", e => { if (e.target === $("modal")) leaveSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modal").classList.contains("hidden")) leaveSheet(); });
 const fd = f => Object.fromEntries(new FormData(f));
 async function copy(t, msg) {
   try { await navigator.clipboard.writeText(t); toast(msg || "Kopiert"); return true; }
@@ -125,7 +128,7 @@ const TABS = [["heute", "Heute"], ["kal", "Kalender"], ["listen", "Listen"], ["e
 const V = { tab: "heute", sub: "", list: "shop", y: 0, m: 0, day: "", mon: "" };
 function go(tab, sub) { V.tab = tab; V.sub = sub || ""; render(); scrollTo(0, 0); }
 window.__onBack = () => {
-  if (!$("modal").classList.contains("hidden")) { closeSheet(); return true; }
+  if (!$("modal").classList.contains("hidden")) { leaveSheet(); return true; }
   if (V.sub) { go(V.tab); return true; }
   if (V.tab !== "heute") { go("heute"); return true; }
   return false;
@@ -137,6 +140,7 @@ function head(title, extra) {
   const n = S.out.length, st = DEMO ? "Beispieldaten" : !S.conn ? "Nur auf diesem Gerät" : busy ? "Wird abgeglichen …" : S.err ? esc(S.err) : S.synced ? "Abgeglichen um " + time(S.synced) : "";
   $("top").innerHTML = `<h1>${esc(head.t || "Familie")}</h1><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
   if ($("now")) $("now").onclick = () => sync(true);
+  $("top").querySelectorAll("[data-food]").forEach(b => { b.onclick = () => { V.food = b.dataset.food; render(); scrollTo(0, 0); }; });
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
 }
 function render() {
@@ -153,7 +157,7 @@ function render() {
 
 // ------------------------------------------------------------------ Hinweise
 function context() {
-  return { today: today(), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"), shop: all("shop"),
+  return { today: today(), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"), shop: all("shop"), stock: all("stock"), dishes: all("dish"), uses: all("use"),
     hard: window.HEALTH ? HEALTH.hard() : [], sleep: window.HEALTH ? HEALTH.nights() : [], me: S.me };
 }
 function hintCards(H) {
@@ -368,7 +372,8 @@ function choreSheet(c) {
 // ------------------------------------------------------------------ Essen
 function vMeals(v) {
   const t = today(); V.mon = V.mon || L.monday(t); const M = all("meal"); let h = "";
-  head("Essensplan");
+  head({ stock: "Speisekammer", kcal: "Gegessen" }[V.food] || "Essensplan", `<div class="seg">${[["", "Plan"], ["stock", "Speisekammer"], ["kcal", "Gegessen"]].map(x => `<button data-food="${x[0]}" aria-pressed="${(V.food || "") === x[0]}">${x[1]}</button>`).join("")}</div>`);
+  if (V.food === "stock") return vStock(v); if (V.food === "kcal") return vEaten(v);
   for (let i = 0; i < 7; i++) {
     const k = L.addDays(V.mon, i), ms = M.filter(m => m.date === k).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot)), kc = ms.reduce((a, m) => a + (m.kcal || 0), 0), ev = L.dayEvents(S.events, k).filter(e => !e.ad && new Date(e.e).getHours() >= 17).length;
     h += `<section class="md${k === t ? " now" : ""}"><h3>${esc(L.WDL[L.wday(k)] + ", " + L.dm(k))}<small>${[ev ? (ev === 1 ? "ein Abendtermin" : ev + " Abendtermine") : "", kc ? "ca. " + kc.toLocaleString("de-DE") + " kcal" : ""].filter(Boolean).join(" · ")}</small></h3>${ms.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}<button class="addmeal" data-am="${k}">Mahlzeit eintragen</button></section>`;
@@ -386,7 +391,7 @@ function mealView(m) {
   const I = m.ing || [];
   sheet(`<h2>${esc(m.title)}</h2><p class="mute">${esc([m.slot + " am " + L.wdm(m.date), m.kcal ? "ca. " + m.kcal + " kcal pro Person" : "", m.por ? "für " + m.por : ""].filter(Boolean).join(" · "))}</p>
     ${I.length ? `<h3>Zutaten</h3><ul>${I.map(z => `<li>${esc([L.fmtQ(z.q, z.u), z.n].filter(Boolean).join(" "))}</li>`).join("")}</ul>` : ""}${(m.steps || []).length ? `<h3>Zubereitung</h3><ol class="steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
-    <div class="row"><button class="btn" id="me">Ändern</button>${I.length ? '<button class="btn main" id="mi">Zutaten einkaufen</button>' : ""}<button class="btn" data-x>Schließen</button></div>`, () => { $("me").onclick = () => mealSheet(m); if (I.length) $("mi").onclick = () => ingSheet([m]); });
+    <div class="row"><button class="btn" id="me">Ändern</button><button class="btn" id="mk">Gekocht</button>${I.length ? '<button class="btn main" id="mi">Zutaten einkaufen</button>' : ""}<button class="btn" data-x>Schließen</button></div>`, () => { $("me").onclick = () => mealSheet(m); $("mk").onclick = () => cookSheet(m); if (I.length) $("mi").onclick = () => ingSheet([m]); });
 }
 const ingLine = z => [L.fmtQ(z.q, z.u), z.n].filter(Boolean).join(" ");
 function mealSheet(m, day, pre) {
@@ -401,7 +406,8 @@ function mealSheet(m, day, pre) {
 }
 function ingSheet(ms) {
   const sum = L.mergeShop([], ms.flatMap(m => m.ing)).map(x => x.data).sort((a, b) => L.DEPTS.indexOf(a.d) - L.DEPTS.indexOf(b.d));
-  form("Was fehlt zu Hause?", `<p class="mute">Entferne den Haken bei allem, was ihr schon habt.</p>${sum.map((z, i) => `<label class="c"><input type="checkbox" name="i${i}" checked> <span>${esc(z.n)}<small>${esc(L.fmtQ(z.q, z.u))}</small></span></label>`).join("")}`,
+  const have = sum.map(z => { const s = L.findStock(all("stock"), z.n); if (!s) return null; const n = L.needOf(s, z), a = L.grams(L.num(z.q), z.u, s.g), b = L.grams(s.q, s.u, s.g); return { s, enough: z.q == null || (a != null && b != null ? b >= a * 0.95 : n != null && L.norm(z.u) === L.norm(s.u) && s.q >= z.q) }; });
+  form("Was fehlt zu Hause?", `<p class="mute">Entferne den Haken bei allem, was ihr schon habt.${have.some(Boolean) ? " Was laut Speisekammer reicht, ist schon abgewählt." : ""}</p>${sum.map((z, i) => `<label class="c"><input type="checkbox" name="i${i}"${have[i] && have[i].enough ? "" : " checked"}> <span>${esc(z.n)}<small>${esc([L.fmtQ(z.q, z.u), have[i] ? "da: " + L.fmtQ(have[i].s.q, have[i].s.u) : ""].filter(Boolean).join(" · "))}</small></span></label>`).join("")}`,
     d => { const a = sum.filter((_, i) => d["i" + i]); addShop(a); toast(a.length + " Sachen stehen auf der Einkaufsliste"); });
 }
 
@@ -437,12 +443,12 @@ function mealPrompt(wish) {
   const mon = V.mon || L.monday(today()), from = mon < today() ? today() : mon, to = L.addDays(mon, 6), K = [], C = cfg();
   for (let k = from; k <= to; k = L.addDays(k, 1)) { const e = L.dayEvents(S.events, k).filter(x => !x.ad && new Date(x.e).getHours() >= 16); K.push(`${L.WDL[L.wday(k)]} ${k}: ${e.length ? "abends belegt " + e.map(x => time(x.s) + "–" + time(x.e)).join(", ") : "abends frei"}`); }
   const have = all("meal").filter(m => m.date >= from && m.date <= to).map(m => `${m.date} ${m.slot}: ${m.title}`), last = [...new Set(all("meal").filter(m => m.date < from && m.date >= L.addDays(from, -21)).map(m => m.title))].slice(0, 30);
-  return `Plane unser Essen von ${from} bis ${to} für ${persons().length || 2} Personen.\n${C.food ? "Das gilt bei uns immer: " + C.food + "\n" : ""}${wish ? "Wunsch für diese Woche: " + wish + "\n" : ""}\nSo sehen die Tage aus:\n${K.join("\n")}\n${have.length ? "\nSchon geplant, bitte so lassen:\n" + have.join("\n") + "\n" : ""}${last.length ? "\nIn den letzten Wochen gab es: " + last.join(", ") + "\n" : ""}\n${PLAN_FORMAT}`;
+  return `Plane unser Essen von ${from} bis ${to} für ${persons().length || 2} Personen.\n${C.food ? "Das gilt bei uns immer: " + C.food + "\n" : ""}${wish ? "Wunsch für diese Woche: " + wish + "\n" : ""}\nSo sehen die Tage aus:\n${K.join("\n")}\n${have.length ? "\nSchon geplant, bitte so lassen:\n" + have.join("\n") + "\n" : ""}${all("stock").length ? "\nDas haben wir noch da, bitte möglichst aufbrauchen und zuerst, was bald abläuft:\n" + L.stockLines(all("stock")).join("\n") + "\n" : ""}${last.length ? "\nIn den letzten Wochen gab es: " + last.join(", ") + "\n" : ""}\n${PLAN_FORMAT}`;
 }
 function claudeMeals() {
   sheet(`<h2>Essen mit Claude planen</h2><label class="f">Wünsche für diese Woche<textarea id="wi" placeholder="z. B. zweimal vegetarisch, Reste verwerten"></textarea></label><label class="f">Gilt bei euch immer<textarea id="fo" placeholder="z. B. Ziel 1.700 kcal pro Tag, keine Pilze, Einkauf bei Lidl">${esc(cfg().food)}</textarea></label>
     <ol class="steps"><li><button class="btn main" id="cq">Auftrag kopieren und Claude öffnen</button></li><li>Dort einfügen und abschicken. Das geht mit jedem eurer beiden Konten.</li><li>Claudes ganze Antwort kopieren und hier einfügen:<textarea id="an" aria-label="Antwort von Claude"></textarea></li></ol><div class="row"><button class="btn" data-x>Schließen</button><button class="btn main" id="im">Plan übernehmen</button></div>
-    <p class="mute">Der Auftrag enthält eure Essenswünsche, die bisherigen Gerichte und wann ihr abends belegt seid. Titel von Terminen und Gesundheitsdaten sind nicht dabei.</p>`, () => {
+    <p class="mute">Der Auftrag enthält eure Essenswünsche, die bisherigen Gerichte, was in der Speisekammer ist und wann ihr abends belegt seid. Titel von Terminen und Gesundheitsdaten sind nicht dabei.</p>`, () => {
     $("cq").onclick = async () => { const c = cfg(); if ((c.food || "") !== $("fo").value.trim()) { c.food = $("fo").value.trim(); put("cfg", c, "cfg"); } if (await copy(mealPrompt($("wi").value.trim()), "Kopiert. Jetzt bei Claude einfügen.")) openUrl("https://claude.ai/new"); };
     $("im").onclick = () => importPlan($("an").value);
   });

@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
 
@@ -38,6 +39,7 @@
             </intent-filter>
         </activity-alias>
         <activity android:name=".AlarmActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="true" android:turnScreenOn="true" android:screenOrientation="portrait" />
+        <provider android:name=".PhotoProvider" android:authorities="de.didi.familie.foto" android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".SleepService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name=".AlarmService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".StepJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />

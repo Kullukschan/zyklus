@@ -76,22 +76,36 @@ Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 
 Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
 
-## 7. Was ist wo gespeichert?
+## 7. Speisekammer
+
+Unter **Essen**, oben auf **Speisekammer**.
+
+1. **Bon scannen:** Kassenbon glatt hinlegen, fotografieren, Vorschläge prüfen. Name, Menge und Ort lassen sich ändern, Haken weg heißt: nicht übernehmen. Korrekturen merkt sich die App für den nächsten Bon. Auf Wunsch trägt sie die Summe gleich als Ausgabe ein, und Gekauftes hakt sie auf der Einkaufsliste ab.
+2. **Zerknitterter Bon:** auf **Auftrag kopieren** tippen, das Foto mit dem Auftrag an Claude schicken und die Antwort in der App einfügen.
+3. **Etwas verbraucht:** Produkt antippen, Grund wählen (gegessen, gekocht, war schlecht, ausgelaufen, sonst verloren) und Menge eintragen. Unter **Zuletzt verwendet** lässt sich das zurücknehmen.
+4. **Gekocht:** Zutaten und Mengen wählen, dann eintragen, wer wie viel gegessen hat, zum Beispiel 40 % oder 1/3. Von 2000 kcal sind 40 % also 800 kcal. Der Rest bleibt in der Speisekammer, bis ihn jemand isst oder wegwirft.
+5. **Gegessen** zeigt die ungefähren Kalorien jeder Person pro Tag.
+
+Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon steht es nicht.
+
+## 8. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
 | Termine | euer Google Kalender |
-| Einkauf, To-dos, Essen, Haushalt, Freunde, Geld | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Einkauf, To-dos, Essen, Haushalt, Freunde, Geld, Speisekammer, gegessene Kalorien | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
 | Tonaufnahmen | nur auf dem Handy |
+| Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
 
-Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge.
+Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge oder gegessene Kalorien. Den Vorrat selbst kann Claude sehen, um passend zu planen.
 
 Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 8. Wie genau ist das?
+## 9. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.
 - **Zyklus-Hinweise** sind Rechnungen aus früheren Zyklen, keine Diagnose und keine Verhütung.
+- **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.

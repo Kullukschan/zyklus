@@ -126,3 +126,23 @@ test("Google-Teil: frühere Termine mit Uhrzeit und Ort", () => {
   g.call({ t, a: "sync", since: 1, tz: "Europe/Berlin", ops: [{ op: "evPut", id: "abcdef99", cal: me, isNew: true, ev: { t: "Yoga", d1: d, d2: d, t1: "19:00", t2: "20:30", loc: "Studio" } }] });
   const h = g.call({ t, a: "hist", cals: [me] }).hist; A.equal(h.length, 1); A.deepEqual([h[0].t, h[0].s, h[0].min, h[0].loc, h[0].cal], ["Yoga", d, 90, "Studio", me]); A.match(h[0].at, /^\d\d:\d\d$/);
 });
+test("Speisekammer: Bon zerlegen", () => {
+  const T = `AL REWE\n& Musterstr. 12, 12345 Musterstadt\n  EUR\nBIO H-MILCH 1,5%    221,198\n2 Stk x    1,19\nJA! SPAGHETTI 5006           0,79 B\nRISPENTOMATEN     AL 85:B\n“9,618 kg x 2,99 EUR/kg\nEIER FREILAND 10ER      2,99 B\nMACKFLEISCH GEM. 500G     =; 5,498\nSPUELMITTEL ZITR,            0,95 A\nPFAND 0,25         ;         0,25 A*\nButter 250g   1,99Xx 2. 3,98 A\nMineralwasser 6x1,51    1,74 B\nPAYBACK RABATT      5 -0,50\nSUMME   ;           EUR    25,45\nGeg. Mastercard      EUR    25,45\n22.12.2026 17:43 Bon-Nr.:4711`;
+  const r = L.parseReceipt(T), f = i => [i.n, i.q, i.u, i.place]; A.deepEqual([r.store, r.date, r.total], ["Rewe", "2026-12-22", 2545]);
+  A.deepEqual(r.items.map(f), [["Bio H-Milch 1,5%", 2, "Packung", "Kühlschrank"], ["Spaghetti", 500, "g", "Vorrat"], ["Rispentomaten", 9618, "g", "Vorrat"], ["Eier Freiland", 10, "Stück", "Kühlschrank"], ["Hackfleisch", 500, "g", "Kühlschrank"], ["Spülmittel ZITR", 1, "Packung", "Vorrat"], ["Butter", 500, "g", "Kühlschrank"], ["Mineralwasser", 9, "l", "Vorrat"]].map((x, i) => i === 5 ? ["Spülmittel Zitr", 1, "Packung", "Vorrat"] : x));
+  A.deepEqual(r.items.filter(i => !i.take).map(i => i.n), ["Spülmittel Zitr"]); A.ok(r.items[4].chk);
+  A.equal(L.parseReceipt("Bananen   1,33 A\n9,956 kg x 1,39 EUR/kg").items[0].q, 957); // Gegenprobe mit dem Preis
+  const al = L.parseReceipt("GEHEIMWARE XY   2,00", [{ raw: "geheimware xy", n: "Hafermilch", place: "Vorrat", k: 42, g: 1000, u: "" }]).items[0]; A.deepEqual([al.n, al.k, al.g, al.chk], ["Hafermilch", 42, 1000, false]);
+  A.equal(L.parseReceipt("GEHEIMWARE XY   2,00", [{ raw: "geheimware xy", n: "x", skip: true }]).items[0].take, false); A.equal(L.parseReceipt("").items.length, 0);
+  const b = L.parseBon('Gern: ```json\n{"laden":"Lidl","datum":"2026-12-23","summe":3.5,"produkte":[{"name":"Hafermilch","menge":2,"einheit":"Packung","gramm_je_stueck":1000,"kcal_pro_100g":45,"ort":"Vorrat","preis":3.5},{"name":"Seife","menge":1,"einheit":"Stück","lebensmittel":false}]}\n```'); A.deepEqual([b.total, b.items[0].k, b.items[0].g, b.items[1].take], [350, 45, 1000, false]); A.throws(() => L.parseBon("nix"));
+});
+test("Speisekammer: Mengen, Anteile, Kalorien", () => {
+  A.deepEqual(["40", "40 %", "1/3", "½", "33,5%", "", "120", "abc", "1/0", "3/2"].map(L.part), [40, 40, 33.33, 50, 33.5, 0, null, null, null, null]);
+  const egg = L.stockItem({ n: "Eier", q: 10 }); A.deepEqual([egg.u, egg.g, L.kcalOf(egg, 2)], ["Stück", 60, 168]); A.equal(L.kcalOf(L.stockItem({ n: "Nudeln", q: 0.5, u: "kg" }), 0.5), 1775); A.equal(L.kcalOf(L.stockItem({ n: "Dingsbums", q: 1 }), 1), null); A.equal(L.kcalOf(L.stockItem({ n: "Wasser", q: 1, u: "l" }), 1), 0);
+  const S = [{ id: "a", n: "Rote Linsen", q: 500, u: "g" }, { id: "b", n: "Zwiebeln", q: 6, u: "Stück", g: 90 }, { id: "c", n: "Basmatireis", q: 1, u: "Packung", g: 1000 }, { id: "d", n: "H-Milch", q: 1, u: "Packung", g: 1000, exp: "2026-12-24" }];
+  A.equal(L.findStock(S, "Zwiebel").id, "b"); A.equal(L.findStock(S, "Linsen").id, "a"); A.equal(L.findStock(S, "Mehl"), null); const G = [{ id: "g", n: "Gouda Jung", q: 1 }, { id: "w", n: "Frische Weidemilch", q: 1 }]; A.deepEqual([L.findStock(G, "Käse").id, L.findStock(G, "Milch").id, L.findStock(G, "Emmentaler"), L.findStock(G, "Kokosmilch")], ["g", "w", null, null]); A.equal(L.needOf(S[2], { q: 180, u: "g" }), 0.18); A.equal(L.needOf(S[1], { q: 2, u: "" }), 2); A.equal(L.needOf(S[0], { q: 900, u: "g" }), 500);
+  const d = { id: "x", t: "Dal", d: "2026-12-21", kcal: 2000, parts: [{ w: "p", p: 40, d: "2026-12-21" }, { w: "q", p: 25, d: "2026-12-22" }], bad: 5 }; A.equal(L.restOf(d), 30);
+  const ctx = { today: "2026-12-23", events: [], dishes: [d], stock: S, uses: [{ id: "u", kind: "eat", d: "2026-12-21", n: "Apfel", kcal: 86, who: ["p", "q"] }, { kind: "bad", d: "2026-12-21", n: "x", kcal: 99, who: [] }] };
+  const e = L.eaten(ctx, "2026-12-21"); A.deepEqual([e.p.kcal, e.q.kcal], [843, 43]); A.equal(L.eaten(ctx, "2026-12-22").q.kcal, 500);
+  A.deepEqual(L.hints(ctx).filter(h => h.k === "stock").map(h => h.title).sort(), ["Es ist noch etwas vom Kochen übrig", "H-Milch bald aufbrauchen"]);
+});

@@ -37,12 +37,12 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5;
     private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Alarms.channels(this); Alarms.restore(this); Nights.cleanup(this); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
+        Alarms.channels(this); Alarms.restore(this); Nights.cleanup(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
         web = new WebView(this); WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(true);
         web.setWebViewClient(new WebViewClient() {
@@ -57,7 +57,9 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null); chooser = cb;
-                try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_FILE); } catch (Exception e) { chooser = null; return false; } return true;
+                String[] t = p.getAcceptTypes(); boolean img = t != null && t.length > 0 && t[0] != null && t[0].startsWith("image/");
+                if (img && p.isCaptureEnabled()) try { startActivityForResult(PhotoProvider.camera(MainActivity.this), REQ_PHOTO); return true; } catch (Exception ignored) { } // keine Kamera-App: Datei wählen
+                try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(img ? "image/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), REQ_FILE); } catch (Exception e) { chooser = null; return false; } return true;
             }
         });
         web.addJavascriptInterface(new Bridge(), "FamNative");
@@ -93,7 +95,13 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { visible = false; if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { drop(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
-    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_FILE && chooser != null) { chooser.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); chooser = null; } }
+    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
+        Uri[] u = null;
+        if (r == RESULT_OK && q == REQ_PHOTO) { if (PhotoProvider.file(this).length() > 0) u = new Uri[]{PhotoProvider.URI}; }
+        else if (r == RESULT_OK && d != null && d.getClipData() != null) { android.content.ClipData c = d.getClipData(); u = new Uri[c.getItemCount()]; for (int i = 0; i < u.length; i++) u[i] = c.getItemAt(i).getUri(); }
+        else if (r == RESULT_OK && d != null && d.getData() != null) u = new Uri[]{d.getData()};
+        chooser.onReceiveValue(u); chooser = null;
+    }
 
     private boolean ask(int code, String... ps) { List<String> l = new ArrayList<>(); for (String p : ps) if (!Steps.has(this, p)) l.add(p); if (l.isEmpty()) return false; requestPermissions(l.toArray(new String[0]), code); return true; }
     @Override public void onRequestPermissionsResult(int code, String[] ps, int[] g) {

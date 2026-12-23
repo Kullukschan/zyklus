@@ -170,6 +170,131 @@
     return { slot, meal: c ? c.m : null, why: c ? "Vorschlag: " + c.m.title + " gab es zuletzt vor " + ago(Math.max(1, diff(c.last, day))) + "." : "" };
   }
 
+  // ---------------------------------------------------------------- Speisekammer
+  const PLACES = ["Kühlschrank", "Gefrierfach", "Vorrat"];
+  /* Richtwerte: [Wörter, kcal je 100 g oder ml, g je Stück, g je Packung, Ort, Abteilung]. Das längste passende Wort gewinnt. */
+  const FOOD = [
+    ["milch,h-milch,vollmilch,frischmilch,weidemilch,landmilch,alpenmilch", 57, 0, 1000, 0, 2], ["hafermilch,haferdrink,mandeldrink,sojadrink", 42, 0, 1000, 2, 8], ["buttermilch", 37, 0, 500, 0, 2], ["joghurt,jogurt,joghurt natur", 64, 0, 500, 0, 2], ["fruchtjoghurt", 95, 0, 150, 0, 2], ["skyr", 63, 0, 450, 0, 2], ["quark,magerquark", 70, 0, 500, 0, 2],
+    ["butter", 740, 0, 250, 0, 2], ["margarine", 700, 0, 500, 0, 2], ["sahne,schlagsahne", 300, 0, 200, 0, 2], ["schmand,creme fraiche", 270, 0, 200, 0, 2], ["frischkäse", 250, 0, 200, 0, 2], ["käse,gouda,emmentaler,edamer,cheddar,bergkäse,reibekäse", 360, 0, 200, 0, 2], ["mozzarella", 250, 0, 125, 0, 2], ["feta,hirtenkäse", 260, 0, 200, 0, 2], ["parmesan,grana padano", 400, 0, 200, 0, 2], ["camembert,brie", 300, 0, 200, 0, 2],
+    ["eier,ei", 140, 60, 0, 0, 2], ["tofu", 130, 0, 200, 0, 2], ["pudding", 110, 0, 200, 0, 2], ["hummus", 280, 0, 200, 0, 2],
+    ["hackfleisch,hack", 240, 0, 500, 0, 3], ["rinderhack", 220, 0, 500, 0, 3], ["hähnchen,hähnchenbrust,hühnerbrust,pute,putenbrust,geflügel", 110, 0, 400, 0, 3], ["schnitzel,schwein", 130, 0, 400, 0, 3], ["steak,rind,gulasch", 150, 0, 400, 0, 3], ["wurst,salami", 380, 0, 100, 0, 3], ["bratwurst,wiener,würstchen", 280, 80, 0, 0, 3], ["schinken", 120, 0, 150, 0, 3], ["speck,bacon", 350, 0, 150, 0, 3], ["lachs", 200, 0, 250, 0, 3], ["räucherlachs", 180, 0, 200, 0, 3], ["fisch,forelle,kabeljau,seelachs", 90, 0, 300, 0, 3], ["thunfisch", 115, 0, 150, 2, 5],
+    ["apfel,äpfel", 54, 160, 0, 2, 0], ["banane,bananen", 90, 120, 0, 2, 0], ["birne,birnen", 57, 170, 0, 2, 0], ["orange,orangen,apfelsine", 47, 180, 0, 2, 0], ["mandarine,mandarinen,clementine,clementinen", 50, 70, 0, 2, 0], ["zitrone,zitronen,limette,limetten", 35, 80, 0, 2, 0], ["kiwi", 60, 80, 0, 2, 0], ["trauben,weintrauben", 70, 0, 500, 0, 0], ["erdbeeren,erdbeere", 33, 0, 500, 0, 0], ["heidelbeeren,himbeeren,beeren,brombeeren", 45, 0, 200, 0, 0], ["mango", 60, 300, 0, 2, 0], ["ananas", 55, 1000, 0, 2, 0], ["melone,wassermelone", 35, 0, 1500, 0, 0], ["avocado", 160, 170, 0, 2, 0], ["pfirsich,nektarine,pflaume", 45, 110, 0, 2, 0],
+    ["tomate,tomaten,rispentomaten,strauchtomaten,cherrytomaten", 18, 90, 0, 2, 0], ["gurke,salatgurke", 12, 400, 0, 0, 0], ["paprika", 30, 160, 0, 0, 0], ["salat,eisbergsalat,kopfsalat,feldsalat,rucola", 14, 300, 0, 0, 0], ["kartoffel,kartoffeln", 73, 90, 0, 2, 0], ["süßkartoffel,süßkartoffeln", 86, 250, 0, 2, 0], ["zwiebel,zwiebeln", 40, 90, 0, 2, 0], ["knoblauch", 140, 40, 0, 2, 0], ["möhre,möhren,karotte,karotten", 36, 80, 0, 0, 0], ["brokkoli,broccoli", 34, 500, 0, 0, 0], ["blumenkohl", 25, 900, 0, 0, 0], ["zucchini", 19, 220, 0, 0, 0], ["aubergine", 24, 300, 0, 0, 0], ["lauch,porree", 30, 200, 0, 0, 0], ["spinat", 23, 0, 450, 0, 0], ["champignon,champignons,pilze", 22, 0, 250, 0, 0], ["kürbis,hokkaido", 45, 1000, 0, 2, 0], ["kohl,weißkohl,rotkohl,wirsing", 27, 1000, 0, 0, 0], ["ingwer", 80, 80, 0, 2, 0], ["sellerie", 20, 500, 0, 0, 0], ["radieschen", 15, 0, 150, 0, 0],
+    ["basilikum,petersilie,schnittlauch,dill,koriander,minze", 35, 25, 0, 0, 1],
+    ["nudeln,spaghetti,penne,fusilli,pasta,makkaroni,tagliatelle", 355, 0, 500, 2, 5], ["tortellini,gnocchi", 200, 0, 500, 0, 2], ["reis,basmatireis,risottoreis", 350, 0, 1000, 2, 5], ["couscous,bulgur", 350, 0, 500, 2, 5], ["linsen,rote linsen", 330, 0, 500, 2, 5], ["kidneybohnen,bohnen,kichererbsen", 105, 0, 250, 2, 5], ["mais", 85, 0, 285, 2, 5], ["erbsen", 75, 0, 450, 1, 4], ["haferflocken", 370, 0, 500, 2, 5], ["müsli", 370, 0, 500, 2, 5], ["cornflakes", 375, 0, 375, 2, 5],
+    ["passierte tomaten,tomaten passiert,gehackte tomaten,dosentomaten,tomaten gehackt", 24, 0, 400, 2, 5], ["tomatenmark", 85, 0, 200, 2, 5], ["pesto", 450, 0, 190, 2, 5], ["kokosmilch", 180, 0, 400, 2, 5], ["suppe,eintopf", 50, 0, 400, 2, 5], ["ketchup", 105, 0, 500, 0, 7], ["senf", 90, 0, 200, 0, 7], ["mayonnaise,mayo", 690, 0, 250, 0, 7],
+    ["brot,vollkornbrot,mischbrot", 230, 0, 750, 2, 6], ["toast,toastbrot", 260, 0, 500, 2, 6], ["brötchen,semmel,semmeln", 270, 60, 0, 2, 6], ["baguette", 260, 250, 0, 2, 6], ["wrap,wraps,tortilla", 300, 60, 0, 2, 6], ["knäckebrot", 350, 0, 250, 2, 6], ["mehl,weizenmehl,dinkelmehl", 345, 0, 1000, 2, 6], ["zucker", 400, 0, 1000, 2, 6], ["hefe", 100, 42, 0, 0, 6], ["marmelade,konfitüre,erdbeerkonfitüre", 250, 0, 450, 2, 6], ["honig", 310, 0, 500, 2, 6], ["nutella,nuss-nougat", 540, 0, 450, 2, 6], ["erdnussbutter,erdnussmus", 610, 0, 350, 2, 6],
+    ["öl,olivenöl,rapsöl,sonnenblumenöl", 880, 0, 750, 2, 7], ["essig,balsamico", 60, 0, 500, 2, 7], ["salz", 0, 0, 500, 2, 7], ["pfeffer,curry,zimt,gewürz", 280, 0, 40, 2, 7],
+    ["schokolade,schoko", 540, 0, 100, 2, 6], ["chips", 530, 0, 175, 2, 5], ["kekse,butterkeks", 460, 0, 200, 2, 6], ["gummibärchen,fruchtgummi", 340, 0, 200, 2, 6], ["nüsse,mandeln,walnüsse,cashew,haselnüsse", 620, 0, 200, 2, 6], ["erdnüsse", 600, 0, 200, 2, 6],
+    ["pizza", 240, 0, 350, 1, 4], ["pommes", 150, 0, 750, 1, 4], ["fischstäbchen", 200, 0, 450, 1, 4], ["eis,eiscreme,speiseeis", 200, 0, 900, 1, 4],
+    ["wasser,mineralwasser,sprudel", 0, 0, 1500, 2, 8], ["saft,apfelsaft,orangensaft", 45, 0, 1000, 2, 8], ["cola,limo,limonade,fanta,sprite", 42, 0, 1000, 2, 8], ["bier", 42, 0, 500, 2, 8], ["wein,rotwein,weißwein,sekt", 80, 0, 750, 2, 8], ["kaffee", 0, 0, 500, 2, 8], ["tee", 0, 0, 40, 2, 8], ["kakao", 370, 0, 400, 2, 8]];
+  const NONFOOD = /spuelm|spülm|waschm|weichsp|kuechenr|küchenr|toilettenp|klopap|taschent|muellb|müllb|zahnp|zahnb|shampoo|duschg|seife|reinig|batterie|zeitschrift|zeitung|blumen|windel|serviett|alufol|frischhalt|backpapier|deo\b|katzenf|hundef|tragetasche|tuete|tüte|kerze/i;
+  /** Umlaute, Groß- und Kleinschreibung und Zeichen angleichen */
+  const fold = s => String(s == null ? "" : s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+  const FOODK = FOOD.flatMap(f => f[0].split(",").map(w => ({ w, k: fold(w), f }))).sort((a, b) => b.k.length - a.k.length);
+  function food(n) {
+    const x = " " + fold(n) + " "; let h = FOODK.find(e => x.includes(" " + e.k + " "));
+    if (!h) h = FOODK.find(e => e.k.length >= 5 && x.includes(e.k)) || FOODK.find(e => e.k.length === 4 && new RegExp(e.k + "\\b").test(x)); // Butterkäse, Vollkornnudeln
+    if (!h) return null; const f = h.f, tk = /\b(tk|tiefkuehl|gefroren|frozen)/.test(x);
+    return { word: h.w, k: f[1], piece: f[2], pack: f[3], place: PLACES[tk ? 1 : f[4]], d: tk ? "Tiefkühl" : DEPTS[f[5]] };
+  }
+  const GRAM = { g: 1, kg: 1000, ml: 1, l: 1000, dl: 100, cl: 10, el: 15, tl: 5 }, r2 = x => Math.round(x * 100) / 100;
+  const isWeight = u => GRAM[norm(u)] !== undefined;
+  /** Menge in Gramm oder Milliliter; g = Inhalt je Stück oder Packung */
+  const grams = (q, u, g) => q == null ? null : isWeight(u) ? q * GRAM[norm(u)] : g ? q * g : null;
+  const kcalOf = (x, q) => { const g = grams(q, x.u, x.g); return g == null || x.k == null ? null : Math.round(g * x.k / 100); };
+  /** Vorratseintrag mit Richtwerten ergänzen */
+  function stockItem(z) {
+    const f = food(z.n), u = str(z.u, 20), q = num(z.q), piece = !isWeight(u), F = f || {};
+    return { n: str(z.n, 80), q: q == null ? 1 : r2(q), u: u || (F.piece ? "Stück" : "Packung"), g: piece ? z.g || (/^(st|stk|stück)$/i.test(u || (F.piece ? "Stück" : "")) ? F.piece || F.pack : F.pack || F.piece) || null : null, k: z.k != null ? z.k : f ? F.k : null, place: PLACES.includes(z.place) ? z.place : F.place || "Vorrat", d: z.d && z.d !== "Sonstiges" ? z.d : F.d || "Sonstiges", exp: z.exp || null, c: z.c || null, day: z.day || null };
+  }
+  const nice = s => s.replace(/[.:](?=\s)/g, "").replace(/[A-ZÄÖÜ]{2,}/g, w => w[0] + w.slice(1).toLowerCase());
+  function cleanName(s) {
+    let n = s.replace(/^[^A-Za-zÄÖÜäöüß]+/, "").replace(/\b(ja!?|g&g|gut\s*&\s*günstig|k-classic|k-bio|milbona|rewe beste wahl|rewe bio|edeka bio|edeka|milsani|gem\.?)(?=\s)\s*/gi, " ").replace(/[|{}\[\]_~©®«»“”"'`]+/g, " ").replace(/\s+/g, " ").replace(/[\s.,:;=\-–*]+$/, "").trim();
+    n = nice(n); const f = food(n); // SPUELMITTEL, Haehnchenbrust: Umlaute aus bekannten Wörtern zurückholen
+    if (f && /ä|ö|ü|ß/.test(f.word)) n = n.split(" ").map(w => fold(w) === fold(f.word) ? f.word[0].toUpperCase() + f.word.slice(1) : w).join(" ");
+    return n.replace(/^Tk\b/, "TK").replace(/ueck/g, "ück").replace(/uess/g, "üss").replace(/([Ss]p)uel/g, "$1ül").replace(/([Kk])uech/g, "$1üch").replace(/konfituere/i, "konfitüre").replace(/([Hh])aehn/g, "$1ähn").replace(/([Bb]r)oet/g, "$1öt").replace(/kaese/g, "käse").replace(/Kaese/g, "Käse").replace(/([Mm])ue(s|h)/g, "$1ü$2").replace(/([Gg]em)ue/g, "$1ü").slice(0, 80);
+  }
+  /** ein einzelner falsch gelesener Buchstabe in einem bekannten Wort: Mackfleisch → Hackfleisch */
+  function near(n) {
+    const off = (a, b) => { let i = 0, j = a.length, k = b.length; while (i < j && i < k && a[i] === b[i]) i++; while (j > i && k > i && a[j - 1] === b[k - 1]) { j--; k--; } return Math.max(j - i, k - i); };
+    return n.split(" ").map(w => { const x = fold(w); if (x.length < 6) return w; const h = FOODK.find(e => e.k.length >= 6 && Math.abs(e.k.length - x.length) < 2 && off(x, e.k) === 1); return h ? h.w[0].toUpperCase() + h.w.slice(1) : w; }).join(" ");
+  }
+  const STORES = ["Rewe", "Edeka", "Lidl", "Aldi", "Penny", "Netto", "Kaufland", "Norma", "dm", "Rossmann", "Denns", "Alnatura", "tegut", "Globus", "Marktkauf"];
+  const SKIP = /pfand|leergut|rabatt|preisvorteil|coupon|gutschein|payback|bonus|nachlass|treue|ersparnis|\buid\b|\bust\b|\btel\b|filiale|bediener|kasse|markt\s*:|oeffnungs|öffnungs|str\.|strasse|straße|^\W*\S{0,3}\W*\d{5}\s/i;
+  const ENDS = /^\W*(?:\S{1,3}\s+){0,2}(summe|su[mn]me|zu\s*zahlen|zuzahlen|gesamt|total|betrag|endsumme|zwischensumme)\b/i;
+  /** Text eines Kassenbons in Produkte zerlegen. alias: gelernte Korrekturen [{raw, n, …}]. Unsicheres wird mit chk markiert. */
+  function parseReceipt(txt, alias) {
+    const out = [], L0 = String(txt || "").split(/\r?\n/), r = { store: "", date: null, total: null, items: out }, A = alias || [];
+    const s = L0.slice(0, 12).join(" ") + " " + L0.slice(-8).join(" "); r.store = STORES.find(x => new RegExp("(^|[^a-zäöü])" + x + "([^a-zäöü]|$)", "i").test(s)) || "";
+    const dm2 = String(txt || "").match(/\b([0-3]?\d)\.([01]?\d)\.(20\d\d|\d\d)\b/); if (dm2) { const k = (dm2[3].length === 2 ? "20" : "") + dm2[3] + "-" + dm2[2].padStart(2, "0") + "-" + dm2[1].padStart(2, "0"); if (isDay(k)) r.date = k; }
+    const price = l => { const m = [...l.matchAll(/(-?)\s?(\d{1,3})\s?[,.]\s?(\d{2})(?!\d{2})/g)]; if (!m.length) return null; const x = m[m.length - 1], e = x[2].length === 3 ? x[2].slice(-1) : x[2]; return { c: (x[1] ? -1 : 1) * (+e * 100 + +x[3]), at: x.index, end: x.index + x[0].length }; };
+    let done = false;
+    for (const l0 of L0) {
+      const l = l0.trim(); if (!l) continue;
+      if (ENDS.test(l)) { const p = price(l); if (p && r.total == null && !/zwischen/i.test(l)) r.total = p.c; if (!/zwischen/i.test(l)) done = true; continue; }
+      if (done) continue;
+      const last = out[out.length - 1];
+      // Zusatzzeile zur vorigen Ware: "0,618 kg x 2,99 EUR/kg" oder "2 Stk x 1,19"
+      const kg = l.match(/(\d{1,2}[,.]\d{3})\s*k[gq]/i); if (kg && !/[a-zäöü]{4,}/i.test(l.slice(0, kg.index))) { if (last) {
+        let q = Math.round(num(kg[1]) * 1000); const e = l.slice(kg.index + kg[0].length).match(/(\d{1,3})\s?[,.]\s?(\d{2})/), per = e ? +e[1] * 100 + +e[2] : 0;
+        // Gegenprobe mit dem Preis: aus 0,956 wird leicht 9,956
+        if (per && last.c && Math.abs(q * per / 1000 - last.c) > 2) { const w = Math.round(last.c / per * 1000); if (w % 1000 === q % 1000 || Math.abs(w % 1000 - q % 1000) < 6) q = w; else last.chk = true; }
+        if (per && !last.c) last.c = Math.round(q * per / 1000); last.q = q; last.u = "g"; last.g = null; } continue; }
+      const st = l.match(/^\W*(?:\S{1,3}\s+)?(\d{1,2})\s*(?:st(?:k|ck|ück)?\.?\s*)?[x×*]\s*\d{1,3}\s?[,.]\s?\d{2}/i); if (st && !/[a-zäöü]{5,}/i.test(l)) { if (last && !last.multi) { last.q = r2(last.q * +st[1]); last.multi = true; } continue; }
+      if (SKIP.test(l)) continue;
+      let p = price(l); if (p && p.c <= 0) continue;
+      if (!p) { if (!food(l) || !/\S\s{2,}\S|\d/.test(l)) continue; p = { c: null, at: (l.search(/\s{2,}/) + 1 || l.length + 1) - 1 }; } // bekannte Ware, Preis unleserlich
+      let n = l.slice(0, p.at), mul = 1; const m2 = n.match(/(\d{1,3}[,.]\d{2})\s*[x×*]{1,2}\s*(\d{1,2})\W*$/i) || n.match(/()\b(\d{1,2})\s*[x×*]\s*(?:\d{1,3}[,.]\d{2})?\W*$/i); const vol = m2 && n.match(/(\d{1,2})\s*[x×]\s*(\d)[,.](\d)1\W*$/i); // "6x1,5l" als "6x1,51" gelesen: dann passt der Preis nicht
+      if (m2 && !(vol && p.c != null && Math.abs(vol[1] * (vol[2] + vol[3] + "1") - p.c) > 2)) { mul = +m2[2] || 1; n = n.slice(0, m2.index); }
+      n = n.replace(/\s{2,}\W*\S{0,2}\W*$/, "").replace(/^\W*(?:\d{1,3}\S?\W+|\S\s+)(?=\S{3})/, m => /^\W*\d+\s*(er|x)/i.test(m) ? m : "").trim();
+      // Inhalt: 500G, 1,5L, 6x1,5l, 10ER; die Erkennung liest G gern als 6
+      let q = null, u = ""; const s6 = n.match(/^(.*[a-zäöü.%!].*?)\s(\d{2,3}[05])6\W*$/i); if (s6) n = s6[1] + " " + s6[2] + "g"; n = n.replace(/([x×]\s*\d[,.]\d)1(?=\W|$)/i, "$1l");
+      const w = n.match(/(?:(\d{1,2})\s*[x×]\s*)?(\d{1,4}(?:[,.]\d{1,3})?)\s*(kg|g|ml|cl|l|I|1)(?=\W|$)(?!\s*%)/i), er = n.match(/\b(\d{1,2})\s*(?:er|st(?:k|ück|ueck)?)\b/i);
+      if (w && !(/^[I1]$/.test(w[3]) && !w[1])) { u = /^[I1]$/.test(w[3]) ? "l" : w[3].toLowerCase(); q = num(w[2]) * (w[1] ? +w[1] : 1); n = n.slice(0, w.index) + n.slice(w.index + w[0].length); } else if (er) { q = +er[1]; u = "Stück"; n = n.replace(er[0], " "); }
+      const raw = fold(n), nm0 = cleanName(n), name = food(nm0) ? nm0 : near(nm0); if (raw.replace(/[^a-z]/g, "").length < 3) continue;
+      const a = A.find(x => x.raw === raw), it = stockItem({ n: a ? a.n : name, q: (q == null ? 1 : q) * mul, u: u || a && a.u || "", g: a && a.g, k: a ? a.k : null, place: a && a.place, d: a && a.d, c: p.c });
+      out.push(Object.assign(it, { raw, src: l.slice(0, 80), multi: mul > 1, take: a ? !a.skip : !NONFOOD.test(n), chk: !a && (!food(name) || name !== nm0 || p.c == null) }));
+    }
+    out.forEach(x => { delete x.multi; }); return r;
+  }
+  /** Antwort von Claude zum Bon */
+  function parseBon(src, alias) {
+    const t = String(src || ""), m = t.match(/```(?:json)?\s*([\s\S]*?)```/), s = m ? m[1] : t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1); let o;
+    try { o = JSON.parse(s); } catch (e) { throw new Error("Im Text steckt kein lesbarer Bon. Kopiere bitte die ganze Antwort von Claude."); }
+    const P = o && Array.isArray(o.produkte) ? o.produkte.slice(0, 200) : []; if (!P.length) throw new Error("In der Antwort stehen keine Produkte.");
+    const A = alias || [], eur = v => typeof v === "number" ? Math.round(v * 100) : cents(v);
+    return { store: str(o.laden, 40), date: isDay(o.datum) ? o.datum : null, total: eur(o.summe), items: P.filter(x => x && str(x.name, 1)).map(x => { const raw = fold(x.name), a = A.find(y => y.raw === raw), kc = num(x.kcal_pro_100g); return Object.assign(stockItem({ n: a ? a.n : x.name, q: num(x.menge), u: x.einheit, g: num(x.gramm_je_stueck) || a && a.g, k: a ? a.k : kc != null && kc >= 0 && kc <= 900 ? kc : null, place: a ? a.place : x.ort, c: eur(x.preis) }), { raw, src: str(x.name, 80), take: a ? !a.skip : x.lebensmittel !== false, chk: false }); }) };
+  }
+  /** passender Vorrat zu einer Zutat: erst gleicher Name, dann enthaltene Wörter; zuerst, was bald abläuft */
+  const GENERIC = ["milch", "kaese", "nudeln", "reis", "tomate", "tomaten", "brot", "saft", "wasser", "salat", "oel", "nuesse"]; // "Käse" auf der Liste passt zu Gouda im Vorrat, umgekehrt nicht
+  function findStock(stock, n) {
+    const x = fold(n); if (!x) return null; const S = (stock || []).filter(s => s.q > 0).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : 1), stem = w => w.replace(/(en|n|e|s)$/, "");
+    return S.find(s => fold(s.n) === x) || S.find(s => fold(s.n).split(" ").map(stem).join(" ") === x.split(" ").map(stem).join(" ")) || S.find(s => { const y = fold(s.n).split(" ").map(stem), z = x.split(" ").map(stem); return z.every(w => w.length > 2 && y.includes(w)) || y.every(w => w.length > 2 && z.includes(w)); }) || (GENERIC.includes(x) && S.find(s => { const f = food(s.n), g = f && FOODK.find(e => e.w === f.word); return g && g.f[0].split(",").some(w => fold(w) === x); })) || null;
+  }
+  /** Menge einer Zutat in die Einheit des Vorrats umrechnen, höchstens so viel wie da ist */
+  function needOf(s, z) { const q = num(z.q); if (q == null) return null; if (norm(z.u) === norm(s.u) || (!isWeight(z.u) && !isWeight(s.u))) return Math.min(s.q, q); const f = food(s.n), g = grams(q, z.u, s.g || f && f.piece); if (g == null) return null; const per = grams(1, s.u, s.g); return per ? Math.min(s.q, r2(g / per)) : null; }
+  /** "40", "40 %", "1/3", "½" → Prozent */
+  function part(s) {
+    s = norm(s).replace("½", "1/2").replace("¼", "1/4").replace("¾", "3/4").replace("⅓", "1/3").replace("⅔", "2/3"); if (!s) return 0;
+    const f = s.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/); const v = f ? +f[2] ? +f[1] / +f[2] * 100 : NaN : /^\d{1,3}([.,]\d+)?\s*%?$/.test(s) ? num(s) : NaN; return v >= 0 && v <= 100 ? Math.round(v * 100) / 100 : null;
+  }
+  const restOf = d => Math.max(0, Math.round((100 - (d.parts || []).reduce((a, p) => a + p.p, 0) - (d.bad || 0)) * 100) / 100);
+  /** Kalorien je Person an einem Tag, dazu was gegessen wurde */
+  function eaten(ctx, day) {
+    const r = {}; const add = (w, kc, t, p, id) => { const x = r[w] = r[w] || { kcal: 0, open: 0, list: [] }; if (kc == null) x.open++; else x.kcal += kc; x.list.push({ t, kcal: kc, p, id }); };
+    (ctx.dishes || []).forEach(d => (d.parts || []).filter(p => p.d === day).forEach(p => add(p.w, d.kcal == null ? null : Math.round(d.kcal * p.p / 100), d.t, p.p, d.id)));
+    (ctx.uses || []).filter(u => u.kind === "eat" && u.d === day).forEach(u => (u.who || []).forEach(w => add(w, u.kcal == null ? null : Math.round(u.kcal / u.who.length), u.n, null, u.id)));
+    return r;
+  }
+  const stockLines = S => (S || []).filter(s => s.q > 0).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : 1).slice(0, 150).map(s => s.n + ": " + fmtQ(s.q, s.u) + (s.exp ? ", haltbar bis " + s.exp : ""));
+  function stockHints(ctx) {
+    const t = ctx.today, H = [], S = (ctx.stock || []).filter(s => s.q > 0 && s.exp && s.exp <= addDays(t, 2)).sort((a, b) => a.exp < b.exp ? -1 : 1);
+    if (S.length) H.push({ k: "stock", pr: S[0].exp <= t ? 5 : 4, title: S.length === 1 ? S[0].n + " bald aufbrauchen" : S.length + " Sachen bald aufbrauchen", text: S.slice(0, 5).map(s => s.n + " (" + (s.exp < t ? "Datum war " + dm(s.exp) : s.exp === t ? "bis heute" : "bis " + dm(s.exp)) + ")").join(", ") + (S.length > 5 ? " …" : "") });
+    const R = (ctx.dishes || []).filter(d => restOf(d) >= 5 && diff(d.d, t) >= 2 && diff(d.d, t) <= 14); if (R.length) H.push({ k: "stock", pr: 4, title: "Es ist noch etwas vom Kochen übrig", text: R.slice(0, 3).map(d => d.t + " von " + wdm(d.d)).join("; ") + "." });
+    return H;
+  }
+
   // ---------------------------------------------------------------- Zyklus
   /** aus der Tageskarte des Zyklusmodells die Zeiträume, die die Person selbst als anstrengend markiert hat */
   function hardRanges(map, dn, opts, len) {
@@ -240,7 +365,7 @@
         title: x.f.name + " seit " + ago(x.s.since) + " nicht gesehen",
         text: "Ihr wolltet euch etwa alle " + ago(x.every, true) + " sehen." + (slots.length ? " Gute freie Zeiten:" : " In den nächsten Wochen ist gerade kein Abend frei.") }));
 
-    H.push(...moneyHints(ctx));
+    H.push(...moneyHints(ctx), ...stockHints(ctx));
     const late = (ctx.todos || []).filter(x => !x.done && x.due && x.due < t && (!x.who || !ctx.me || x.who === ctx.me));
     if (late.length) H.push({ k: "todo", pr: 5, title: late.length === 1 ? "Ein To-do ist überfällig" : late.length + " To-dos sind überfällig", text: late.slice(0, 3).map(x => x.title).join(", ") + (late.length > 3 ? " …" : "") });
 
@@ -390,6 +515,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS };
+    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2 };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
