@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -57,6 +57,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "steps": Task { if let r = await Steps.shared.read(days: min(30, max(1, Int(num)))) { screen.send("steps", r) } }
         case "stepsRequest": Task { screen.send("steps", await Steps.shared.request()) }
         case "scan": scan()
+        case "lens": return share(photo: text)
         default: break
         }
         return nil
@@ -103,10 +104,19 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     @MainActor private func save(_ name: String, _ text: String) {
         let safe = name.replacingOccurrences(of: "/", with: "-"), u = FileManager.default.temporaryDirectory.appendingPathComponent(safe.isEmpty ? "Familie.csv" : safe)
         guard (try? Data(text.utf8).write(to: u)) != nil else { return screen.tell("file", "Die Datei ließ sich nicht speichern. Versuch es bitte noch einmal.") }
-        let c = UIActivityViewController(activityItems: [u], applicationActivities: nil)
+        share([u]) { try? FileManager.default.removeItem(at: u) }
+    }
+    /// Foto an eine andere App geben, zum Beispiel an Google zur Bildersuche
+    @MainActor private func share(photo: String) -> Bool {
+        guard let d = Data(base64Encoded: photo), let i = UIImage(data: d) else { return false }
+        share([i])
+        return true
+    }
+    @MainActor private func share(_ items: [Any], done: @escaping () -> Void = { }) {
+        let c = UIActivityViewController(activityItems: items, applicationActivities: nil)
         c.popoverPresentationController?.sourceView = screen.view
         c.popoverPresentationController?.sourceRect = CGRect(x: screen.view.bounds.midX, y: screen.view.bounds.maxY - 1, width: 1, height: 1)
-        c.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: u) }
+        c.completionWithItemsHandler = { _, _, _, _ in done() }
         screen.top.present(c, animated: true)
     }
     @MainActor private func scan() {
