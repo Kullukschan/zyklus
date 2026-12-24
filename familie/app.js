@@ -127,7 +127,8 @@ const calColor = e => { const c = (cfg().cals || {})[e.cal], p = c && person(c.w
 const ICON = {
   heute: '<path d="M4 11.5 12 5l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>', kal: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
   listen: '<path d="M10 6.5h10M10 12.5h10M10 18.5h10"/><path d="m3.5 6.5 1.3 1.3L7 5.2M3.5 12.5l1.3 1.3L7 11.2M3.5 18.5l1.3 1.3L7 17.2"/>',
-  essen: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6"/><path d="M9 7.5c0-1.5 1-1.5 1-3M14 7.5c0-1.5 1-1.5 1-3"/>', mehr: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'
+  essen: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6"/><path d="M9 7.5c0-1.5 1-1.5 1-3M14 7.5c0-1.5 1-1.5 1-3"/>', mehr: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+  scan: '<path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V19H4z"/><circle cx="12" cy="13.3" r="3.2"/>'
 };
 const TABS = [["heute", "Heute"], ["kal", "Kalender"], ["listen", "Listen"], ["essen", "Essen"], ["mehr", "Mehr"]];
 const V = { tab: "heute", sub: "", list: "shop", y: 0, m: 0, day: "", mon: "" };
@@ -143,8 +144,8 @@ const PAGES = {}; // Unterseiten von „Mehr“; health.js ergänzt weitere
 function head(title, extra) {
   if (title) { head.t = title; head.x = extra || ""; }
   const n = S.out.length, st = DEMO ? "Beispieldaten" : !S.conn ? "Nur auf diesem Gerät" : busy ? "Wird abgeglichen …" : S.err ? esc(S.err) : S.synced ? "Abgeglichen um " + time(S.synced) : "";
-  $("top").innerHTML = `<h1>${esc(head.t || "Familie")}</h1><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
-  if ($("now")) $("now").onclick = () => sync(true);
+  $("top").innerHTML = `<div class="hd"><h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.scan}</svg><span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
+  if ($("now")) $("now").onclick = () => sync(true); if ($("hs")) $("hs").onclick = () => scanMenu();
   $("top").querySelectorAll("[data-food]").forEach(b => { b.onclick = () => { V.food = b.dataset.food; render(); scrollTo(0, 0); }; });
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
 }
@@ -420,8 +421,8 @@ function ingSheet(ms) {
 function vMore(v) {
   if (V.sub && PAGES[V.sub]) { const P = PAGES[V.sub]; head(P.t); v.innerHTML = '<button class="back" id="bk">‹ Zurück</button><div id="pg"></div>'; $("bk").onclick = () => go("mehr"); P.r($("pg")); return; }
   head("Mehr");
-  v.innerHTML = `<div class="menu">${["geld", "arbeit", "steuer", "freunde", "inventar", "schlaf", "schritte", "zyklus", "claude", "familie", "google"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
-  v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => go("mehr", b.dataset.p); });
+  v.innerHTML = `<div class="menu"><button id="ps"><span>Scannen und fotografieren<small>Kassenbon, Inventar, Speisekammer</small></span></button>${["geld", "arbeit", "steuer", "freunde", "inventar", "schlaf", "schritte", "zyklus", "claude", "familie", "google"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
+  $("ps").onclick = () => scanMenu(); v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => go("mehr", b.dataset.p); });
 }
 
 PAGES.freunde = { t: "Freunde und Familie", s: () => { const n = all("friend").length; return n ? n + " eingetragen" : "Wen habt ihr lange nicht gesprochen oder gesehen?"; }, r: v => {

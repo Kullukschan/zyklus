@@ -30,7 +30,7 @@ function vStock(v) {
     ${L.PLACES.map(p => { const g = S0.filter(s => (s.place || "Vorrat") === p).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : (a.exp || "9") > (b.exp || "9") ? 1 : a.n.localeCompare(b.n, "de")); return g.length ? `<section class="plc"><h2>${p}</h2><ul class="list">${g.map(li).join("")}</ul></section>` : ""; }).join("") || '<p class="empty">Die Speisekammer ist leer. Fotografiere einen Kassenbon oder scanne die Barcodes von dem, was schon da ist.</p>'}
     ${lost.length ? `<p class="mute">Diesen Monat verloren gegangen: ${lost.length === 1 ? "eine Sache" : lost.length + " Sachen"}${eur ? ", etwa " + L.euro(eur) : ""}.</p>` : ""}
     ${H.length ? `<h2>Zuletzt verwendet</h2><ul class="list">${H.map(h => `<li><button class="body" data-hi="${esc(h.id)}">${esc(h.t)}<small>${esc(h.s)}</small></button></li>`).join("")}</ul>` : ""}`;
-  $("bs").onclick = scanSheet; $("bq").onclick = () => SCAN.open("stock"); $("ck").onclick = () => cookSheet(null); $("sa").onclick = () => stockSheet(null);
+  $("bs").onclick = () => scanSheet(); $("bq").onclick = () => SCAN.open("stock"); $("ck").onclick = () => cookSheet(null); $("sa").onclick = () => stockSheet(null);
   const find = () => { const q = L.fold($("sf").value); v.querySelectorAll("[data-find]").forEach(x => x.classList.toggle("hidden", !!q && !x.dataset.find.includes(q))); v.querySelectorAll(".plc").forEach(s => s.classList.toggle("hidden", !s.querySelector("li:not(.hidden)"))); };
   if ($("sf")) { $("sf").value = V.find || ""; $("sf").oninput = () => { V.find = $("sf").value; find(); }; find(); }
   v.querySelectorAll("[data-st]").forEach(b => { b.onclick = () => useSheet(get(b.dataset.st)); }); bindDishes(v);
@@ -148,18 +148,20 @@ const BON = `Lies diesen Kassenbon und antworte mit genau einem JSON-Block, dami
 \`\`\`json
 {"laden":"","datum":"JJJJ-MM-TT","summe":0.00,"produkte":[{"name":"","menge":0,"einheit":"g|ml|Stück|Packung","gramm_je_stueck":0,"kcal_pro_100g":0,"ort":"Kühlschrank|Gefrierfach|Vorrat","preis":0.00,"lebensmittel":true}]}
 \`\`\``;
-function scanSheet() {
-  sheet(`<h2>Bon scannen</h2><p>Leg den Bon glatt auf eine dunkle Fläche und fotografiere ihn gerade von oben. Bei einem langen Bon mach mehrere Fotos und wähle sie zusammen aus.</p><div class="row"><label class="btn main">Fotografieren<input type="file" id="s1" accept="image/*" capture="environment"></label><label class="btn">Foto auswählen<input type="file" id="s2" accept="image/*" multiple></label></div><div id="sp" role="status"></div>
+/** o: anderer Zweck als die Speisekammer, mit eigener Überschrift, Auswertung und Prüfliste */
+function scanSheet(o) {
+  o = Object.assign({ t: "Bon scannen", ask: BON, read: txt => { const r = L.parseReceipt(txt, all("alias")); if (!r.items.length) throw new Error("Auf dem Bild habe ich keine Produkte erkannt. Versuch es mit mehr Licht und ohne Knicke, oder nimm den Weg über Claude."); return r; }, answer: txt => L.parseBon(txt, all("alias")), show: bonSheet }, o);
+  sheet(`<h2>${o.t}</h2>${o.info || ""}<p>Leg den Bon glatt auf eine dunkle Fläche und fotografiere ihn gerade von oben. Bei einem langen Bon mach mehrere Fotos und wähle sie zusammen aus.</p><div class="row"><label class="btn main">Fotografieren<input type="file" id="s1" accept="image/*" capture="environment"></label><label class="btn">Foto auswählen<input type="file" id="s2" accept="image/*" multiple></label></div><div id="sp" role="status"></div>
     <p class="mute">Das Bild wird nur auf diesem Handy gelesen und nicht weitergegeben.</p><h3>Schwer lesbarer Bon?</h3><p>Claude erkennt auch zerknitterte Bons. Schick das Foto zusammen mit dem Auftrag an Claude.</p><div class="row"><button class="btn" id="bc">Auftrag kopieren</button><button class="btn" id="bo">Claude öffnen</button></div><label class="f">Antwort von Claude<textarea id="ba"></textarea></label><div class="row"><button class="btn" data-x>Schließen</button><button class="btn" id="bi">Übernehmen</button></div>`, () => {
     let run = 0; const go1 = async inp => {
       const F = [...inp.files]; if (!F.length) return; const me = ++run; $("s1").disabled = $("s2").disabled = true; $("sp").innerHTML = '<p>Der Bon wird gelesen …</p><progress id="pr" max="1" value="0"></progress>'; const live = () => me === run && $("sp");
-      try { const txt = await OCR.read(F, p => { if ($("pr")) $("pr").value = p; }); if (!live()) return; const r = L.parseReceipt(txt, all("alias")); if (!r.items.length) throw new Error("Auf dem Bild habe ich keine Produkte erkannt. Versuch es mit mehr Licht und ohne Knicke, oder nimm den Weg über Claude."); bonSheet(r); }
+      try { const txt = await OCR.read(F, p => { if ($("pr")) $("pr").value = p; }); if (!live()) return; o.show(o.read(txt)); }
       catch (e) { if (live()) { $("sp").innerHTML = `<p class="late">${esc(e.message || "Das Lesen hat nicht geklappt.")}</p>`; $("s1").disabled = $("s2").disabled = false; inp.value = ""; } }
       finally { OCR.stop(); }
     };
     $("s1").onchange = e => go1(e.target); $("s2").onchange = e => go1(e.target);
-    $("bc").onclick = () => navigator.clipboard.writeText(BON).then(() => toast("Kopiert. Jetzt mit dem Foto bei Claude einfügen.", 4000), () => copy(BON)); $("bo").onclick = () => openUrl("https://claude.ai/new");
-    $("bi").onclick = () => { try { bonSheet(L.parseBon($("ba").value, all("alias"))); } catch (e) { toast(e.message, 5000); } };
+    $("bc").onclick = () => navigator.clipboard.writeText(o.ask).then(() => toast("Kopiert. Jetzt mit dem Foto bei Claude einfügen.", 4000), () => copy(o.ask)); $("bo").onclick = () => openUrl("https://claude.ai/new");
+    $("bi").onclick = () => { try { o.show(o.answer($("ba").value)); } catch (e) { toast(e.message, 5000); } };
   });
 }
 /** Vorschläge prüfen und berichtigen; Korrekturen merkt sich die App für den nächsten Bon */
