@@ -1,0 +1,466 @@
+# Was die Bilderkennung kennt. Je Zeile: Vorschlag|englische Beschreibungen, getrennt mit Komma. Überschriften mit = sind die Art im Inventar.
+# Nach Änderungen baut werkzeug.py daraus begriffe.js.
+=Sonstiges
+Klopapierrollen|a roll of toilet paper, a pack of toilet paper rolls
+Küchenrolle|a paper towel roll
+Taschentücher|a box of facial tissues, a pack of paper tissues
+Servietten|paper napkins
+Müllbeutel|a roll of garbage bags
+Alufolie|a roll of aluminium foil
+Frischhaltefolie|a roll of plastic wrap
+Backpapier|a roll of baking parchment paper
+Gefrierbeutel|zip lock freezer bags
+Spülmittel|a bottle of dish soap
+Spülmaschinentabs|dishwasher tablets
+Waschmittel|laundry detergent
+Weichspüler|a bottle of fabric softener
+Allzweckreiniger|a spray bottle of household cleaner, a bottle of cleaning product
+WC-Reiniger|a bottle of toilet cleaner
+Schwämme|a kitchen sponge
+Spültücher|a cleaning cloth, a microfiber cloth
+Gummihandschuhe|rubber gloves
+Bürste|a scrubbing brush
+Klobürste|a toilet brush
+Besen|a broom
+Kehrblech und Handfeger|a dustpan and brush
+Wischmopp|a mop
+Eimer|a bucket
+Mülleimer|a trash can, a waste bin
+Wäschekorb|a laundry basket
+Wäscheständer|a clothes drying rack
+Wäscheklammern|clothespins
+Kleiderbügel|clothes hangers
+Bügelbrett|an ironing board
+Handtücher|a stack of towels, a bath towel
+Bettwäsche|bed linen, a duvet cover
+Kissen|a pillow, a cushion
+Decke|a blanket
+Kerzen|a candle, tea lights
+Streichhölzer|a box of matches
+Feuerzeug|a lighter
+Geschenkpapier|rolls of gift wrapping paper
+Tüten|a plastic shopping bag, a paper bag, a tote bag
+Karton|a cardboard box
+Aufbewahrungsbox|a plastic storage box
+Korb|a wicker basket
+Vase|a vase
+Blumentopf|a flower pot
+Zimmerpflanze|a potted houseplant
+Blumenstrauß|a bouquet of flowers
+Gießkanne|a watering can
+Bilderrahmen|a picture frame
+Spiegel|a mirror
+Wanduhr|a wall clock
+Wecker|an alarm clock
+Regenschirm|an umbrella
+Schlüssel|a bunch of keys
+Weihnachtsschmuck|christmas ornaments
+=Küche
+Teller|a dinner plate, a stack of plates
+Schüssel|a bowl
+Tasse|a coffee mug, a cup and saucer
+Trinkgläser|a drinking glass
+Weingläser|a wine glass
+Gabeln|a fork
+Messer|a table knife
+Löffel|a spoon
+Besteck|a set of cutlery
+Küchenmesser|a kitchen knife
+Topf|a cooking pot
+Pfanne|a frying pan
+Wok|a wok
+Auflaufform|a baking dish
+Backform|a cake tin
+Schneidebrett|a cutting board
+Kochlöffel|a wooden spoon
+Pfannenwender|a spatula
+Schneebesen|a whisk
+Schöpfkelle|a ladle
+Sparschäler|a vegetable peeler
+Reibe|a cheese grater
+Sieb|a colander, a sieve
+Dosenöffner|a can opener
+Flaschenöffner|a bottle opener
+Korkenzieher|a corkscrew
+Schere|a pair of scissors
+Messbecher|a measuring cup
+Küchenwaage|a kitchen scale
+Nudelholz|a rolling pin
+Frischhaltedosen|plastic food containers
+Einmachglas|an empty mason jar
+Trinkflasche|a reusable water bottle
+Thermoskanne|a thermos flask
+Karaffe|a glass pitcher
+Teekanne|a teapot
+Brotdose|a lunch box
+Salz- und Pfefferstreuer|salt and pepper shakers
+Pfeffermühle|a pepper mill
+Tablett|a serving tray
+Topflappen|oven mitts
+Kaffeefilter|coffee filters
+=Sonstiges
+Zahnbürste|a toothbrush
+Zahnpasta|a tube of toothpaste
+Zahnseide|dental floss
+Shampoo|a bottle of shampoo
+Duschgel|a bottle of shower gel
+Seife|a bar of soap
+Flüssigseife|a soap dispenser
+Hautcreme|a jar of face cream, a tube of hand cream
+Sonnencreme|a bottle of sunscreen
+Deo|a deodorant
+Parfüm|a bottle of perfume
+Rasierer|a razor
+Haarbürste|a hair brush
+Kamm|a comb
+Haarspray|a can of hair spray
+Haarföhn|a hair dryer
+Make-up|makeup, lipstick
+Nagellack|a bottle of nail polish
+Wattestäbchen|cotton swabs
+Wattepads|cotton pads
+Binden|sanitary pads
+Tampons|tampons
+Windeln|a pack of diapers
+Feuchttücher|a pack of wet wipes
+Pflaster|adhesive bandages
+Verbandskasten|a first aid kit
+Tabletten|a blister pack of pills, a pill bottle
+Fieberthermometer|a clinical thermometer
+Masken|a surgical face mask
+Personenwaage|a bathroom scale
+=Lebensmittel
+Äpfel|an apple, apples
+Bananen|bananas
+Birnen|a pear
+Orangen|an orange, oranges
+Mandarinen|mandarins
+Zitronen|lemons
+Limetten|limes
+Grapefruit|a grapefruit
+Weintrauben|a bunch of grapes
+Erdbeeren|strawberries
+Himbeeren|raspberries
+Heidelbeeren|blueberries
+Kirschen|cherries
+Pfirsiche|a peach
+Pflaumen|plums
+Kiwis|a kiwi fruit
+Mangos|a mango
+Ananas|a pineapple
+Melone|a melon
+Wassermelone|a watermelon
+Granatapfel|a pomegranate
+Kokosnuss|a coconut
+Avocados|an avocado
+Tomaten|tomatoes
+Gurken|a cucumber
+Paprika|a bell pepper
+Chilischoten|chili peppers
+Karotten|carrots
+Kartoffeln|potatoes
+Süßkartoffeln|sweet potatoes
+Zwiebeln|onions
+Frühlingszwiebeln|spring onions
+Knoblauch|garlic
+Ingwer|ginger root
+Zucchini|a zucchini
+Aubergine|an eggplant
+Brokkoli|broccoli
+Blumenkohl|a cauliflower
+Kohl|a cabbage
+Kürbis|a pumpkin
+Spargel|asparagus
+Lauch|a leek
+Sellerie|celery
+Radieschen|radishes
+Rote Bete|beetroot
+Mais|corn on the cob
+Salat|a head of lettuce
+Spinat|spinach leaves
+Pilze|mushrooms
+Kräuter|fresh herbs
+Brot|a loaf of bread
+Brötchen|bread rolls
+Toast|sliced toast bread
+Croissants|a croissant
+Brezeln|a pretzel
+Kuchen|a cake
+Muffins|a muffin
+Donuts|a doughnut
+Kekse|cookies
+Eier|eggs, a carton of eggs
+Milch|a carton of milk, a bottle of milk
+Butter|a stick of butter
+Käse|cheese
+Joghurt|a cup of yogurt
+Quark|a tub of quark
+Sahne|a carton of cream
+Wurst|sausages
+Aufschnitt|sliced cold cuts
+Hähnchen|raw chicken meat
+Fleisch|raw meat
+Hackfleisch|minced meat
+Fisch|a raw fish
+Lachs|a salmon fillet
+Garnelen|shrimps
+Tofu|a block of tofu
+Nudeln|a pack of pasta, dry pasta
+Reis|a bag of rice
+Mehl|a bag of flour
+Zucker|a bag of sugar
+Salz|a pack of salt
+Haferflocken|oats
+Müsli|a box of breakfast cereal
+Linsen|lentils
+Bohnen|dried beans
+Kichererbsen|chickpeas
+Konservendosen|a tin can of food
+Tomatensoße|a jar of tomato sauce
+Ketchup|a bottle of ketchup
+Senf|a jar of mustard
+Mayonnaise|a jar of mayonnaise
+Marmelade|a jar of jam
+Honig|a jar of honey
+Nussnougatcreme|a jar of chocolate hazelnut spread
+Erdnussbutter|a jar of peanut butter
+Olivenöl|a bottle of olive oil
+Essig|a bottle of vinegar
+Sojasoße|a bottle of soy sauce
+Gewürze|spice jars
+Nüsse|nuts
+Rosinen|raisins
+Oliven|olives
+Saure Gurken|a jar of pickles
+Chips|a bag of potato chips
+Popcorn|popcorn
+Schokolade|a chocolate bar
+Bonbons|candy
+Gummibärchen|gummy bears
+Eis|ice cream
+Pizza|a pizza
+Pommes|french fries
+Kaffee|a bag of coffee beans, a pack of coffee
+Kaffeekapseln|coffee capsules
+Tee|a box of tea bags
+Kakao|cocoa powder
+Mineralwasser|a plastic bottle of water
+Saft|a bottle of juice, a carton of juice
+Limonade|a bottle of soda, a can of soda
+Bier|a bottle of beer, a can of beer
+Wein|a bottle of wine
+Sekt|a bottle of champagne
+Schnaps|a bottle of liquor
+Babynahrung|a jar of baby food
+Katzenfutter|cat food
+Hundefutter|dog food
+=Elektronik
+Smartphone|a smartphone
+Telefon|a landline telephone
+Tablet|a tablet computer
+Laptop|a laptop
+Monitor|a computer monitor
+Tastatur|a computer keyboard
+Computermaus|a computer mouse
+Drucker|a printer
+Druckerpatronen|printer ink cartridges
+Computer|a desktop computer tower
+Fernseher|a television
+Fernbedienung|a remote control
+Kopfhörer|headphones, earbuds
+Lautsprecher|a loudspeaker
+Radio|a radio
+Plattenspieler|a record player
+Kamera|a camera
+Objektiv|a camera lens
+Stativ|a tripod
+Fotoscanner|a flatbed scanner
+Beamer|a video projector
+Spielkonsole|a video game console
+Gamecontroller|a game controller
+Smartwatch|a smartwatch
+USB-Stick|a USB flash drive
+Festplatte|an external hard drive
+Speicherkarte|a memory card
+Ladegerät|a phone charger
+Kabel|a cable
+Powerbank|a power bank
+Router|a wifi router
+Steckdosenleiste|a power strip
+Batterien|AA batteries
+Glühbirnen|a light bulb
+Taschenlampe|a flashlight
+Lampe|a table lamp, a floor lamp
+Taschenrechner|a calculator
+=Elektronik
+Kühlschrank|a refrigerator
+Herd|a kitchen stove
+Backofen|an oven
+Mikrowelle|a microwave oven
+Spülmaschine|a dishwasher
+Waschmaschine|a washing machine
+Wasserkocher|an electric kettle
+Kaffeemaschine|a coffee machine
+Toaster|a toaster
+Mixer|a blender
+Handrührgerät|a hand mixer
+Küchenmaschine|a food processor, a stand mixer
+Waffeleisen|a waffle iron
+Heißluftfritteuse|an air fryer
+Reiskocher|a rice cooker
+Staubsauger|a vacuum cleaner
+Saugroboter|a robot vacuum
+Bügeleisen|a clothes iron
+Nähmaschine|a sewing machine
+Ventilator|an electric fan
+Heizlüfter|a space heater
+Luftbefeuchter|a humidifier
+=Möbel
+Stuhl|a chair
+Bürostuhl|an office chair
+Hocker|a stool
+Sessel|an armchair
+Sofa|a sofa
+Tisch|a dining table
+Couchtisch|a coffee table
+Schreibtisch|a desk
+Bett|a bed
+Nachttisch|a nightstand
+Kommode|a chest of drawers
+Kleiderschrank|a wardrobe
+Regal|a shelf
+Bücherregal|a bookcase
+Teppich|a rug
+Vorhang|a curtain
+Leiter|a ladder
+=Sonstiges
+Kugelschreiber|a ballpoint pen
+Bleistifte|a pencil
+Buntstifte|colored pencils
+Filzstifte|felt tip markers
+Textmarker|a highlighter pen
+Radiergummi|an eraser
+Anspitzer|a pencil sharpener
+Lineal|a ruler
+Klebestift|a glue stick
+Klebeband|a roll of adhesive tape
+Tacker|a stapler
+Locher|a hole punch
+Büroklammern|paper clips
+Haftnotizen|sticky notes
+Hefte|an exercise notebook
+Druckerpapier|a stack of printer paper
+Ordner|a ring binder
+Briefumschläge|an envelope
+Federmappe|a pencil case
+Kalender|a paper calendar
+Whiteboard|a whiteboard
+Farbkasten|a watercolor paint set
+Pinsel|a paint brush
+=Bücher
+Buch|a book, a stack of books
+Kochbuch|a cookbook
+Zeitschriften|a magazine
+Comic|a comic book
+=Filme und Musik
+DVD|a DVD case
+CD|a compact disc
+Schallplatte|a vinyl record
+Videospiel|a video game case
+=Spiele
+Brettspiel|a board game
+Kartenspiel|a deck of playing cards
+Würfel|dice
+Puzzle|a jigsaw puzzle
+Bausteine|lego bricks
+Kuscheltier|a stuffed animal, a teddy bear
+Puppe|a doll
+Spielzeugauto|a toy car
+Holzspielzeug|a wooden toy
+Luftballons|balloons
+=Kleidung
+T-Shirt|a t-shirt
+Hemd|a dress shirt
+Pullover|a sweater, a hoodie
+Jacke|a jacket
+Mantel|a coat
+Hose|a pair of trousers
+Jeans|a pair of jeans
+Shorts|a pair of shorts
+Kleid|a dress
+Rock|a skirt
+Anzug|a suit
+Socken|a pair of socks
+Unterwäsche|underwear
+Badesachen|a swimsuit
+Mütze|a knitted hat, a cap
+Schal|a scarf
+Handschuhe|a pair of winter gloves
+Gürtel|a belt
+Krawatte|a tie
+Schuhe|a pair of shoes, sneakers
+Stiefel|a pair of boots
+Sandalen|a pair of sandals
+Hausschuhe|a pair of slippers
+Handtasche|a handbag
+Rucksack|a backpack
+Koffer|a suitcase
+Portemonnaie|a wallet
+Armbanduhr|a wrist watch
+Brille|a pair of glasses
+Sonnenbrille|sunglasses
+Schmuck|a necklace, a ring, earrings
+=Werkzeug
+Hammer|a hammer
+Schraubendreher|a screwdriver
+Zange|pliers
+Schraubenschlüssel|a wrench
+Säge|a hand saw
+Bohrmaschine|a power drill
+Maßband|a tape measure
+Wasserwaage|a spirit level
+Schrauben|screws
+Nägel|nails for hammering
+Werkzeugkasten|a toolbox
+Klebstoff|a tube of glue
+Wandfarbe|a bucket of wall paint
+Farbrolle|a paint roller
+Seil|a rope
+Schloss|a padlock
+Axt|an axe
+Gartenschere|garden shears
+Schaufel|a shovel
+Gartenschlauch|a garden hose
+Blumenerde|a bag of potting soil
+Samen|a packet of seeds
+=Sport
+Fahrrad|a bicycle
+Fahrradhelm|a bicycle helmet
+Fahrradpumpe|a bicycle pump
+Kinderwagen|a baby stroller
+Kindersitz|a child car seat
+Roller|a kick scooter
+Skateboard|a skateboard
+Ball|a soccer ball, a basketball
+Tennisschläger|a tennis racket
+Tischtennisschläger|a table tennis racket
+Hanteln|dumbbells
+Yogamatte|a yoga mat
+Ski|a pair of skis
+Schlitten|a sled
+Zelt|a tent
+Schlafsack|a sleeping bag
+Kühlbox|a cooler box
+Grill|a barbecue grill
+Gitarre|a guitar
+Klavier|a piano, an electronic keyboard instrument
+Geige|a violin
+Flöte|a flute, a recorder instrument
+Trommel|a drum
+=-
+-|a person, a human face, a hand
+-|an animal, a dog, a cat
+-|a landscape, a street, a building, the sky
+-|an empty room, a wall, a floor
+-|a blurry picture, a completely dark picture
+-|a document with text, a receipt, a screenshot

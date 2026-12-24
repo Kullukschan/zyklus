@@ -1,5 +1,5 @@
 "use strict";
-/* Barcodes scannen (Scanner-App ScanBridge, Kamera im Browser, Foto oder getippt), Produkt online suchen und das allgemeine Inventar. Prüfen und Lesen der Antworten steht in produkt.js. */
+/* Sachen aufnehmen: Barcode mit der eigenen Kamera, mit einem externen Tool (zum Beispiel ScanBridge) oder getippt, Fotos ohne Barcode über bild.js. Dazu das allgemeine Inventar. Prüfen und Lesen der Produktdaten steht in produkt.js. */
 const invKinds = () => [...new Set(PR.KINDS.concat(all("inv").map(x => x.kind).filter(Boolean)))].sort((a, b) => (a === "Sonstiges") - (b === "Sonstiges") || (PR.KINDS.includes(b) - PR.KINDS.includes(a)) || (PR.KINDS.includes(a) ? 0 : a.localeCompare(b, "de")));
 const invKind = (label, v) => `<label class="f">${label}<select id="ik" name="kind">${opts(invKinds().map(k => [k, k]).concat([["+", "Neue Art …"]]), v)}</select></label><label class="f hidden" id="iw">Name der neuen Art<input type="text" id="in2" name="kind2" maxlength="40" autocomplete="off" placeholder="z. B. Schallplatten"></label>`;
 const bindInvKind = () => { $("ik").addEventListener("change", () => { const n = $("ik").value === "+"; $("iw").classList.toggle("hidden", !n); if (n) $("in2").focus(); }); };
@@ -9,7 +9,8 @@ const invPlaces = () => `<datalist id="ipl">${[...new Set(all("inv").map(x => x.
 const SCAN = (() => {
   const KEY = "familie-scan", wait = {}, sent = []; let st = null, cam = null, queue = Promise.resolve(), num = 0;
   const online = () => localStorage.getItem(KEY) !== "aus", live = s => st === s && !!$("scn"), inv = () => st.mode === "inv";
-  const canPhone = () => !!(NATIVE && NATIVE.scanOpen), hasApp = () => canPhone() && NATIVE.scanReady(), own = () => !!(NATIVE && NATIVE.scan); // own: eingebauter Scanner der iPhone-App
+  const canPhone = () => !!(NATIVE && NATIVE.scanOpen), hasApp = () => canPhone() && NATIVE.scanReady(), own = () => !!(NATIVE && NATIVE.scan); // own: Scanner der iPhone-App
+  const canCam = () => own() || !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), way = () => canCam() ? localStorage.getItem(KEY + "-weg") || "" : "extern";
 
   // ---------------------------------------------------------------- Produkt online suchen
   /** Antwort holen: in der Android-App über das Handy selbst, sonst direkt aus dem Browser. Mit geht nur die Nummer. */
@@ -31,7 +32,8 @@ const SCAN = (() => {
   // ---------------------------------------------------------------- Zeilen
   const stockRow = x => `<div class="b2"><input type="text" inputmode="decimal" data-f="q" value="${nq(x.q)}" aria-label="Menge"><select data-f="u" aria-label="Einheit">${unitOpts(x.u)}</select><select data-f="place" aria-label="Ort">${opts(L.PLACES.map(p => [p, p]), x.place)}</select></div><label class="bx">Haltbar bis<input type="date" data-f="exp" value="${esc(x.exp)}"></label>`;
   const invRow = x => `<div class="b2 inv"><input type="text" inputmode="numeric" data-f="q" value="${nq(x.q)}" aria-label="Anzahl"><input type="text" data-f="by" value="${esc(x.by)}" maxlength="80" aria-label="Autor oder Marke" placeholder="Autor oder Marke" autocomplete="off"></div>`;
-  const html = (x, i) => `<div class="bon${x.take ? "" : " off"}" data-i="${i}"><input type="checkbox" data-f="take"${x.take ? " checked" : ""} aria-label="${esc(x.n || x.code || "Zeile")} übernehmen"><input type="text" data-f="n" value="${esc(x.n)}" maxlength="120" aria-label="Name" placeholder="${x.state === "such" ? "Suche …" : "Was ist das?"}" autocomplete="off">${inv() ? invRow(x) : stockRow(x)}<small class="${x.warn ? "late" : "mute"}" role="status">${esc(x.info || "")}${x.code ? `${x.info ? " " : ""}Nummer ${esc(x.code.slice(0, 40))}` : ""}</small></div>`;
+  const picRow = (x, i) => !x.pic ? "" : `<div class="pic"><img src="${x.pic}" alt="Dein Foto"><div>${(x.sug || []).length ? `<div class="chips">${x.sug.map((s, k) => `<button type="button" class="chip" data-sg="${k}" aria-pressed="${x.n === s.n}">${esc(s.n)}</button>`).join("")}</div>` : ""}${canLens() && x.state !== "such" ? '<button type="button" class="btn" data-gl>Mit Google Lens suchen</button>' : ""}</div></div>${inv() ? `<label class="bx">Art<select data-f="kind">${opts([["", "wie oben gewählt"]].concat(invKinds().map(k => [k, k])), x.kind || "")}</select></label>` : ""}`;
+  const html = (x, i) => `<div class="bon${x.take ? "" : " off"}" data-i="${i}"><input type="checkbox" data-f="take"${x.take ? " checked" : ""} aria-label="${esc(x.n || x.code || "Zeile")} übernehmen"><input type="text" data-f="n" value="${esc(x.n)}" maxlength="120" aria-label="Name" placeholder="${x.state === "such" ? "Suche …" : "Was ist das?"}" autocomplete="off">${picRow(x, i)}${inv() ? invRow(x) : stockRow(x)}<small class="${x.warn ? "late" : "mute"}" role="status">${esc(x.info || "")}${x.code ? `${x.info ? " " : ""}Nummer ${esc(x.code.slice(0, 40))}` : ""}</small></div>`;
   function paint(i) {
     if (!$("sl2")) return; const r = $("sl2").querySelector(`[data-i="${i}"]`), t = document.createElement("div"); t.innerHTML = html(st.rows[i], i);
     if (r) { const f = r.contains(document.activeElement) && document.activeElement.dataset.f, p = f && document.activeElement.selectionStart; r.replaceWith(t.firstChild); if (f) { const e = $("sl2").querySelector(`[data-i="${i}"] [data-f="${f}"]`); e.focus(); if (p != null) try { e.setSelectionRange(p, p); } catch (_) { /* Auswahlfeld */ } } } else $("sl2").prepend(t.firstChild);
@@ -54,6 +56,22 @@ const SCAN = (() => {
     if (c.bad) { x.warn = true; x.info = "Die Nummer stimmt nicht ganz. Scanne noch einmal oder trag den Namen ein."; } else if (c.kind === "laden") x.info = "Diese Nummer gilt nur im Laden, zum Beispiel an der Theke. Bitte den Namen eintragen."; else if (c.kind === "code") x.info = "Dazu gibt es keine Produktsuche. Bitte den Namen eintragen.";
     else if (c.kind !== "text") look(x, i); paint(i); return true;
   }
+  // ---------------------------------------------------------------- Foto ohne Barcode
+  const canLens = () => !!(NATIVE && NATIVE.lens) || !!(navigator.canShare && navigator.canShare({ files: [new File([""], "foto.jpg", { type: "image/jpeg" })] }));
+  /** Name übernehmen, dazu Einheit und Ort oder Art, solange sie niemand geändert hat */
+  function take(x, s) { x.n = s.n; if (inv()) fill(x, { kind: s.kind === "Lebensmittel" ? "Sonstiges" : s.kind }); else { const z = PR.stock({ n: s.n }); x.k = z.k; x.g = z.g; x.d = z.d; fill(x, { u: z.u, place: z.place }); } }
+  function seePic(c) {
+    const s = st, x = { c: { kind: "bild" }, code: "", n: "", q: 1, u: "Packung", place: "Vorrat", take: true, own: {}, by: "", state: "such", pic: BILD.shrink(c, c.width, c.height, 160).toDataURL("image/jpeg", .8), big: BILD.shrink(c, c.width, c.height, 1024).toDataURL("image/jpeg", .85) }, i = st.rows.push(x) - 1;
+    x.info = NATIVE || localStorage.getItem(KEY + "-bild") ? "Wird erkannt …" : "Wird erkannt … Beim ersten Mal lädt die App dafür rund 45 MB."; paint(i); $("sl2").firstChild.scrollIntoView({ block: "nearest" });
+    return BILD.read(c).then(r => {
+      localStorage.setItem(KEY + "-bild", "1"); if (!live(s)) return; x.state = ""; x.sug = r.list; const sure = r.none < .5 && r.list[0].p >= .3;
+      if (sure && !x.own.n) take(x, r.list[0]); x.info = x.own.n ? "" : sure ? "Vorschlag der App. Passt etwas anderes besser, tippe es an oder schreib es hin." : "Hier ist sich die App nicht sicher. Tippe einen Vorschlag an oder schreib hin, was es ist."; paint(i);
+    }).catch(() => { if (!live(s)) return; x.state = ""; x.warn = true; x.info = NATIVE ? "Das Foto ließ sich nicht erkennen. Bitte den Namen eintragen." : "Die Bilderkennung ließ sich nicht laden. Beim ersten Mal braucht sie Internet. Bitte den Namen eintragen."; paint(i); });
+  }
+  async function lens(x) {
+    if (NATIVE && NATIVE.lens) { if (!NATIVE.lens(x.big.split(",")[1])) toast("Google Lens ließ sich nicht öffnen", 5000); return; }
+    const b = Uint8Array.from(atob(x.big.split(",")[1]), c => c.charCodeAt(0)); try { await navigator.share({ files: [new File([b], "foto.jpg", { type: "image/jpeg" })] }); } catch (e) { if (e.name !== "AbortError") toast("Das Foto ließ sich nicht teilen", 5000); }
+  }
   function look(x, i) {
     if (!online()) { x.info = "Ohne Online-Suche. Bitte den Namen eintragen."; return; }
     const s = st; x.state = "such"; x.warn = false; x.info = "Wird gesucht …";
@@ -67,24 +85,35 @@ const SCAN = (() => {
 
   // ---------------------------------------------------------------- Fenster
   function open(mode, kind) {
-    stop(); st = { mode, rows: [], from: 0, got: {} }; const app = hasApp(), web = own() || !canPhone() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-    sheet(`<div id="scn"><h2>${mode === "inv" ? "Inventar aufnehmen" : "Barcode scannen"}</h2>${mode === "inv" ? invKind("Was nimmst du auf?", kind || localStorage.getItem(KEY + "-art") || "Bücher") + `<label class="f">Wo steht es?<input type="text" id="ip" list="ipl" maxlength="60" autocomplete="off" placeholder="z. B. Regal im Flur"></label>${invPlaces()}` : ""}
-      ${app ? '<p>Tippe auf „Scanner öffnen“, scanne eins nach dem anderen und geh dann mit „Zurück“ wieder hierher.</p>' : canPhone() ? '<p>Mit der Scanner-App <b>ScanBridge</b> scannst du mehrere Sachen am Stück. Sie ist auf diesem Handy nicht installiert. Ohne sie kannst du den Barcode fotografieren.</p>' : web ? "<p>Halte die Kamera über den Barcode. Du kannst mehrere Sachen nacheinander scannen.</p>" : "<p>Fotografiere den Barcode oder tippe die Nummer ein.</p>"}
-      <div id="cv"></div><div class="row">${app ? '<button class="btn main" id="so">Scanner öffnen</button><button class="btn" id="sh">Letzte Scans holen</button>' : ""}${web ? '<button class="btn main" id="sk">Kamera starten</button>' : ""}${app ? "" : `<label class="btn${web ? "" : " main"}">Foto vom Barcode<input type="file" id="sf2" accept="image/*" capture="environment"></label>`}</div>
+    stop(); st = { mode, rows: [], from: 0, got: {} };
+    sheet(`<div id="scn"><h2>${mode === "inv" ? "Inventar aufnehmen" : "Für die Speisekammer scannen"}</h2>${mode === "inv" ? invKind("Was nimmst du auf?", kind || localStorage.getItem(KEY + "-art") || "Bücher") + `<label class="f">Wo steht es?<input type="text" id="ip" list="ipl" maxlength="60" autocomplete="off" placeholder="z. B. Regal im Flur"></label>${invPlaces()}` : ""}
+      ${canCam() ? `<p id="sq">Womit möchtest du scannen?</p><div class="chips" id="sy"><button type="button" class="chip" data-w="hier">Kamera dieses Geräts</button><button type="button" class="chip" data-w="extern">Externes Tool</button></div>` : ""}
+      <div id="sz"></div><div id="cv"></div><div id="sl2"></div>
       <form id="sn"><label class="f">Nummer oder Name eintippen<input type="text" id="si" maxlength="120" autocomplete="off" placeholder="z. B. 4001234567890"></label><div class="row"><button class="btn">Hinzufügen</button></div></form>
-      <div id="sl2"></div><div class="row"><button type="button" class="btn hidden" id="sa2">Noch einmal suchen</button></div>
-      <label class="c"><input type="checkbox" id="sw"${online() ? " checked" : ""}> <span>Produkte online suchen<small>Dabei geht nur die Nummer an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library.</small></span></label>
+      <div class="row"><button type="button" class="btn hidden" id="sa2">Noch einmal suchen</button></div>
+      <label class="c"><input type="checkbox" id="sw"${online() ? " checked" : ""}> <span>Produkte online suchen<small>Dabei geht nur die Nummer an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library. Fotos erkennt die App auf dem Gerät.${canLens() ? " Nur wenn du auf „Mit Google Lens suchen“ tippst, geht das Foto an Google." : ""}</small></span></label>
       <div class="row"><button type="button" class="btn" data-x>Schließen</button><span id="sg" class="hidden grow"><button type="button" class="btn main" id="ss"></button></span></div></div>`, () => {
       if (mode === "inv") { bindInvKind(); $("ik").addEventListener("change", () => { if ($("ik").value !== "+") localStorage.setItem(KEY + "-art", $("ik").value); }); }
-      if (app) { $("so").onclick = () => { st.from = Date.now(); if (!NATIVE.scanOpen()) toast("ScanBridge ließ sich nicht öffnen", 5000); }; $("sh").onclick = () => { st.from = Date.now() - 36e5; st.ask = true; NATIVE.scanFetch(); }; }
-      if (web) $("sk").onclick = own() ? () => { st.from = 0; NATIVE.scan(); } : camera; if ($("sf2")) $("sf2").onchange = e => photo(e.target);
+      if ($("sy")) $("sy").onclick = e => { const w = e.target.dataset.w; if (!w) return; localStorage.setItem(KEY + "-weg", w); panel(w, true); };
+      panel(way(), way() === "hier");
       $("sw").onchange = () => localStorage.setItem(KEY, $("sw").checked ? "an" : "aus");
       $("sn").onsubmit = e => { e.preventDefault(); if (add($("si").value)) $("si").value = ""; $("si").focus(); };
       $("sa2").onclick = () => st.rows.forEach((x, i) => { if (x.state === "fehler") { look(x, i); paint(i); } });
       $("sl2").oninput = e => { const b = e.target.closest("[data-i]"), x = b && st.rows[b.dataset.i], k = e.target.dataset.f; if (!x) return; x.own[k] = 1; if (k === "take") { x.take = e.target.checked; b.classList.toggle("off", !x.take); bar(); return; } x[k] = e.target.value;
         if (k === "n" && !inv() && !x.own.place) { const f = L.food(x.n); if (f && x.u !== "Dose") { x.place = f.place; b.querySelector("[data-f=place]").value = f.place; } } };
+      $("sl2").onclick = e => { const b = e.target.closest("[data-i]"), x = b && st.rows[b.dataset.i], g = e.target.dataset.sg; if (!x) return; if (g != null) { x.own.n = 1; take(x, x.sug[g]); x.warn = false; x.info = ""; paint(+b.dataset.i); } else if ("gl" in e.target.dataset) lens(x); };
       $("ss").onclick = store;
     });
+  }
+  /** Bereich für den gewählten Weg: eigene Kamera oder externes Tool */
+  function panel(w, go) {
+    stop(); $("cv").innerHTML = ""; if ($("sy")) { $("sy").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === w)); $("sq").classList.toggle("hidden", !!w); }
+    const app = hasApp(), file = (id, t, cam, main) => `<label class="btn${main ? " main" : ""}">${t}<input type="file" id="${id}" accept="image/*"${cam ? ' capture="environment"' : ""}></label>`;
+    $("sz").innerHTML = w === "hier" ? `<p>Halte die Kamera über den Barcode. ${own() ? "Hat die Sache keinen, mach ein Foto." : "Hat die Sache keinen, tippe auf „Ohne Barcode erkennen“."} Du kannst mehrere Sachen nacheinander aufnehmen.</p><div class="row"><button type="button" class="btn main hidden" id="sx">Ohne Barcode erkennen</button><button type="button" class="btn main" id="sk">Kamera starten</button>${file("sf2", "Foto machen", true)}</div>`
+      : w === "extern" ? `<p>${app ? "<b>ScanBridge:</b> Tippe auf „Scanner öffnen“, scanne eins nach dem anderen und geh dann mit „Zurück“ wieder hierher." : canPhone() ? "Die Scanner-App <b>ScanBridge</b> ist auf diesem Handy nicht installiert." : canCam() ? "" : "Dieses Gerät hat keine eigene Kamera für die App."} <b>Handscanner</b> mit Bluetooth oder USB schreiben die Nummer direkt in das Feld unten.</p><div class="row">${app ? '<button type="button" class="btn main" id="so">Scanner öffnen</button><button type="button" class="btn" id="sh">Letzte Scans holen</button>' : ""}${file("sf2", "Bild auswählen", false, !app)}</div>` : "";
+    if ($("sk")) { $("sk").onclick = own() ? () => { st.from = 0; NATIVE.scan(); } : camera; $("sx").onclick = shoot; } if ($("sf2")) $("sf2").onchange = e => photo(e.target);
+    if ($("so")) { $("so").onclick = () => { st.from = Date.now(); if (!NATIVE.scanOpen()) toast("ScanBridge ließ sich nicht öffnen", 5000); }; $("sh").onclick = () => { st.from = Date.now() - 36e5; st.ask = true; NATIVE.scanFetch(); }; }
+    if (go && w === "hier") $("sk").click(); if (go && w === "extern" && !NATIVE) $("si").focus();
   }
   function store() {
     const T = st.rows.filter(x => x.take), un = T.find(x => !String(x.n).trim()), bad = T.find(x => !(L.num(x.q) > 0));
@@ -92,8 +121,8 @@ const SCAN = (() => {
     const day = today();
     if (inv()) {
       const kind = invKindOf(), place = $("ip").value.trim(); if (!kind) { $("in2").focus(); return toast("Wie heißt die neue Art?"); } localStorage.setItem(KEY + "-art", kind); closeSheet();
-      T.forEach(x => { const q = L.num(x.q), o = x.dup && get(x.dup); if (o) put("inv", Object.assign(o, { q: L.r2(o.q + q) })); else put("inv", { n: String(x.n).trim().slice(0, 120), by: String(x.by || "").trim(), kind, place, q, code: x.code || "", year: x.year || "", d: day }, uid()); });
-      V.ik = kind; go("mehr", "inventar"); toast(T.length === 1 ? "Ins Inventar aufgenommen" : T.length + " Sachen ins Inventar aufgenommen");
+      T.forEach(x => { const q = L.num(x.q), o = x.dup && get(x.dup); if (o) put("inv", Object.assign(o, { q: L.r2(o.q + q) })); else put("inv", { n: String(x.n).trim().slice(0, 120), by: String(x.by || "").trim(), kind: x.pic && x.kind || kind, place, q, code: x.code || "", year: x.year || "", d: day }, uid()); });
+      V.ik = T.every(x => (x.pic && x.kind || kind) === kind) ? kind : ""; go("mehr", "inventar"); toast(T.length === 1 ? "Ins Inventar aufgenommen" : T.length + " Sachen ins Inventar aufgenommen");
     } else {
       closeSheet(); const S1 = all("stock"), al = all("alias");
       T.forEach(x => {
@@ -114,21 +143,28 @@ const SCAN = (() => {
     if (n) toast(n === 1 ? "1 Scan übernommen" : n + " Scans übernommen"); else if (hand) toast("In der letzten Stunde wurde nichts Neues gescannt", 4000);
   }
 
-  // ---------------------------------------------------------------- Kamera im Browser (iPhone) und Foto
+  // ---------------------------------------------------------------- Eigene Kamera und Foto
   let lib = null;
   const load = () => lib = lib || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "scan/zxing.js"; s.onload = () => { ZXingWASM.prepareZXingModule({ overrides: { locateFile: p => new URL("scan/" + p, location.href).href } }); ok(); }; s.onerror = () => { lib = null; s.remove(); no(new Error("Der Barcode-Leser konnte nicht geladen werden. Beim ersten Mal braucht er Internet.")); }; document.head.append(s); });
   const decode = (im, n) => ZXingWASM.readBarcodes(im, { formats: ["EAN13", "EAN8", "UPCA", "UPCE", "ISBN"], tryHarder: true, maxNumberOfSymbols: n }).then(r => r.filter(x => x.isValid !== false && x.text));
   function stop() { if (cam) { cam.stop = true; cam.s.getTracks().forEach(t => t.stop()); cam = null; } }
+  /** Knöpfe passend zur Kamera; ohne laufende Kamera verschwindet auch das Bild */
+  function camUi(on) { if (!on) $("cv").innerHTML = ""; if (!$("sk")) return; $("sk").disabled = false; $("sk").textContent = on ? "Kamera beenden" : "Kamera starten"; $("sk").classList.toggle("main", !on); $("sx").classList.toggle("hidden", !on); }
+  /** Was die Kamera gerade zeigt, ohne Barcode erkennen */
+  function shoot() {
+    const v = $("cv").querySelector("video"); if (!cam || !v || !v.videoWidth) return; const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0);
+    if (navigator.vibrate) navigator.vibrate(60); $("sx").disabled = true; seePic(c).then(() => { if ($("sx")) $("sx").disabled = false; });
+  }
   async function camera() {
-    if (cam) { stop(); $("cv").innerHTML = ""; $("sk").textContent = "Kamera starten"; return; }
+    if (cam) { stop(); camUi(false); return; }
     $("sk").disabled = true; const mine = st;
     try {
       await load(); const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } });
-      if (!live(mine)) { s.getTracks().forEach(t => t.stop()); return; }
-      const me = cam = { s }; $("cv").innerHTML = '<div class="cam"><video playsinline muted autoplay></video><i></i></div>'; $("sk").textContent = "Kamera beenden"; $("sk").disabled = false;
+      if (!live(mine) || !$("sk")) { s.getTracks().forEach(t => t.stop()); return; }
+      const me = cam = { s }; $("cv").innerHTML = '<div class="cam"><video playsinline muted autoplay></video><i></i></div>'; camUi(true);
       const v = $("cv").querySelector("video"), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), last = {}; v.srcObject = s; v.play().catch(() => { });
       while (!me.stop) {
-        if (!v.isConnected || document.visibilityState !== "visible") { stop(); if ($("sk") && live(mine)) { $("cv").innerHTML = ""; $("sk").textContent = "Kamera starten"; } break; }
+        if (!v.isConnected || document.visibilityState !== "visible") { stop(); if (live(mine)) camUi(false); break; }
         if (v.videoWidth) {
           const w = Math.min(960, v.videoWidth); c.width = w; c.height = Math.round(v.videoHeight * w / v.videoWidth); x.drawImage(v, 0, 0, c.width, c.height);
           const R = await decode(x.getImageData(0, 0, c.width, c.height), 1), now = Date.now(); if (me.stop || !live(mine)) continue;
@@ -137,17 +173,21 @@ const SCAN = (() => {
         await new Promise(r => setTimeout(r, 120));
       }
     } catch (e) {
-      stop(); if (!live(mine)) return; $("cv").innerHTML = ""; $("sk").disabled = false; $("sk").textContent = "Kamera starten";
-      toast(e.name === "NotAllowedError" ? "Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen oder mach ein Foto vom Barcode." : e.name === "NotFoundError" ? "Hier gibt es keine Kamera. Tippe die Nummer ein." : e.message || "Die Kamera ließ sich nicht starten.", 6000);
+      stop(); if (!live(mine)) return; camUi(false);
+      toast(e.name === "NotAllowedError" ? "Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen oder mach ein Foto." : e.name === "NotFoundError" ? "Hier gibt es keine Kamera. Wähle „Externes Tool“ oder tippe die Nummer ein." : e.message || "Die Kamera ließ sich nicht starten.", 6000);
     }
   }
+  /** Foto: erst Barcodes suchen, sonst erkennen, was zu sehen ist */
   async function photo(inp) {
-    const f = inp.files[0], mine = st; if (!f) return; $("cv").innerHTML = '<p role="status">Das Foto wird gelesen …</p>';
+    const f = inp.files[0], mine = st; if (!f) return; if (cam) { stop(); camUi(false); } $("cv").innerHTML = '<p role="status">Das Foto wird gelesen …</p>';
     try {
-      await load(); const b = await createImageBitmap(f), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }); let R = [];
-      for (const m of [1600, 900, 2600]) { const k = Math.min(1, m / Math.max(b.width, b.height)); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); x.drawImage(b, 0, 0, c.width, c.height); R = await decode(x.getImageData(0, 0, c.width, c.height), 10); if (R.length || k === 1) break; }
-      if (!live(mine)) return; R.forEach(r => add(r.text, r.format)); $("cv").innerHTML = R.length ? "" : '<p class="late" role="status">Auf dem Foto war kein Barcode lesbar. Geh näher heran, achte auf Licht, oder tippe die Nummer ein.</p>';
-    } catch (e) { if (live(mine)) $("cv").innerHTML = `<p class="late" role="status">${esc(e.message || "Das Foto ließ sich nicht lesen.")}</p>`; }
+      const b = await createImageBitmap(f); let R = [];
+      try {
+        await load(); const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true });
+        for (const m of [1600, 900, 2600]) { const k = Math.min(1, m / Math.max(b.width, b.height)); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); x.drawImage(b, 0, 0, c.width, c.height); R = await decode(x.getImageData(0, 0, c.width, c.height), 10); if (R.length || k === 1) break; }
+      } catch (e) { /* ohne Barcode-Leser bleibt die Bilderkennung */ }
+      if (!live(mine)) return; $("cv").innerHTML = ""; if (R.length) R.forEach(r => add(r.text, r.format)); else seePic(BILD.shrink(b, b.width, b.height, 1600));
+    } catch (e) { if (live(mine)) $("cv").innerHTML = '<p class="late" role="status">Das Foto ließ sich nicht lesen.</p>'; }
     inp.value = "";
   }
   return { open, resume, native };
@@ -157,8 +197,8 @@ const SCAN = (() => {
 PAGES.inventar = { t: "Inventar", s: () => { const n = all("inv").length; return n ? n + (n === 1 ? " Sache" : " Sachen") : "Bücher, Spiele, Werkzeug und mehr erfassen"; }, r: v => {
   const I = all("inv"), K = invKinds().filter(k => I.some(x => x.kind === k)), k = K.includes(V.ik) ? V.ik : "", X = I.filter(x => !k || x.kind === k), sum = X.reduce((a, x) => a + (x.c || 0) * (x.q || 1), 0);
   const li = x => `<li data-find="${esc(L.fold([x.n, x.by, x.place, x.note, x.code].filter(Boolean).join(" ")))}"><button class="body" data-in="${esc(x.id)}">${esc(x.n)}<small>${esc([x.by, x.place].filter(Boolean).join(" · "))}</small></button>${x.q !== 1 ? `<b class="amt">${nq(x.q)}</b>` : ""}</li>`;
-  v.innerHTML = `<div class="row"><button class="btn main" id="ia">Scannen</button><button class="btn" id="ih">Von Hand</button></div>${S.conn && !knows("inv") ? '<p class="late">Das Inventar bleibt vorerst nur auf diesem Handy. Füge den neuen Google-Teil (Code.gs) ein, dann sehen es alle.</p>' : ""}
-    ${I.length ? `<div class="two"><label class="f">Art<select id="if">${opts([["", "Alles"]].concat(K.map(x => [x, x + " (" + I.filter(y => y.kind === x).length + ")"])), k)}</select></label><label class="f">Suchen<input type="text" id="iq" autocomplete="off" placeholder="Name, Autor, Ort" value="${esc(V.iq)}"></label></div>` : '<p class="empty">Noch nichts erfasst. Wähle eine Art, zum Beispiel Bücher, und scanne die Barcodes nacheinander.</p>'}
+  v.innerHTML = `<div class="row"><button class="btn main" id="ia">Scannen oder fotografieren</button><button class="btn" id="ih">Von Hand</button></div>${S.conn && !knows("inv") ? '<p class="late">Das Inventar bleibt vorerst nur auf diesem Handy. Füge den neuen Google-Teil (Code.gs) ein, dann sehen es alle.</p>' : ""}
+    ${I.length ? `<div class="two"><label class="f">Art<select id="if">${opts([["", "Alles"]].concat(K.map(x => [x, x + " (" + I.filter(y => y.kind === x).length + ")"])), k)}</select></label><label class="f">Suchen<input type="text" id="iq" autocomplete="off" placeholder="Name, Autor, Ort" value="${esc(V.iq)}"></label></div>` : '<p class="empty">Noch nichts erfasst. Wähle eine Art, zum Beispiel Bücher, und scanne die Barcodes nacheinander. Sachen ohne Barcode kannst du fotografieren.</p>'}
     ${K.filter(x => !k || x === k).map(g => `<section class="plc"><h2>${esc(g)}</h2><ul class="list">${X.filter(x => x.kind === g).sort((a, b) => a.n.localeCompare(b.n, "de")).map(li).join("")}</ul></section>`).join("")}
     ${I.length ? `${sum ? `<p>Eingetragener Wert: <b>${L.euro(sum)}</b></p>` : ""}<div class="row"><button class="btn" id="ie">Als Tabelle speichern</button></div>` : ""}`;
   $("ia").onclick = () => SCAN.open("inv", k); $("ih").onclick = () => invSheet(null, k); v.querySelectorAll("[data-in]").forEach(b => { b.onclick = () => invSheet(get(b.dataset.in)); });

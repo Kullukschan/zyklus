@@ -51,7 +51,7 @@ Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. S
 
 **Android:** `Familie.apk` installieren und denselben Code einfügen.
 
-Barcodes liest das iPhone in der Web-App direkt mit der Kamera, eine Scanner-App ist nicht nötig. Beim ersten Mal fragt es nach der Erlaubnis.
+Barcodes und Gegenstände erkennt das iPhone in der Web-App direkt mit der Kamera. Beim ersten Mal fragt es nach der Erlaubnis und lädt für die Bilderkennung rund 45 MB, am besten im WLAN.
 
 Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wecker, weil Apple das einer Web-App nicht erlaubt.
 
@@ -88,10 +88,12 @@ Unter **Essen**, oben auf **Speisekammer**.
 4. **Gekocht:** Zutaten und Mengen wählen, dann eintragen, wer wie viel gegessen hat, zum Beispiel 40 % oder 1/3. Von 2000 kcal sind 40 % also 800 kcal. Der Rest bleibt in der Speisekammer, bis ihn jemand isst oder wegwirft.
 5. **Gegessen** zeigt die ungefähren Kalorien jeder Person pro Tag.
 
-**Schon vorhandene Dosen und Packungen:** auf **Barcode scannen** tippen.
+**Schon vorhandene Sachen:** auf **Produkt scannen** tippen. Beim ersten Mal fragt die App, womit du scannen möchtest. Sie merkt sich die Wahl, und du kannst sie im selben Fenster jederzeit wechseln.
 
-- **Android:** Du brauchst die Scanner-App **ScanBridge** (`ScanBridge.apk`) auf demselben Handy. Tippe auf **Scanner öffnen**, scanne eins nach dem anderen und geh mit **Zurück** wieder in die Familien-App. Ohne ScanBridge fotografierst du den Barcode.
-- **iPhone:** Tippe auf **Kamera starten**.
+- **Kamera dieses Geräts:** Halte die Kamera über den Barcode, eins nach dem anderen.
+- **Ohne Barcode:** Halte die Kamera auf die Sache und tippe auf **Ohne Barcode erkennen**, oder tippe auf **Foto machen**. Die App schlägt bis zu fünf Begriffe vor, zum Beispiel Klopapierrollen. Tippe den richtigen an oder schreib ihn hin. Das Foto bleibt dabei auf dem Gerät.
+- **Mit Google Lens suchen:** Kennt die App die Sache nicht, gibst du das Foto damit an Google. Das Ergebnis siehst du dort und trägst den Namen dann selbst ein, denn Google gibt ihn nicht an andere Apps zurück.
+- **Externes Tool:** Auf Android öffnest du hier die Scanner-App **ScanBridge**, falls sie installiert ist, und gehst nach dem Scannen mit **Zurück** wieder in die Familien-App. Handscanner mit Bluetooth oder USB schreiben die Nummer direkt in das Feld. Du kannst auch ein vorhandenes Bild auswählen.
 
 Die App sucht die Nummer online und schlägt Name, Packungsgröße, Kalorien und Ort vor. Prüf die Liste, trag bei Bedarf das Haltbarkeitsdatum ein und speichere. Dasselbe Produkt zweimal gescannt zählt als zwei. Was die Suche nicht kennt, trägst du einmal ein, danach merkt es sich die App. Die Suche lässt sich im selben Fenster abschalten.
 
@@ -123,7 +125,7 @@ Vor dem Eintragen siehst du alles, auch was die App nicht übernehmen konnte. Wa
 
 ## 9. Inventar
 
-Unter **Mehr**, **Inventar**: auf **Scannen** tippen, die Art wählen (Bücher, Spiele, Werkzeug oder eine eigene), eintragen, wo es steht, und dann scannen wie in der Speisekammer. Bei Büchern findet die App Titel und Autor über die ISBN. Alles andere trägst du mit **Von Hand** ein. Du kannst suchen, einen Wert und Notizen wie „verliehen an …“ ergänzen und alles als Tabelle speichern, zum Beispiel für die Versicherung.
+Unter **Mehr**, **Inventar**: auf **Scannen oder fotografieren** tippen, die Art wählen (Bücher, Spiele, Werkzeug oder eine eigene), eintragen, wo es steht, und dann scannen wie in der Speisekammer. Bei Büchern findet die App Titel und Autor über die ISBN. Sachen ohne Barcode fotografierst du, die App schlägt Name und Art vor. Mit **Von Hand** trägst du alles selbst ein. Du kannst suchen, einen Wert und Notizen wie „verliehen an …“ ergänzen und alles als Tabelle speichern, zum Beispiel für die Versicherung.
 
 ## 10. Freunde und Familie
 
@@ -140,6 +142,7 @@ Unter **Mehr**, **Freunde und Familie** legst du Personen an und trägst ein, al
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
 | Tonaufnahmen | nur auf dem Handy |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
+| Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
 
 Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
@@ -152,4 +155,5 @@ Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Ha
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.
 - **Zyklus-Hinweise** sind Rechnungen aus früheren Zyklen, keine Diagnose und keine Verhütung.
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
+- **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.

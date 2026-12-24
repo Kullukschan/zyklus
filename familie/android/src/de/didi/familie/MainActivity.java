@@ -37,14 +37,14 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9;
-    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11;
+    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv; private android.webkit.PermissionRequest cam;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Alarms.channels(this); Alarms.restore(this); Places.register(this); Nights.cleanup(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
         web = new WebView(this); WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(true);
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(false); // sonst bliebe das Kamerabild stehen
         web.setWebViewClient(new WebViewClient() {
             // Android beendet die Anzeige bei knappem Speicher. Ohne diese Behandlung würde die ganze App samt Schlafmessung enden.
             @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
@@ -60,10 +60,17 @@ public class MainActivity extends Activity {
                 if (Steps.has(MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION)) { cb.invoke(from, true, false); return; }
                 geo = cb; geoFrom = from; ask(REQ_LOC, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION);
             }
+            // Kamera nur für die eigene Oberfläche, das Mikrofon nie
+            @Override public void onPermissionRequest(android.webkit.PermissionRequest r) {
+                if (!HOST.equals(r.getOrigin().getHost()) || r.getResources().length != 1 || !android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r.getResources()[0])) { r.deny(); return; }
+                if (Steps.has(MainActivity.this, Manifest.permission.CAMERA)) { r.grant(r.getResources()); return; }
+                cam = r; ask(REQ_CAM, Manifest.permission.CAMERA);
+            }
+            @Override public void onPermissionRequestCanceled(android.webkit.PermissionRequest r) { if (cam == r) cam = null; }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null); chooser = cb;
                 String[] t = p.getAcceptTypes(); boolean img = t != null && t.length > 0 && t[0] != null && t[0].startsWith("image/");
-                if (img && p.isCaptureEnabled()) try { startActivityForResult(PhotoProvider.camera(MainActivity.this), REQ_PHOTO); return true; } catch (Exception ignored) { } // keine Kamera-App: Datei wählen
+                if (img && p.isCaptureEnabled()) { if (!ask(REQ_SHOT, Manifest.permission.CAMERA)) shot(); return true; }
                 try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(img ? "image/*" : "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), REQ_FILE); } catch (Exception e) { chooser = null; return false; } return true;
             }
         });
@@ -72,6 +79,13 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets i = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime()); v.setPadding(0, 0, 0, 0); ((android.view.View) v.getParent()).setPadding(i.left, i.top, i.right, i.bottom); return android.view.WindowInsets.CONSUMED; } return in; });
         android.widget.FrameLayout f = new android.widget.FrameLayout(this); f.setBackgroundColor(android.graphics.Color.parseColor("#14423f")); f.addView(web); setContentView(f);
         web.loadUrl("https://" + HOST + "/familie/index.html");
+    }
+
+    /** Foto mit der Kamera-App. Ohne Kamera-App oder Erlaubnis wählt man ein vorhandenes Bild. */
+    private void shot() {
+        if (chooser == null) return;
+        try { startActivityForResult(PhotoProvider.camera(this), REQ_PHOTO); return; } catch (Exception ignored) { }
+        try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_FILE); } catch (Exception e) { chooser.onReceiveValue(null); chooser = null; }
     }
 
     private WebResourceResponse local(WebResourceRequest r) {
@@ -112,6 +126,8 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] ps, int[] g) {
         super.onRequestPermissionsResult(code, ps, g);
         if (code == REQ_SLEEP) begin(); else if (code == REQ_STEPS) steps2();
+        else if (code == REQ_CAM) { android.webkit.PermissionRequest r = cam; cam = null; if (r != null) { if (Steps.has(this, Manifest.permission.CAMERA)) r.grant(r.getResources()); else r.deny(); } }
+        else if (code == REQ_SHOT) shot();
         else if (code == REQ_LOC) { if (geo != null) geo.invoke(geoFrom, Steps.has(this, Manifest.permission.ACCESS_COARSE_LOCATION), false); geo = null; }
         else if (code == REQ_GEO) geo2(true); else if (code == REQ_BG) geo2(false); else js("sleep", null);
     }
@@ -179,6 +195,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
         @JavascriptInterface public boolean scanReady() { return Scans.installed(MainActivity.this); }
         @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
+        @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }
         @JavascriptInterface public void scanFetch() { Scans.fetch(o -> js("scan", o)); }
         @JavascriptInterface public void lookup(String id, String url) { Scans.lookup(id, url, o -> js("lookup", o)); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(MainActivity.this, Steps.AR) || Steps.has(MainActivity.this, Steps.HC)) Steps.read(MainActivity.this, Math.min(30, days), o -> js("steps", o)); }

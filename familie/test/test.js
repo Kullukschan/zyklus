@@ -232,3 +232,9 @@ test("Freunde und Familie: Gespräche, eigene Kontakte und viel Arbeit", () => {
   A.equal(h([{ id: "b", name: "Theo", every: 0, last: "2024-01-01" }]).length, 0); A.equal(h([{ id: "b", name: "Theo", last: "2026-06-01" }])[0].k, "friend");
   A.equal(h([Object.assign({}, f, { every: 7, last: "2026-10-01" })]).length, 1); // nicht zwei Karten zur selben Person
 });
+test("Bilderkennung: Begriffe und Zahlen passen zusammen", () => {
+  const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "../bild"), box = {}; new Function("self", fs.readFileSync(path.join(dir, "begriffe.js"), "utf8"))(box); const B = box.BEGRIFFE;
+  A.equal(Buffer.from(B.vec, "base64").length, 512 * B.terms.reduce((a, t) => a + t[2], 0)); A.ok(B.terms.some(t => t[0] === "Klopapierrollen"));
+  const txt = fs.readFileSync(path.join(dir, "begriffe.txt"), "utf8").split("\n").filter(l => l && !/^[#=]/.test(l)).map(l => l.split("|")[0]); A.deepEqual(B.terms.map(t => t[0]), txt, "begriffe.js ist älter als begriffe.txt");
+  B.kinds.forEach(k => A.ok(["-", "Lebensmittel"].includes(k) || P.KINDS.includes(k), k));
+});
