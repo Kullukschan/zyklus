@@ -9,7 +9,7 @@ import XCTest
     private func js(_ s: String, _ a: [String: Any] = [:]) async throws -> Any? { try await web.callAsyncJavaScript(s, arguments: a, in: nil, contentWorld: .page) }
 
     override func setUp() async throws {
-        for _ in 0..<100 {
+        for _ in 0..<450 {
             if WebScreen.shared.isViewLoaded, let ok = try? await js("return document.readyState === 'complete' && !!window.HEALTH") as? Bool, ok { return }
             try await Task.sleep(for: .milliseconds(200))
         }

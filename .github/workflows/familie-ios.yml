@@ -23,6 +23,8 @@ jobs:
           xcrun simctl list devices available
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r=sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])), key=lambda k:[int(n) for n in k.split('iOS-')[1].split('-')]); print(next(x['udid'] for x in d[r[-1]] if 'iPhone' in x['name']))")
           echo "SIM=$ID" >> "$GITHUB_ENV"
+          # Jetzt starten: Während des Bauens richtet sich der Simulator fertig ein, sonst hängt er in den ersten Tests
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
       - name: Bauen
         run: set -o pipefail; xcodebuild build-for-testing -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|TEST' || { tail -60 build.log; exit 1; }
       - name: Testen

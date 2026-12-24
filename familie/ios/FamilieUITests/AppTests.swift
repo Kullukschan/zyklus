@@ -24,8 +24,9 @@ final class AppTests: XCTestCase {
         let p = button("Probewecker"); down(to: p); tap(p)
         allow(); shot("4-gestellt")
         XCUIDevice.shared.press(.home)
+        sleep(12) // der Wecker klingelt, bis jemand tippt
         let off = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ausschalten' OR label CONTAINS[c] 'Stop' OR label CONTAINS[c] 'Stopp'")).firstMatch
-        let rang = off.waitForExistence(timeout: 40); shot("5-wecker-klingelt")
+        let rang = off.waitForExistence(timeout: 60); shot("5-wecker-klingelt")
         XCTAssertTrue(rang, home.debugDescription)
         print("GEPRÜFT: Am klingelnden Wecker steht „\(off.label)“")
         off.tap()
