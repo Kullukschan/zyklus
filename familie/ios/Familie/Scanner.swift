@@ -1,15 +1,17 @@
 import AVFoundation
 import UIKit
 
-/// Barcode mit der Kamera lesen. Das Bild wird nur auf dem iPhone ausgewertet und nicht gespeichert.
+/// Barcodes mit der Kamera lesen, mehrere nacheinander. Das Bild wird nur auf dem iPhone ausgewertet und nicht gespeichert.
 final class Scanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     static let formats: [AVMetadataObject.ObjectType: String] = [.ean13: "EAN_13", .ean8: "EAN_8", .upce: "UPC_E", .code128: "CODE_128", .code39: "CODE_39", .code93: "CODE_93", .itf14: "ITF", .interleaved2of5: "ITF", .codabar: "CODABAR", .qr: "QR_CODE", .dataMatrix: "DATA_MATRIX", .pdf417: "PDF417", .aztec: "AZTEC"]
 
-    private let done: (String, String) -> Void
+    private let found: (String, String) -> Void
     private let session = AVCaptureSession(), q = DispatchQueue(label: "kamera"), text = UILabel()
     private var layer: AVCaptureVideoPreviewLayer?, camera: AVCaptureDevice?, ended = false
+    private var last: [String: Date] = [:], count = 0
 
-    init(_ done: @escaping (String, String) -> Void) { self.done = done; super.init(nibName: nil, bundle: nil) }
+    /// Meldet jeden Code sofort und zum Schluss einen leeren
+    init(_ found: @escaping (String, String) -> Void) { self.found = found; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError() }
 
     override func viewDidLoad() {
@@ -20,7 +22,7 @@ final class Scanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
         text.numberOfLines = 0
         text.textAlignment = .center
         text.font = .preferredFont(forTextStyle: .headline)
-        let close = button("Abbrechen") { [weak self] in self?.end("", "") }
+        let close = button("Fertig") { [weak self] in self?.end() }
         let light = button("Licht") { [weak self] in
             guard let c = self?.camera, c.hasTorch, (try? c.lockForConfiguration()) != nil else { return }
             c.torchMode = c.torchMode == .on ? .off : .on
@@ -63,14 +65,22 @@ final class Scanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); layer?.frame = view.bounds }
 
     func metadataOutput(_ o: AVCaptureMetadataOutput, didOutput l: [AVMetadataObject], from c: AVCaptureConnection) {
-        guard let x = l.compactMap({ $0 as? AVMetadataMachineReadableCodeObject }).first(where: { !($0.stringValue ?? "").isEmpty }) else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        end(x.stringValue ?? "", Self.formats[x.type] ?? "")
+        for x in l.compactMap({ $0 as? AVMetadataMachineReadableCodeObject }) {
+            guard !ended, let code = x.stringValue, !code.isEmpty else { continue }
+            // Solange derselbe Code im Bild bleibt, zählt er nur einmal
+            let before = last[code]
+            last[code] = Date()
+            if let before, Date().timeIntervalSince(before) < 2.5 { continue }
+            count += 1
+            text.text = (count == 1 ? "1 Code gelesen" : "\(count) Codes gelesen") + "\nHalte den nächsten vor die Kamera oder tippe auf „Fertig“."
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            found(code, Self.formats[x.type] ?? "")
+        }
     }
-    private func end(_ code: String, _ format: String) {
+    private func end() {
         if ended { return }
         ended = true
         q.async { self.session.stopRunning() }
-        dismiss(animated: true) { self.done(code, format) }
+        dismiss(animated: true) { self.found("", "") }
     }
 }

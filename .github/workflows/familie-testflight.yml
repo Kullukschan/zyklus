@@ -1,0 +1,37 @@
+# Baut die iPhone-App und lädt sie zu TestFlight hoch. Nur von Hand zu starten.
+# Nötig sind vier Secrets, siehe familie/ios/ANLEITUNG.md
+name: Familie iPhone, zu TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: testflight }
+jobs:
+  hochladen:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults: { run: { working-directory: familie/ios } }
+    env:
+      KENNUNG: ${{ vars.APPLE_BUNDLE_ID || 'de.didi.familie' }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zugangsdaten prüfen
+        env: { KEY: "${{ secrets.ASC_KEY }}" }
+        run: |
+          for n in TEAM KEY_ID ISSUER KEY; do eval "v=\$$n"; [ -n "$v" ] || { echo "::error::Es fehlt noch ein Secret ($n), siehe familie/ios/ANLEITUNG.md"; exit 1; }; done
+          umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+      - name: Bauen
+        env: { NUMMER: "${{ github.run_number }}" }
+        run: ./scripts/archiv.sh
+      - name: Unterschreiben und hochladen
+        run: |
+          plutil -create xml1 "$RUNNER_TEMP/export.plist"
+          for kv in method=app-store-connect destination=upload signingStyle=automatic "teamID=$TEAM"; do plutil -insert "${kv%%=*}" -string "${kv#*=}" "$RUNNER_TEMP/export.plist"; done
+          xcodebuild -exportArchive -archivePath build/Familie.xcarchive -exportPath build/export -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

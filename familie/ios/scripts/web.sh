@@ -7,4 +7,4 @@ cp "$SRC/../model.js" "$SRC/../qrcode.js" "$OUT/"
 for f in "$SRC"/*.html "$SRC"/*.css "$SRC"/*.js "$SRC"/*.png "$SRC"/*.webmanifest; do
   case "$f" in */sw.js) ;; *) cp "$f" "$OUT/familie/";; esac
 done
-cp -R "$SRC/ocr" "$OUT/familie/"
+cp -R "$SRC/ocr" "$SRC/scan" "$OUT/familie/"

@@ -30,6 +30,8 @@ jobs:
         run: set -o pipefail; xcodebuild build-for-testing -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|TEST' || { tail -60 build.log; exit 1; }
       - name: Testen
         run: set -o pipefail; xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Ergebnis.xcresult 2>&1 | tee test.log | grep -E 'error:|passed|failed|TEST'
+      - name: Fassung für echte iPhones bauen
+        run: ./scripts/archiv.sh > archiv.log 2>&1 || { grep -E 'error:' archiv.log; tail -30 archiv.log; exit 1; }
       - name: Bilder und Protokolle sammeln
         if: always()
         run: |

@@ -74,6 +74,24 @@ import XCTest
         XCTAssertTrue(t.contains("MILCH") && t.contains("2,49"), t)
     }
 
+    func testBarcode() async throws {
+        let r = try await js("""
+            startDemo(); localStorage.setItem("familie-scan", "aus"); SCAN.open("stock");
+            const knopf = !!document.getElementById("sk");
+            window.__onNative("scan", { code: "4006381333931", format: "EAN_13" }); window.__onNative("scan", { code: "4006381333931", format: "EAN_13" }); window.__onNative("scan", { code: "", format: "" });
+            const zeilen = document.querySelectorAll("#sl2 [data-i]").length, menge = document.querySelector("#sl2 [data-f=q]").value;
+            localStorage.removeItem("familie-scan");
+            await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "scan/zxing.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+            ZXingWASM.prepareZXingModule({ overrides: { locateFile: p => new URL("scan/" + p, location.href).href } });
+            const foto = await ZXingWASM.readBarcodes(new ImageData(50, 50), { formats: ["EAN13"] });
+            return { knopf, zeilen, menge, foto: foto.length };
+            """) as? [String: Any] ?? [:]
+        XCTAssertEqual(r["knopf"] as? Bool, true)
+        XCTAssertEqual(r["zeilen"] as? Int, 1)
+        XCTAssertEqual(r["menge"] as? String, "2")
+        XCTAssertEqual(r["foto"] as? Int, 0)
+    }
+
     func testAufnahmeAbspielen() async throws {
         let id = "1700000000001"
         try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)
