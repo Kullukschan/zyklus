@@ -205,3 +205,30 @@ test("Mehrere Tätigkeitsstätten: Zuordnung im Import und längster Weg", () =>
   const y = L.workYear(r.work, 2026); A.deepEqual([y.erste, y.ersteC, y.multi, y.aus, y.kmC], [1, 30 * 38, 1, 2, 1080]);
   const p = I.fromText("IT-Einsätze am Montag, 05.10.2026\n• 08:00–09:00 Uhr (1 Std.), Schule Süd: Test.", o); A.deepEqual([p.work[0].kind, p.work[0].km], ["aus", 18]);
 });
+const P = require("../produkt.js");
+test("Barcodes: Prüfziffer, Buch, Ladennummer, UPC-E und Text", () => {
+  const k = (a, b) => { const r = P.read(a, b); return [r.kind, r.code, !!r.bad]; };
+  A.deepEqual(k("4006381333931", "EAN_13"), ["ware", "4006381333931", false]); A.deepEqual(k("4006381333932"), ["ware", "4006381333932", true]); A.deepEqual(k("96385074", "EAN-8"), ["ware", "96385074", false]);
+  A.deepEqual(k("978-3-16-148410-0"), ["buch", "9783161484100", false]); A.deepEqual(k("3-16-148410-X"), ["buch", "9783161484100", false]); A.equal(k("9783161484101")[2], true);
+  A.deepEqual(k("036000291452", "UPC_A"), ["ware", "0036000291452", false]); A.deepEqual(k("04252614", "UPC_E"), ["ware", "0042100005264", false]);
+  A.equal(k("2012345678903", "EAN_13")[0], "laden"); A.equal(k("20", "")[0], "text"); A.equal(k("ABC-1234", "CODE_128")[0], "code"); A.deepEqual(P.read("Der  Titel", "TEXT"), { kind: "text", code: "", text: "Der Titel" }); A.equal(P.read(" "), null);
+  A.deepEqual(P.urls(P.read("9783161484100")).map(x => x[0]), ["dnb", "ol"]); A.equal(P.urls(P.read("4006381333931"))[0][0], "off"); A.equal(P.urls(P.read("4006381333932")).length, 0); A.equal(P.urls(P.read("2012345678903", "EAN_13")).length, 0);
+});
+test("Antworten der Produktsuche lesen", () => {
+  const o = P.parse("off", JSON.stringify({ status: 1, product: { product_name: "Chickpeas", product_name_de: "Kichererbsen", brands: "Musterland,Andere", quantity: "400 g", product_quantity: "400", nutriments: { "energy-kcal_100g": 119.6 }, packaging: "Dose", product_type: "food" } }));
+  A.deepEqual([o.n, o.by, o.g, o.k, o.u, o.place], ["Kichererbsen", "Musterland", 400, 120, "Dose", "Vorrat"]); const s = P.stock(o); A.deepEqual([s.n, s.q, s.u, s.g, s.k, s.place], ["Kichererbsen", 1, "Dose", 400, 120, "Vorrat"]); A.equal(L.kcalOf(s, 1), 480);
+  A.equal(P.parse("off", '{"status":0,"product":{}}'), null); A.equal(P.parse("off", "<html>"), null); A.equal(P.parse("off", JSON.stringify({ product: { product_name: "Seife", product_type: "beauty", nutriments: { "energy-kj_100g": 100 } } })).k, null);
+  A.equal(P.size("4 x 125 g"), 500); A.equal(P.size("0,75 l"), 750); A.equal(P.size("6 Stück"), null);
+  const d = P.parse("dnb", '<x><dc:title>Beispielbuch : ein &amp; Versuch / Erika Beispiel ; mit Bildern</dc:title><dc:creator>Beispiel, Erika [Verfasser]</dc:creator><dc:date>2019</dc:date></x>'); A.deepEqual([d.n, d.by, d.year], ["Beispielbuch: ein & Versuch", "Erika Beispiel", "2019"]);
+  A.equal(P.parse("dnb", "<numberOfRecords>0</numberOfRecords>"), null); A.equal(P.parse("ol", "{}"), null); A.equal(P.parse("ol", '{"ISBN:1":{"title":"A","subtitle":"B","authors":[{"name":"C"}],"publish_date":"May 2001"}}').n, "A: B");
+});
+test("Freunde und Familie: Gespräche, eigene Kontakte und viel Arbeit", () => {
+  const t = "2026-12-23", base = { today: t, events: [], hist: [{ t: "Besuch bei Tante Rosa", s: "2026-12-20", e: "2026-12-20", ad: true }], me: "p1", persons: [{ id: "p1", name: "Robin" }, { id: "p2", name: "Kim" }] }, h = (f, x) => L.hints(Object.assign({}, base, { friends: f }, x)).filter(y => y.k === "talk" || y.k === "friend");
+  const f = { id: "a", name: "Oma", kind: "fam", talk: 3, tlast: "2026-12-19", every: 0 };
+  let r = h([f]); A.equal(r.length, 1); A.equal(r[0].title, "Oma seit 4 Tagen nicht gesprochen"); A.match(r[0].text, /etwa alle 3 Tage/);
+  A.equal(h([Object.assign({}, f, { tlast: "2026-12-21" })]).length, 0); A.equal(h([Object.assign({}, f, { who: "p2" })]).length, 0); A.match(h([Object.assign({}, f, { who: "p1" })])[0].text, /^Du wolltest dich/);
+  A.equal(L.contact({ name: "Tante Rosa", talk: 5, tlast: "2026-12-01" }, base.hist, t).since, 3); // ein Treffen zählt als Kontakt
+  const work = [0, 1, 2, 3, 4].map(i => ({ d: L.addDays(t, -i), a: "08:00", b: "17:00", who: "p1" })); r = h([f], { work }); A.match(r[0].text, /45 Arbeitsstunden/); A.ok(!/Arbeitsstunden/.test(h([f], { work, me: "p2" })[0].text));
+  A.equal(h([{ id: "b", name: "Theo", every: 0, last: "2024-01-01" }]).length, 0); A.equal(h([{ id: "b", name: "Theo", last: "2026-06-01" }])[0].k, "friend");
+  A.equal(h([Object.assign({}, f, { every: 7, last: "2026-10-01" })]).length, 1); // nicht zwei Karten zur selben Person
+});

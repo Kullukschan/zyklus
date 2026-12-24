@@ -5,7 +5,7 @@
    - bietet Claude einen Zugang (MCP).
    Diese Datei wird aus backend.gs und logic.js zusammengesetzt (server/build.sh). */
 
-var TYPES = ['person', 'cfg', 'shop', 'todo', 'chore', 'meal', 'recipe', 'friend', 'share', 'money', 'bill', 'budget', 'goal', 'stock', 'use', 'dish', 'alias', 'work'];
+var TYPES = ['person', 'cfg', 'shop', 'todo', 'chore', 'meal', 'recipe', 'friend', 'share', 'money', 'bill', 'budget', 'goal', 'stock', 'use', 'dish', 'alias', 'work', 'inv'];
 
 /** Einmal von Hand starten (▶). Zeigt danach im Protokoll den Familiencode. Kann gefahrlos wiederholt werden. */
 function einrichten() {
@@ -118,7 +118,7 @@ function sync_(b) {
   });
   write_(ops);
   var rev = +P.getProperty('rev') || 1, since = +b.since || 0, min = +P.getProperty('minRev') || 0;
-  var full = !since || since < min, out = { ok: true, rev: rev, full: full, errors: errors, items: [], tz: Session.getScriptTimeZone() };
+  var full = !since || since < min, out = { ok: true, rev: rev, full: full, errors: errors, types: TYPES, items: [], tz: Session.getScriptTimeZone() };
   if (full || since < rev) {
     // erst Tabelle, dann Stand: ein paralleler Schreibvorgang wird so höchstens doppelt geliefert, nie ausgelassen
     out.items = rows_(tabelle_()).filter(function (r) { return r.rev <= rev && (full ? r.json : r.rev > since); })
@@ -288,7 +288,7 @@ function aufraeumen_() {
 var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() } }, required: ['name'] };
 function FL_DEPTS_() { return ['Obst & Gemüse', 'Kräuter', 'Kühlregal', 'Fleisch & Wurst', 'Tiefkühl', 'Trockenes & Konserven', 'Backen', 'Öl, Essig & Gewürze', 'Getränke', 'Drogerie & Haushalt', 'Sonstiges']; }
 var TOOLS_ = [
-  { name: 'uebersicht', description: 'Zeigt Termine, Essensplan, Speisekammer, Einkaufsliste, offene To-dos, Haushaltsaufgaben, Freunde (zuletzt gesehen) und Hinweise der Familie. Zuerst aufrufen, bevor du etwas planst.', inputSchema: { type: 'object', properties: { tage: { type: 'integer', minimum: 1, maximum: 60, description: 'Tage ab heute, Standard 14' } } }, annotations: { readOnlyHint: true } },
+  { name: 'uebersicht', description: 'Zeigt Termine, Essensplan, Speisekammer, Einkaufsliste, offene To-dos, Haushaltsaufgaben, Freunde und Verwandte (zuletzt gesehen oder gesprochen) und Hinweise der Familie. Zuerst aufrufen, bevor du etwas planst.', inputSchema: { type: 'object', properties: { tage: { type: 'integer', minimum: 1, maximum: 60, description: 'Tage ab heute, Standard 14' } } }, annotations: { readOnlyHint: true } },
   { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein. Eine vorhandene Mahlzeit am selben Tag und zur selben Tageszeit wird ersetzt. Mengen gelten für die ganze Familie.', inputSchema: { type: 'object', properties: { mahlzeiten: { type: 'array', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', enum: ['Frühstück', 'Mittag', 'Snack', 'Abend'] }, titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } }, required: ['datum', 'mahlzeit', 'titel'] } }, zutaten_auf_einkaufsliste: { type: 'boolean' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
   { name: 'einkauf_hinzufuegen', description: 'Setzt Sachen auf die Einkaufsliste. Gleiche Sachen mit gleicher Einheit werden zusammengezählt.', inputSchema: { type: 'object', properties: { sachen: { type: 'array', items: ING_ } }, required: ['sachen'] }, annotations: { destructiveHint: false } },
   { name: 'todo_hinzufuegen', description: 'Legt ein To-do an.', inputSchema: { type: 'object', properties: { titel: S_, faellig: { type: 'string', description: 'JJJJ-MM-TT' }, person: S_ }, required: ['titel'] }, annotations: { destructiveHint: false } },
@@ -332,7 +332,7 @@ function tool_(name, a) {
       einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, abteilung: x.d }; }),
       todos: by.todo.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, titel: x.title, faellig: x.due || undefined, person: nm(x.who) || undefined }; }),
       haushalt: by.chore.map(function (x) { return { aufgabe: x.title, faellig: FL.choreDue(x), dran: nm(FL.choreWho(x)) || undefined }; }),
-      freunde: by.friend.map(function (f) { var s = FL.seen(f, c.hist.concat(c.events), t); return { name: f.name, zuletzt: s.last, naechstes_treffen: s.next || undefined, wunschabstand_tage: f.every }; }),
+      freunde: by.friend.map(function (f) { var s = FL.seen(f, c.hist.concat(c.events), t); var k = FL.contact(f, c.hist.concat(c.events), t); return { name: f.name, familie: f.kind === 'fam' || undefined, zuletzt_gesprochen: k.last || undefined, wunschabstand_gespraech_tage: +f.talk || undefined, zuletzt: s.last, naechstes_treffen: s.next || undefined, wunschabstand_tage: +f.every || undefined }; }),
       speisekammer: FL.stockLines(by.stock),
       hinweise: FL.hints(c).map(function (h) { return h.title + '. ' + h.text + (h.slots ? ' ' + h.slots.map(function (s) { return s.day + ' ' + s.from; }).join(', ') : ''); }) });
   }
@@ -444,6 +444,17 @@ function tool_(name, a) {
       avg: gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null };
   }
 
+  /** Letzter Kontakt: ein Gespräch oder ein Treffen, je nachdem, was später war */
+  function contact(f, events, today) {
+    const s = seen(f, events, today), c = f.tlast && f.tlast <= today ? f.tlast : null, last = !s.last || (c && c > s.last) ? c : s.last, talk = +f.talk || 0, since = last ? diff(last, today) : null;
+    return { last, since, met: !!last && last === s.last && last !== c, talk, due: !!talk && since != null && since >= talk, seen: s };
+  }
+  /** Viel gearbeitet in den letzten 7 Tagen? Minuten aus den Arbeitszeiten, sonst volle Woche im Kalender */
+  function busyWeek(ctx) {
+    const t = ctx.today, from = addDays(t, -6), min = (ctx.work || []).filter(w => (!ctx.me || w.who === ctx.me) && w.d >= from && w.d <= t && (w.b || w.min != null)).reduce((a, w) => a + workMin(w), 0);
+    return { min, full: min >= 2400 || week(ctx.events || [], ctx.cfg, monday(t)).full };
+  }
+
   /** freie Abende und Wochenend-Nachmittage der nächsten Wochen, gute zuerst */
   function freeSlots(ctx, n) {
     const out = [], today = ctx.today, weeks = {};
@@ -503,7 +514,7 @@ function tool_(name, a) {
     const cfg = ctx.cfg || {}, t = ctx.today, we = wday(day) >= 5, P = past(ctx), why = [], r = { t: chip.title, d1: day, d2: day };
     let S;
     if (chip.key === "friend") {
-      const h = P.map(x => ({ t: x.t, s: x.d, e: x.d, ad: true })), F = (ctx.friends || []).map(f => { const s = seen(f, h, t); return { f, s, r: s.next ? -1 : s.since == null ? 0.9 : s.since / (+f.every || 42) }; }).sort((a, b) => b.r - a.r);
+      const h = P.map(x => ({ t: x.t, s: x.d, e: x.d, ad: true })), F = (ctx.friends || []).map(f => { const s = seen(f, h, t); return { f, s, r: s.next || +f.every === 0 ? -1 : s.since == null ? 0.9 : s.since / (+f.every || 42) }; }).sort((a, b) => b.r - a.r);
       r.names = F.map(x => "Treffen mit " + x.f.name);
       if (F.length && F[0].r >= 0) { r.t = r.names[0]; why.push(F[0].s.since == null ? "Mit " + F[0].f.name + " ist noch kein Treffen eingetragen." : F[0].f.name + " habt ihr seit " + ago(F[0].s.since) + " nicht gesehen."); }
       else r.t = F.length ? "" : "Treffen mit ";
@@ -728,7 +739,12 @@ function tool_(name, a) {
     }
 
     const slots = freeSlots(ctx, 3), hist = (ctx.hist || []).concat(evs);
-    (ctx.friends || []).map(f => ({ f, s: seen(f, hist, t) })).filter(x => !x.s.next)
+    const talks = (ctx.friends || []).filter(f => !f.who || !ctx.me || f.who === ctx.me).map(f => ({ f, c: contact(f, hist, t) })).filter(x => x.c.due).sort((a, b) => b.c.since / b.c.talk - a.c.since / a.c.talk).slice(0, 3), busy = talks.length ? busyWeek(ctx) : null;
+    talks.forEach((x, i) => { const own = x.f.who && x.f.who === ctx.me, who = nm(x.f.who);
+      H.push({ k: "talk", pr: (busy.full ? 6 : 5) + Math.min(0.9, x.c.since / x.c.talk / 10), talk: x.f.id,
+        title: x.f.name + " " + (x.c.since === 1 ? "seit gestern" : "seit " + ago(x.c.since)) + " nicht gesprochen",
+        text: (own ? "Du wolltest dich" : who ? who + " wollte sich" : "Ihr wolltet euch") + " " + rhythm(x.c.talk) + " melden." + (i === 0 && busy.full ? (busy.min >= 2400 ? " In den letzten 7 Tagen waren es " + Math.round(busy.min / 60) + " Arbeitsstunden, da geht so etwas leicht unter." : " Diese Woche ist beruflich voll, da geht so etwas leicht unter.") : "") }); });
+    (ctx.friends || []).filter(f => +f.every !== 0 && !talks.some(x => x.f === f)).map(f => ({ f, s: seen(f, hist, t) })).filter(x => !x.s.next)
       .map(x => { x.every = +x.f.every || 42; x.over = x.s.since == null ? null : x.s.since - x.every; return x; })
       .filter(x => x.over != null && x.over >= 0).sort((a, b) => b.over / b.every - a.over / a.every).slice(0, 3)
       .forEach(x => H.push({ k: "friend", pr: 4 + Math.min(2, x.over / x.every), friend: x.f.id, slots,
@@ -752,6 +768,7 @@ function tool_(name, a) {
     }
     return H.sort((a, b) => b.pr - a.pr);
   }
+  const rhythm = d => +d === 1 ? "jeden Tag" : "etwa alle " + ago(+d, true);
   function ago(d, plain) {
     if (d < 14) return d + (d === 1 ? " Tag" : plain ? " Tage" : " Tagen");
     if (d < 60) return Math.round(d / 7) + " Wochen";
@@ -953,6 +970,6 @@ function tool_(name, a) {
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
+    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

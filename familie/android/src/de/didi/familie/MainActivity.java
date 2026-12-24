@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
                 h.put("Content-Length", String.valueOf(len - from));
                 return new WebResourceResponse("audio/wav", null, range == null ? 200 : 206, range == null ? "OK" : "Partial Content", h, in);
             }
-            String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".png") ? "image/png" : "application/json";
+            String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".png") ? "image/png" : p.endsWith(".wasm") ? "application/wasm" : "application/json";
             return new WebResourceResponse(m, "utf-8", getAssets().open("web" + p));
         } catch (Exception e) { return miss(); }
     }
@@ -177,6 +177,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void geoOff() { Places.off(MainActivity.this); }
         @JavascriptInterface public void geoRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_GEO, l.toArray(new String[0]))) geo2(true); }); }
         @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
+        @JavascriptInterface public boolean scanReady() { return Scans.installed(MainActivity.this); }
+        @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
+        @JavascriptInterface public void scanFetch() { Scans.fetch(o -> js("scan", o)); }
+        @JavascriptInterface public void lookup(String id, String url) { Scans.lookup(id, url, o -> js("lookup", o)); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(MainActivity.this, Steps.AR) || Steps.has(MainActivity.this, Steps.HC)) Steps.read(MainActivity.this, Math.min(30, days), o -> js("steps", o)); }
         @JavascriptInterface public void stepsRequest() { runOnUiThread(() -> { if (!(Build.VERSION.SDK_INT >= 34 && ask(REQ_STEPS, Steps.HC))) steps2(); }); }
     }

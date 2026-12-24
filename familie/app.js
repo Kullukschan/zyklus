@@ -46,12 +46,15 @@ async function call(body) {
   if (!j.ok) { const e = new Error(j.msg || "Unbekannter Fehler"); e.code = j.code; throw e; }
   return j;
 }
+/** Kennt der Google-Teil diese Art Eintrag schon? Neue Arten warten, bis das neue Code.gs eingefügt ist, statt verloren zu gehen. */
+const OLDTYPES = ["person", "cfg", "shop", "todo", "chore", "meal", "recipe", "friend", "share", "money", "bill", "budget", "goal", "stock", "use", "dish", "alias", "work"];
+const knows = t => (S.types || OLDTYPES).includes(t), ready = () => S.out.filter(o => o.op !== "put" || !o.type || knows(o.type));
 const calIds = () => { const c = cfg().cals || {}; return Object.keys(c).filter(k => c[k].on); };
 async function sync(manual) {
   if (DEMO || !S.conn) return;
   if (busy) { again = true; return; }
   busy = true; clearTimeout(timer); head();
-  const ops = S.out.slice(0, 200); ops.forEach(o => { o.sent = true; });
+  const ops = ready().slice(0, 200); ops.forEach(o => { o.sent = true; });
   const wantCal = manual || ops.some(o => o.op !== "put" || o.id === "cfg") || Date.now() - lastCal > 18e4;
   try {
     const ids = calIds(), body = { a: "sync", since: S.rev, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ops: ops.map(o => { const x = Object.assign({}, o); delete x.sent; return x; }) };
@@ -61,7 +64,7 @@ async function sync(manual) {
     const open = {}; S.out.forEach(o => { if (o.op === "put") open[o.id] = 1; });
     if (r.full) Object.keys(S.items).forEach(k => { if (!open[k]) delete S.items[k]; });
     r.items.forEach(i => { if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
-    S.rev = r.rev; S.tz = r.tz;
+    S.rev = r.rev; S.tz = r.tz; S.types = r.types || null;
     if (r.events) { S.events = r.events; S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); firstCals(); }
     S.err = r.calError || ""; S.synced = Date.now();
     if (r.errors.length) toast("Nicht gespeichert: " + r.errors[0].msg, 6000);
@@ -73,7 +76,7 @@ async function sync(manual) {
     if (manual) toast(S.err, 5000);
   }
   busy = false; save(); render();
-  if (again || (S.out.length && !S.err)) { again = false; syncSoon(200); } // große Importe gehen in mehreren Paketen
+  if (again || (ready().length && !S.err)) { again = false; syncSoon(200); } // große Importe gehen in mehreren Paketen
 }
 /** beim ersten Verbinden den Hauptkalender auswählen */
 function firstCals() {
@@ -163,11 +166,11 @@ function context() {
     hard: window.HEALTH ? HEALTH.hard() : [], sleep: window.HEALTH ? HEALTH.nights() : [], me: S.me };
 }
 function hintCards(H) {
-  return H.map((h, i) => `<section class="hint${i === 0 && h.pr >= 6 ? " top1" : ""}"><h3>${esc(h.title)}</h3><p>${esc(h.text)}</p>${h.friend ? `<div class="row">${h.slots.map((s, j) => `<button class="btn small" data-slot="${i}|${j}">${esc(L.wdm(s.day))} ${s.from}</button>`).join("")}<button class="btn small" data-seen="${esc(h.friend)}">Neulich gesehen</button></div>` : ""}</section>`).join("");
+  return H.map((h, i) => `<section class="hint${i === 0 && h.pr >= 6 ? " top1" : ""}"><h3>${esc(h.title)}</h3><p>${esc(h.text)}</p>${h.friend ? `<div class="row">${h.slots.map((s, j) => `<button class="btn small" data-slot="${i}|${j}">${esc(L.wdm(s.day))} ${s.from}</button>`).join("")}<button class="btn small" data-seen="${esc(h.friend)}">Neulich gesehen</button></div>` : ""}${h.talk ? `<div class="row"><button class="btn small" data-talk="${esc(h.talk)}">Heute gesprochen</button><button class="btn small" data-tday="${esc(h.talk)}">An einem anderen Tag</button></div>` : ""}</section>`).join("");
 }
 function bindHints(root, H) {
   root.querySelectorAll("[data-slot]").forEach(b => { b.onclick = () => { const a = b.dataset.slot.split("|"), h = H[a[0]], s = h.slots[a[1]], f = get(h.friend); eventSheet(null, { t: "Treffen mit " + f.name, d1: s.day, d2: s.day, t1: s.from, t2: s.to }); }; });
-  root.querySelectorAll("[data-seen]").forEach(b => { b.onclick = () => seenSheet(b.dataset.seen); });
+  bindTalk(root); root.querySelectorAll("[data-seen]").forEach(b => { b.onclick = () => seenSheet(b.dataset.seen); });
 }
 
 // ------------------------------------------------------------------ Heute
@@ -417,22 +420,33 @@ function ingSheet(ms) {
 function vMore(v) {
   if (V.sub && PAGES[V.sub]) { const P = PAGES[V.sub]; head(P.t); v.innerHTML = '<button class="back" id="bk">‹ Zurück</button><div id="pg"></div>'; $("bk").onclick = () => go("mehr"); P.r($("pg")); return; }
   head("Mehr");
-  v.innerHTML = `<div class="menu">${["geld", "arbeit", "steuer", "freunde", "schlaf", "schritte", "zyklus", "claude", "familie", "google"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
+  v.innerHTML = `<div class="menu">${["geld", "arbeit", "steuer", "freunde", "inventar", "schlaf", "schritte", "zyklus", "claude", "familie", "google"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
   v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => go("mehr", b.dataset.p); });
 }
 
-PAGES.freunde = { t: "Freunde", s: () => { const n = all("friend").length; return n ? n + " eingetragen" : "Wen habt ihr lange nicht gesehen?"; }, r: v => {
-  const t = today(), hist = S.hist.concat(S.events), F = all("friend").map(f => ({ f, s: L.seen(f, hist, t) })).sort((a, b) => (b.s.since == null ? -1 : b.s.since / b.f.every) - (a.s.since == null ? -1 : a.s.since / a.f.every));
-  const slots = L.freeSlots(context(), 3);
-  v.innerHTML = `<p class="mute">Treffen erkennt die App am Namen im Titel eines Kalendertermins, bis zu 13 Monate zurück.</p>${F.map(x => { const r = x.s.since == null ? 0 : x.s.since / x.f.every; return `<button class="fr" data-f="${esc(x.f.id)}"><b>${esc(x.f.name)}</b><span class="mute">${x.s.next ? "nächstes Treffen " + esc(rel(x.s.next)) : x.s.since == null ? "noch kein Treffen gefunden" : x.s.since === 0 ? "heute" : "vor " + esc(L.ago(x.s.since))}</span><small class="mute">Wunsch: alle ${esc(L.ago(+x.f.every, true))}${x.s.avg ? ", bisher im Schnitt alle " + esc(L.ago(x.s.avg, true)) : ""}</small><span></span><div class="bar"><i class="${r >= 1 ? "over" : ""}" style="width:${Math.min(100, Math.round(r * 100))}%"></i></div></button>`; }).join("")}
-    ${slots.length ? `<h2>Gute freie Zeiten</h2><p>${slots.map(s => esc(L.wdm(s.day) + " ab " + s.from)).join("<br>")}</p>` : ""}<div class="row"><button class="btn main" id="nf">Freund oder Freundin eintragen</button></div>`;
-  $("nf").onclick = () => friendSheet(null); v.querySelectorAll("[data-f]").forEach(b => { b.onclick = () => friendSheet(get(b.dataset.f)); });
+PAGES.freunde = { t: "Freunde und Familie", s: () => { const n = all("friend").length; return n ? n + " eingetragen" : "Wen habt ihr lange nicht gesprochen oder gesehen?"; }, r: v => {
+  const t = today(), hist = S.hist.concat(S.events), rate = x => Math.max(x.c.talk ? (x.c.since == null ? 0.9 : x.c.since / x.c.talk) : 0, +x.f.every && !x.s.next ? (x.s.since == null ? 0.9 : x.s.since / x.f.every) : 0);
+  const F = all("friend").map(f => { const c = L.contact(f, hist, t); return { f, c, s: c.seen }; }).sort((a, b) => rate(b) - rate(a)), slots = L.freeSlots(context(), 3), when = (n, none) => n == null ? none : n === 0 ? "heute" : n === 1 ? "gestern" : "vor " + L.ago(n);
+  const bar = (n, every) => `<div class="bar"><i class="${n != null && n >= every ? "over" : ""}" style="width:${n == null ? 0 : Math.min(100, Math.round(n / every * 100))}%"></i></div>`;
+  const li = x => `<div class="fr"><button class="body" data-f="${esc(x.f.id)}"><b>${esc(x.f.name)}</b>${x.f.who ? `<span class="mute"> · für ${esc(pname(x.f.who))}</span>` : ""}</button><button class="btn small" data-talk="${esc(x.f.id)}" aria-label="Heute mit ${esc(x.f.name)} gesprochen">Gesprochen</button>
+    ${x.c.talk ? `<small class="${x.c.due ? "late" : ""}">Kontakt ${esc(when(x.c.since, "noch nicht eingetragen"))}</small><small>${esc(L.rhythm(x.c.talk))}</small>${bar(x.c.since, x.c.talk)}` : x.c.since != null && x.c.last !== x.s.last ? `<small>Gesprochen ${esc(when(x.c.since))}</small><small></small>` : ""}
+    ${+x.f.every !== 0 ? `<small>${x.s.next ? "Nächstes Treffen " + esc(rel(x.s.next)) : x.s.since == null ? "Noch kein Treffen" : "Gesehen " + esc(when(x.s.since))}</small><small>${esc(L.rhythm(+x.f.every || 42))}</small>${bar(x.s.next ? 0 : x.s.since, +x.f.every || 42)}` : ""}</div>`;
+  const grp = (h, G) => G.length ? `<h2>${h}</h2>${G.map(li).join("")}` : "";
+  v.innerHTML = `<p class="mute">Tippe auf „Gesprochen“, wenn ihr telefoniert, geschrieben oder euch gesehen habt. Treffen findet die App auch selbst, wenn der Name im Titel eines Kalendertermins steht.</p>${grp("Familie", F.filter(x => x.f.kind === "fam"))}${grp("Freunde", F.filter(x => x.f.kind !== "fam"))}
+    <div class="row"><button class="btn main" id="nf">Person eintragen</button></div>${slots.length ? `<h2>Gute freie Zeiten</h2><p>${slots.map(s => esc(L.wdm(s.day) + " ab " + s.from)).join("<br>")}</p>` : ""}`;
+  $("nf").onclick = () => friendSheet(null); bindTalk(v); v.querySelectorAll("[data-f]").forEach(b => { b.onclick = () => friendSheet(get(b.dataset.f)); });
 } };
+function bindTalk(root) {
+  root.querySelectorAll("[data-talk]").forEach(b => { b.onclick = () => { const f = get(b.dataset.talk); if (!f) return; put("friend", Object.assign(f, { tlast: today() })); toast(f.name + ": Kontakt heute eingetragen"); }; });
+  root.querySelectorAll("[data-tday]").forEach(b => { b.onclick = () => { const f = get(b.dataset.tday); if (f) form("Wann war der letzte Kontakt mit " + f.name + "?", `<label class="f">Datum<input type="date" name="d" required max="${today()}" value="${L.addDays(today(), -1)}"></label>`, d => { put("friend", Object.assign(f, { tlast: d.d })); }); }; });
+}
 function friendSheet(f) {
-  const x = f || { name: "", every: 42 };
-  form(f ? f.name : "Neuer Eintrag", `<label class="f">Name<input type="text" name="name" required value="${esc(x.name)}"><small>So, wie er in euren Terminen steht.</small></label><label class="f">Weitere Namen, mit Komma getrennt<input type="text" name="words" value="${esc(x.words)}" placeholder="z. B. Spitzname, Familie Muster"></label>
-    <label class="f">Wie oft wollt ihr euch sehen?<select name="every">${opts([[7, "jede Woche"], [14, "alle 2 Wochen"], [28, "alle 4 Wochen"], [42, "alle 6 Wochen"], [60, "alle 2 Monate"], [91, "alle 3 Monate"], [182, "alle 6 Monate"], [365, "einmal im Jahr"]], x.every)}</select></label><label class="f">Zuletzt gesehen, falls nicht im Kalender<input type="date" name="last" max="${today()}" value="${esc(x.last)}"></label>`,
-    d => { put("friend", Object.assign(x, { name: d.name.trim(), words: d.words.trim(), every: +d.every, last: d.last || null }), f ? undefined : uid()); }, f ? () => del(f.id) : null);
+  const x = f || { name: "", every: 42, talk: 14, kind: "freund", who: "" }, days = (v, zero) => { const O = [[0, zero], [7, "jede Woche"], [14, "alle 2 Wochen"], [28, "alle 4 Wochen"], [42, "alle 6 Wochen"], [60, "alle 2 Monate"], [91, "alle 3 Monate"], [182, "alle 6 Monate"], [365, "einmal im Jahr"]]; return O.some(o => o[0] === +v) ? O : O.concat([[+v, L.rhythm(v)]]).sort((a, b) => a[0] - b[0]); };
+  form(f ? f.name : "Neue Person", `<label class="f">Name<input type="text" name="name" required maxlength="60" value="${esc(x.name)}"><small>So, wie er in euren Terminen steht.</small></label><div class="two"><label class="f">Gehört zu<select name="kind">${opts([["freund", "Freunde"], ["fam", "Familie"]], x.kind)}</select></label><label class="f">Wer hält Kontakt?<select name="who">${whoOpts(x.who, "Wir alle")}</select></label></div>
+    <div class="two"><label class="f">Kontakt alle … Tage<input type="number" inputmode="numeric" name="talk" min="1" max="365" value="${+x.talk || ""}" placeholder="egal"><small>Leer lassen für keine Erinnerung.</small></label><label class="f">Letzter Kontakt<input type="date" name="tlast" max="${today()}" value="${esc(x.tlast)}"></label></div>
+    <div class="two"><label class="f">Treffen<select name="every">${opts(days(x.every == null ? 42 : x.every, "keine Erinnerung"), x.every == null ? 42 : +x.every)}</select></label><label class="f">Zuletzt gesehen<input type="date" name="last" max="${today()}" value="${esc(x.last)}"><small>Nur falls es nicht im Kalender steht.</small></label></div>
+    <label class="f">Weitere Namen, mit Komma getrennt<input type="text" name="words" value="${esc(x.words)}" placeholder="z. B. Spitzname, Familie Muster"></label>`,
+    d => { put("friend", Object.assign(x, { name: d.name.trim(), words: d.words.trim(), kind: d.kind, who: d.who || null, talk: +d.talk || 0, tlast: d.tlast || null, every: +d.every, last: d.last || null }), f ? undefined : uid()); }, f ? () => del(f.id) : null);
 }
 function seenSheet(id) { const f = get(id); form("Wann habt ihr " + f.name + " gesehen?", `<label class="f">Datum<input type="date" name="last" required max="${today()}" value="${today()}"></label>`, d => { put("friend", Object.assign(f, { last: d.last })); }); }
 

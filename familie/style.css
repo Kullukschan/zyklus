@@ -116,6 +116,7 @@ textarea { min-height: 96px; resize: vertical; }
 .back { border: 0; background: none; padding: 12px 0; color: var(--link); font-weight: 600; }
 .who { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: 13px; font-weight: 700; align-items: center; justify-content: center; flex: none; }
 .fr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; border: 0; background: none; text-align: left; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.fr .body { border: 0; background: none; text-align: left; padding: 6px 0; min-height: 44px; overflow-wrap: anywhere; } .fr > .btn { align-self: center; } .fr > small { font-size: 14px; } .fr > small:nth-of-type(even) { text-align: right; }
 .bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; margin-top: 4px; }
 .bar i { display: block; height: 100%; background: var(--ok); }
 .bar i.over { background: var(--acc); }
@@ -197,3 +198,7 @@ progress { width: 100%; height: 12px; accent-color: var(--acc); }
 /* Import */
 .mapc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0; } .mapc span { font-weight: 600; min-width: 0; overflow-wrap: anywhere; } .mapc small { display: block; font-weight: 400; color: var(--mute); } .mapc select { min-width: 0; width: 100%; }
 details { margin: 10px 0; } summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; } summary::before { content: "▸"; margin-right: 8px; } details[open] > summary::before { content: "▾"; }
+.bon .b2.inv { grid-template-columns: 64px 1fr; } .bon .bx { grid-column: 2; display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; font-size: 14px; color: var(--mute); } .bon.off .bx { opacity: .45; } .grow { flex: 1; display: flex; } .grow.hidden { display: none; } .grow .btn { flex: 1; }
+.cam { position: relative; border-radius: 14px; overflow: hidden; background: #000; margin: 10px 0; } .cam video { display: block; width: 100%; max-height: 46vh; object-fit: cover; } .cam i { position: absolute; inset: 30% 10%; border: 3px solid #fff; border-radius: 12px; opacity: .85; } .cam.ok i { border-color: #4ade80; background: rgba(74, 222, 128, .25); }
+.row.q4 { display: grid; grid-template-columns: 1fr 1fr; }
+.two + .two, .row + .two, .late + .two { margin-top: 12px; }
