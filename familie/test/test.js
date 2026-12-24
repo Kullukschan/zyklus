@@ -256,5 +256,12 @@ test("Kassenbon für die Steuer: Posten, Rabatt, Summe und Abwählen", () => {
   const t = B.parse("Buchhandlung Sonnenschein\n9783161484100 Schulbuch Physik 8  32,50 €\nGesamtbetrag 32,50 €\nDatum: 3. Dezember 2026", now); A.equal(t.date, "2026-12-03"); A.equal(t.total, 3250); A.equal(t.items[0].n, "Schulbuch Physik 8"); A.equal(B.category(t.items, t.store), "Fachliteratur");
   A.equal(B.parse("Saturn\nNotebook X14 1.199,00\nTotal EUR 1.199,00", now).total, 119900);
   A.equal(B.split([{ c: 500, take: true }], 1200).gap, 700); A.equal(B.split([{ c: 500, take: true }], 1200).tax, 1200); // eine Zeile fehlt: die Summe zählt
+  const k = B.parse("Kundenbeleg\nGesamt EUR 39,96\nGirocard 39,96\nOFFICE LADEN\nToner schwarz 24,99\nOrdner breit 14,97", now); A.equal(k.total, 3996); A.deepEqual(k.items.map(x => x.c), [2499, 1497]);
+  const q = B.parse("Staples\nToner schwarz\nOrdner breit\nSumme 39,96", now); A.equal(q.items.length, 0); A.deepEqual(q.lines, ["Toner schwarz", "Ordner breit"]);
+  // Artikelnummer und Name oben, Preis darunter; "(1)" ist der Steuersatz. Ein Preis ist verlesen, die Summe verrät es.
+  const z = B.parse("MAC GEIZ\nHandelsgesellschaft mbH\n12345 Musterstadt\nDatum : 04.12.2026 09:14\n0040010200 Buntstifte 12er\n(1)      1,96\n0020013030 Klebestift\n(1)      0,89\n0020013030 Klebestitt\n(1)      0,82\nSunme      3,74 EUR\nBar   4,04 EUR\nRückgeld  -0,30 EUR\nAnzahl Teile: 3", now);
+  A.equal(z.store, "Mäc Geiz"); A.equal(z.count, 3); A.deepEqual(z.items, [["Buntstifte 12er", 196], ["Klebestift", 89], ["Klebestitt", 89]].map(x => ({ n: x[0], c: x[1], take: true })));
+  A.deepEqual(B.parse("Laden Eins\n12345 Musterstadt\n(1)   1,96\n(1)   0,89\nSumme 2,85", now).items.map(x => [x.n, x.c]), [["", 196], ["", 89]]);
+  A.equal(B.split([{ n: "Toner", c: null, take: true }], 1200).gap, 0); A.equal(B.label([{ n: "Toner", c: null, take: true }], "Staples"), "Staples: Toner");
   const c = B.answer('```json\n{"laden":"Staples","datum":"2026-12-12","summe":26.28,"posten":[{"name":"Toner","preis":24.99},{"name":"Riegel","preis":1.29}]}\n```', now); A.equal(c.total, 2628); A.equal(c.items.length, 2); A.throws(() => B.answer("nichts", now));
 });

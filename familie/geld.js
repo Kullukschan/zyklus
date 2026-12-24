@@ -14,18 +14,36 @@ function bindKind() { const f = $("ff"), c = f.elements.cat.closest("label"), k 
 const TAXNOTE = { "Haushalt (§ 35a)": "Nur Arbeitslohn und Fahrtkosten zählen, kein Material. Bar Bezahltes erkennt das Finanzamt nicht an.", "Beruf (Anlage N)": "Nutzt du es auch privat, trag nur den beruflichen Anteil ein." };
 const taxFields = x => `<div id="txw"><label class="f">Steuer<select name="tx">${opts([["", "Nicht für die Steuer"]].concat(L.TAX.map(t => [t[0], t[0]])), x.tx || "")}</select><small id="txn"></small></label><div class="two" id="txd"><label class="f">Anteil in Prozent<input type="number" name="txp" min="1" max="100" value="${x.txp == null ? 100 : x.txp}"></label><label class="f">Beleg<select name="bl">${opts([["", "noch offen"], ["ja", "vorhanden"], ["nein", "gibt es nicht"]], x.bl || "")}</select></label></div></div>`;
 function bindTax(auto) {
-  const F = $("ff").elements, up = () => { const t = L.TAX.find(z => z[0] === F.tx.value); $("txd").classList.toggle("hidden", !t); $("txn").textContent = t ? [t[1], TAXNOTE[t[1]]].filter(Boolean).join(". ") : ""; $("txw").classList.toggle("hidden", !!(F.in && F.in.value)); };
+  const F = $("ff").elements, had = $("tl") && $("tl").querySelector('[data-f=n]:not([value=""])'), up = () => { const t = L.TAX.find(z => z[0] === F.tx.value); $("txd").classList.toggle("hidden", !t); if ($("txq")) $("txq").classList.toggle("hidden", !t && !had); $("txn").textContent = t ? [t[1], TAXNOTE[t[1]]].filter(Boolean).join(". ") : ""; $("txw").classList.toggle("hidden", !!(F.in && F.in.value)); };
   let own = !auto; F.tx.onchange = () => { own = true; up(); }; F.t.addEventListener("input", () => { if (!own) { F.tx.value = L.taxGuess(F.t.value, all("money")); up(); } }); if (F.in) F.in.addEventListener("change", up); up();
+}
+/** Posten eines Kassenbons: beliebig viele Zeilen mit Name und, wenn man mag, Preis. Es bleibt immer eine leere Zeile zum Weiterschreiben. pick: mit Haken zum Abwählen */
+const posField = '<h3>Posten</h3><p class="mute">Was war auf dem Bon? Der Preis ist freiwillig.</p><div id="tl"></div><div class="row"><button type="button" class="btn" id="tp">Posten dazu</button></div>';
+const posList = X => X.filter(x => x.n.trim() || x.c).map(x => ({ n: x.n.trim().slice(0, 80) || "ohne Namen", c: x.c == null ? null : x.c }));
+const posText = P => (P || []).map(x => x.n + (x.c == null ? "" : " " + amount(x.c))).join("; ");
+function bindPos(X, pick, up, want) {
+  const cents1 = s => { const c = L.cents(s.replace(/^\s*[-−]/, "")); return c == null ? null : /^\s*[-−]/.test(s) ? -c : c; }, box = $("tl");
+  const row = (x, i) => `<div class="bon pos${pick ? "" : " nop"}${x.take ? "" : " off"}" data-i="${i}">${pick ? `<input type="checkbox" data-f="take"${x.take ? " checked" : ""} aria-label="Posten ${i + 1} zählt für die Steuer">` : ""}<div class="b2 tax"><input type="text" data-f="n" value="${esc(x.n)}" maxlength="80" aria-label="Posten ${i + 1}" placeholder="z. B. Druckerpapier" autocomplete="off" enterkeyhint="next"><input type="text" inputmode="decimal" data-f="c" value="${amount(x.c)}" aria-label="Preis von Posten ${i + 1} in Euro" placeholder="Preis" autocomplete="off" enterkeyhint="next"></div>${x.chk ? '<small class="late">Bitte den Preis prüfen.</small>' : ""}</div>`;
+  const add = o => { const i = X.push(Object.assign({ n: "", c: null, take: true }, o)) - 1; box.insertAdjacentHTML("beforeend", row(X[i], i)); return box.lastElementChild.querySelector("[data-f=n]"); }, blank = () => X.length && !X[X.length - 1].n && X[X.length - 1].c == null ? null : add();
+  box.innerHTML = X.map(row).join(""); while (X.length < (want || (X.length ? 0 : 3))) add(); blank();
+  box.oninput = e => { const b = e.target.closest("[data-i]"), x = b && X[b.dataset.i], k = e.target.dataset.f; if (!x) return; sheetGuard = true; if (k === "take") { x.take = e.target.checked; b.classList.toggle("off", !x.take); } else if (k === "n") x.n = e.target.value; else x.c = cents1(e.target.value); blank(); if (up) up(); };
+  // Eingabetaste springt ins nächste Feld, statt schon zu speichern
+  box.onkeydown = e => { if (e.key !== "Enter") return; e.preventDefault(); const F = [...box.querySelectorAll("input[type=text]")], f = F[F.indexOf(e.target) + 1]; if (f) f.focus(); };
+  $("tp").onclick = () => { const e = X.findIndex(x => !x.n && x.c == null); (e >= 0 ? box.querySelector(`[data-i="${e}"] [data-f=n]`) : add()).focus(); };
+  /** Zeile vom Bon übernehmen: in das erste leere Feld */
+  return n => { const i = X.findIndex(x => !x.n && x.c == null); if (i < 0) add({ n }); else { X[i].n = n; box.querySelector(`[data-i="${i}"] [data-f=n]`).value = n; } blank(); if (up) up(); };
 }
 const taxRead = (d, inc) => inc || !d.tx ? { tx: inc ? null : "", txp: null, bl: null } : { tx: d.tx, txp: Math.min(100, Math.max(1, +d.txp || 100)), bl: d.bl || null };
 
 function spendSheet(x0) {
-  const x = x0 || { d: today(), c: null, t: "", cat: "Lebensmittel", who: S.me };
+  const x = x0 || { d: today(), c: null, t: "", cat: "Lebensmittel", who: S.me }, X = (x.pos || []).map(p => Object.assign({ take: true }, p));
   form(x0 ? "Buchung ändern" : "Neue Ausgabe", `<div class="two">${amountField("c", x.c, "Betrag in Euro")}<label class="f">Datum<input type="date" name="d" required value="${esc(x.d)}"></label></div><label class="f">Text<input type="text" name="t" maxlength="120" value="${esc(x.t)}" placeholder="z. B. Rewe"></label>
-    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : taxFields(x)}${x.note ? `<label class="f">Notiz<textarea name="note" maxlength="1000" rows="2">${esc(x.note)}</textarea></label>` : ""}`,
-    d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in; put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, d.note == null ? {} : { note: d.note.trim() }, x.goal ? {} : taxRead(d, inc)), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
+    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : taxFields(x) + `<div id="txq">${posField}</div>`}${x.note ? `<label class="f">Notiz<textarea name="note" maxlength="1000" rows="2">${esc(x.note)}</textarea></label>` : ""}`,
+    d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in, was = (x.pos || []).map(p => Object.assign({ take: true }, p)), shop = (x.t || "").split(": ")[0];
+      if (was.length && d.t.trim() === x.t && x.t === BELEG.label(was, shop)) d.t = BELEG.label(X, shop); // selbst erzeugter Text folgt den Posten
+      put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, d.note == null ? {} : { note: d.note.trim() }, x.goal ? {} : taxRead(d, inc), x.goal || !x.pos && !posList(X).length ? {} : { pos: posList(X) }), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
   const f = $("ff"); let own = !!x0; f.elements.cat.onchange = () => { own = true; }; f.elements.t.oninput = () => { if (!own && f.elements.t.value) f.elements.cat.value = L.catOf(f.elements.t.value, all("money")); };
-  bindKind(); if (!x.goal) bindTax(!x0); if (!x0) f.elements.c.focus();
+  bindKind(); if (!x.goal) { bindPos(X); bindTax(!x0); } if (!x0) f.elements.c.focus();
 }
 function billSheet(x0) {
   const x = x0 || { t: "", c: null, cat: "Wohnen", every: 1, due: today().slice(0, 8) + "01", who: null };

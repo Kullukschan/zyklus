@@ -127,10 +127,11 @@ Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den übli
 
 Unter **Steuer** auf **Kassenbon fotografieren** tippen. Die App liest Geschäft, Datum, Posten und Summe auf dem Handy. Der ganze Bon zählt für die Steuer, in die Speisekammer kommt nichts davon.
 
-1. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Zeilen nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
-2. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
-3. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
-4. **Schon eingetragen?** Steht in den Tagen danach eine Ausgabe mit demselben Betrag, schlägt die App vor, sie zu ergänzen, damit nichts doppelt zählt.
+1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten**.
+2. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Posten nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
+3. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
+4. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
+5. **Schon eingetragen?** Steht in den Tagen danach eine Ausgabe mit demselben Betrag, schlägt die App vor, sie zu ergänzen, damit nichts doppelt zählt.
 
 Das Foto speichert die App nicht. Heb den Bon auf.
 
