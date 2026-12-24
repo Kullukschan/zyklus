@@ -1,0 +1,20 @@
+{
+  "manifest_version": "0.3",
+  "name": "familie",
+  "display_name": "Familie",
+  "version": "1.0.0",
+  "description": "Termine, Essensplan, Einkaufsliste und To-dos aus der Familien-App",
+  "long_description": "Verbindet Claude auf diesem Computer mit dem Google-Teil eurer Familien-App. Claude kann Termine, Essensplan, Speisekammer, Listen, Haushalt und Freunde lesen und Termine, Mahlzeiten, Einkäufe und To-dos eintragen. Zyklus, Schlaf, Schritte, Geld, Arbeitszeiten und Inventar sieht Claude nicht. Die Daten gehen nur zwischen diesem Computer, Google und Claude hin und her.",
+  "author": { "name": "Familien-App" },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server.js"], "env": { "FAMILIE_ADRESSE": "${user_config.adresse}" } }
+  },
+  "tools": [],
+  "user_config": {
+    "adresse": { "type": "string", "title": "Adresse für Claude", "description": "Steht in der Familien-App unter Mehr, Claude. Sie ist wie ein Schlüssel, gib sie nicht weiter.", "required": true, "sensitive": true }
+  },
+  "compatibility": { "platforms": ["win32", "darwin"], "runtimes": { "node": ">=18.0.0" } }
+}

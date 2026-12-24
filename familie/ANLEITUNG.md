@@ -65,7 +65,14 @@ Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einze
 
 **Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App. Rezepte und Einkaufsliste sind dann eingetragen. Für den bisherigen Essensplan: Öffne ihn im Claude-Chat, füge den Auftrag aus der App dazu und bitte Claude, den Plan in dieser Form auszugeben.
 
-**Direkte Verbindung (Versuch):** Auf derselben Seite steht eine Adresse für einen eigenen Konnektor in claude.ai. Damit könnte Claude eure Termine und Listen selbst lesen und ergänzen. Ob claude.ai sie annimmt, ist nicht erprobt. Googles Antwort läuft über eine Umleitung, die manche Programme ablehnen.
+**Claude am Computer direkt verbinden:** Damit liest Claude eure Termine, den Essensplan und die Listen selbst und trägt auf Wunsch etwas ein.
+
+1. Installiere die Claude-App auf dem Computer (Windows oder Mac) und melde dich an.
+2. Klicke die Datei `Familie.mcpb` doppelt an und wähle **Installieren**. Öffnet sie sich nicht, geht es in der Claude-App unter **Einstellungen**, **Erweiterungen**, **Erweiterte Einstellungen**. Claude weist darauf hin, dass die Erweiterung nicht geprüft ist. Das ist bei selbst gebauten Erweiterungen normal.
+3. Füge bei „Adresse für Claude“ die Adresse ein, die in der Familien-App unter **Mehr**, **Claude** steht. Sie ist wie ein Schlüssel, gib sie nicht weiter.
+4. Frag im Chat zum Beispiel: „Was steht bei Familie diese Woche an?“
+
+Jeder Computer wird einzeln eingerichtet. Am Handy, am Tablet und im Browser geht die direkte Verbindung nicht, weil Google Antworten über eine zweite Adresse umleitet und Claude das dort ablehnt.
 
 ## 6. Geld und Budget
 

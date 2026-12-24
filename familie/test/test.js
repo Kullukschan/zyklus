@@ -238,3 +238,13 @@ test("Bilderkennung: Begriffe und Zahlen passen zusammen", () => {
   const txt = fs.readFileSync(path.join(dir, "begriffe.txt"), "utf8").split("\n").filter(l => l && !/^[#=]/.test(l)).map(l => l.split("|")[0]); A.deepEqual(B.terms.map(t => t[0]), txt, "begriffe.js ist älter als begriffe.txt");
   B.kinds.forEach(k => A.ok(["-", "Lebensmittel"].includes(k) || P.KINDS.includes(k), k));
 });
+test("Erweiterung für die Claude-App: baut, folgt der Umleitung und erklärt falsche Adressen", async () => {
+  const cp = require("child_process"), fs = require("fs"), path = require("path"), out = fs.mkdtempSync(path.join(require("os").tmpdir(), "mcpb-")), dir = path.join(__dirname, "../claude");
+  cp.execFileSync("bash", [path.join(dir, "build.sh")], { env: Object.assign({}, process.env, { OUT: out }) });
+  const g = gas(); g.ctx.einrichten(); const s = await g.serve(0);
+  const ask = (url, msgs) => new Promise((ok, no) => { const p = cp.spawn(process.execPath, [path.join(out, "b/server.js")], { env: { PATH: process.env.PATH, FAMILIE_TEST: "1", FAMILIE_ADRESSE: url } }); let t = ""; p.stdout.on("data", d => t += d); p.on("error", no); p.on("close", () => ok(t.trim().split("\n").map(l => JSON.parse(l)).sort((a, b) => a.id - b.id))); p.stdin.end(msgs.map(m => JSON.stringify(Object.assign({ jsonrpc: "2.0" }, m))).join("\n") + "\n"); });
+  const M = [{ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { method: "notifications/initialized" }, { id: 2, method: "tools/list" }, { id: 3, method: "tools/call", params: { name: "todo_hinzufuegen", arguments: { titel: "Müll" } } }], url = `http://localhost:${s.port}/exec?claude=`;
+  let r = await ask(url + g.props.claude, M); A.equal(r.length, 3); A.equal(r[0].result.serverInfo.name, "Familie"); A.equal(r[1].result.tools.length, 6); A.equal(r[2].result.content[0].text, "To-do angelegt: Müll");
+  r = await ask(url + "falsch", M); A.ok(r[2].result.isError); A.match(r[2].result.content[0].text, /Schlüssel/); r = await ask("https://example.org/macros/s/x/exec?claude=1", M); A.match(r[2].result.content[0].text, /nicht die Adresse/); A.equal(r[1].result.tools.length, 6);
+  s.close(); fs.rmSync(out, { recursive: true });
+});
