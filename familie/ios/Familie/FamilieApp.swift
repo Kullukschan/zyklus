@@ -13,7 +13,7 @@ final class AppStart: NSObject, UIApplicationDelegate {
         // iOS startet die App auch im Hintergrund, wenn ein Arbeitsort erreicht oder verlassen wird.
         // Die Meldung kommt nur an, wenn der Empfänger sofort bereitsteht.
         Places.shared.start()
-        UNUserNotificationCenter.current().delegate = Places.shared
+        Reminders.shared.start()
         Nights.cleanup()
         return true
     }

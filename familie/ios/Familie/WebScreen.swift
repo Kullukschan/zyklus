@@ -47,6 +47,16 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         guard let web, let d = try? JSONSerialization.data(withJSONObject: data), let json = String(data: d, encoding: .utf8) else { return }
         web.callAsyncJavaScript("window.__onNative && window.__onNative(what, JSON.parse(json))", arguments: ["what": what, "json": json], in: nil, in: .page)
     }
+    func run(_ js: String) { web?.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) }
+    /// Im Hintergrund mit den anderen Geräten abgleichen. Hat iOS die App dafür neu gestartet, lädt die Oberfläche zuerst.
+    func refresh() async {
+        loadViewIfNeeded()
+        for _ in 0..<60 {
+            if (try? await web.callAsyncJavaScript("return !!window.__bg", arguments: [:], in: nil, contentWorld: .page)) as? Bool == true { break }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        _ = try? await web.callAsyncJavaScript("if (window.__bg) await window.__bg()", arguments: [:], in: nil, contentWorld: .page)
+    }
     func tell(_ what: String, _ text: String) { send(what, ["msg": text]) }
 
     var top: UIViewController { var c: UIViewController = self; while let p = c.presentedViewController { c = p }; return c }

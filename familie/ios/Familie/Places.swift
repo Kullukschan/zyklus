@@ -4,7 +4,7 @@ import UserNotifications
 
 /// Meldet Ankommen und Gehen an den gemerkten Arbeitsorten. Orte und Zeiten bleiben im Speicher der App.
 /// iOS überwacht die Orte selbst und startet die App dafür kurz im Hintergrund.
-final class Places: NSObject, CLLocationManagerDelegate, UNUserNotificationCenterDelegate {
+final class Places: NSObject, CLLocationManagerDelegate {
     static let shared = Places()
     struct Place: Codable { let id: String, n: String, lat: Double, lon: Double, r: Double? }
     struct Event: Codable, Equatable { let p: String, `in`: Bool, at: Double; var dict: [String: Any] { ["p": p, "in": self.in, "at": at] } }
@@ -74,11 +74,10 @@ final class Places: NSObject, CLLocationManagerDelegate, UNUserNotificationCente
         wanted = true
         register()
         Task { @MainActor in
-            let ok = await Self.askNotifications()
+            let ok = await Reminders.ask()
             WebScreen.shared.tell("geo", ok ? "Eingeschaltet. Das iPhone merkt sich ab jetzt, wann du ankommst und gehst." : "Eingeschaltet, aber ohne Mitteilungen. Du siehst Ankommen und Gehen nur in der App.")
         }
     }
-    static func askNotifications() async -> Bool { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false }
 
     // MARK: Meldungen von iOS
 
@@ -111,7 +110,6 @@ final class Places: NSObject, CLLocationManagerDelegate, UNUserNotificationCente
         } else if !inside { return nil }
         return a.suffix(200).filter { at - $0.at < 60 * 864e5 } + [Event(p: id, in: inside, at: at)]
     }
-    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 }
 
 /// Fragt den Standort einmal ab, zum Beispiel für „Ich bin gerade hier“.

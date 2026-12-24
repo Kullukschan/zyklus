@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -58,6 +58,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "stepsRequest": Task { screen.send("steps", await Steps.shared.request()) }
         case "scan": scan()
         case "lens": return share(photo: text)
+        case "remind": Reminders.shared.set(text)
+        case "remindTest": Reminders.shared.test()
+        case "takeGo": return Reminders.shared.takeGo()
         default: break
         }
         return nil
@@ -92,7 +95,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         switch k {
         case "mic": if AVAudioApplication.shared.recordPermission == .undetermined { asked = true; _ = await AVAudioApplication.requestRecordPermission() }
         case "alarm": if Wecker.shared.undecided { asked = true; _ = await Wecker.shared.authorize() }
-        case "notif": if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined { asked = true; _ = await Places.askNotifications() }
+        case "notif": if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined { asked = true; await Reminders.ask() }
         default: break
         }
         if !asked, let u = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(u) }

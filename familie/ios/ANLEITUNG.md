@@ -54,6 +54,7 @@ Unter **Mehr**, **Schlaf und Wecker** Wecker und Mikrofon erlauben. Dann **Probe
 | Zusatzwecker in der Uhr-App | musst du selbst stellen, Apple erlaubt Apps das nicht |
 | Weckton | der normale Weckton von iOS, er wird nicht langsam lauter |
 | Ankommen und Gehen | iOS meldet Orte ab etwa 100 bis 200 Metern, meist nach wenigen Minuten. Der Standort muss auf „Immer“ und „Genau“ stehen |
+| Erinnerungen | iOS plant höchstens 64 Mitteilungen im Voraus, die App nimmt immer die nächsten. Neues von den anderen Geräten holt sie beim Öffnen und ab und zu im Hintergrund, wann genau, entscheidet iOS. Ein To-do, das inzwischen am anderen Gerät erledigt wurde, kann sich deshalb noch melden |
 | Barcodes | eingebauter Scanner, ScanBridge ist nicht nötig |
 
 Zyklus, Schlafwerte und Schritte liegen nur auf dem iPhone. Ist die iCloud-Sicherung eingeschaltet, sind sie darin enthalten, die Tonaufnahmen nicht.

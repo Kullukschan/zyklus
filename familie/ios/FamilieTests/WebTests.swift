@@ -1,3 +1,4 @@
+import UserNotifications
 import WebKit
 import XCTest
 @testable import Familie
@@ -115,6 +116,45 @@ import XCTest
         XCTAssertEqual(r["n"] as? Int, 5)
         XCTAssertLessThanOrEqual(r["none"] as? Double ?? 2, 1)
         XCTAssertEqual(r["lens"] as? Bool, false)
+    }
+
+    /// Die Liste der Oberfläche wird zu geplanten Mitteilungen, eine neue Liste ersetzt die alte
+    func testErinnerungen() async throws {
+        let c = UNUserNotificationCenter.current()
+        // „provisional“ erlaubt iOS ohne Rückfrage, so läuft der Test ohne Tippen
+        _ = try await c.requestAuthorization(options: [.alert, .sound, .provisional])
+        let start = Date().timeIntervalSince1970 * 1000, at = (start / 1000).rounded() * 1000 + 36e5
+        let call = "FamNative.remind(JSON.stringify(list))"
+        let a: [String: Any] = ["id": "a|1", "at": at, "to": at + 6e4, "t": "Zahnarzt", "x": "heute, 10:00 Uhr", "go": "kal:2026-12-24"]
+        let b: [String: Any] = ["id": "b|1", "at": start - 6e4, "to": at, "t": "vorbei", "x": "", "go": ""]
+        let d: [String: Any] = ["id": "c|1", "at": at + 1000, "to": at + 6e4, "t": "Müll", "x": "", "go": "listen:todo", "c": 1]
+        _ = try await js(call, ["list": [a, b, d]])
+        func planned(_ n: Int) async throws -> [UNNotificationRequest] {
+            var r: [UNNotificationRequest] = []
+            for _ in 0..<50 { r = await c.pendingNotificationRequests().filter { $0.identifier.hasPrefix("r:") }.sorted { $0.identifier < $1.identifier }; if r.count == n { break }; try await Task.sleep(for: .milliseconds(100)) }
+            return r
+        }
+        let r = try await planned(2)
+        XCTAssertEqual(r.map(\.identifier), ["r:a|1", "r:c|1"])
+        XCTAssertEqual(r.first?.content.title, "Zahnarzt")
+        XCTAssertEqual((r.first?.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()?.timeIntervalSince1970 ?? 0, at / 1000, accuracy: 1)
+        _ = try await js(call, ["list": [d]])
+        let s = try await planned(1)
+        XCTAssertEqual(s.map(\.identifier), ["r:c|1"])
+        _ = try await js("FamNative.remind('[]')")
+        let e = try await planned(0)
+        XCTAssertEqual(e.count, 0)
+
+        // Tipp auf die Mitteilung: Die laufende Oberfläche bekommt das Ziel genau einmal
+        let go = try await js("""
+            const g0 = window.__go, b0 = window.__bg, got = []; window.__go = g => got.push(g); window.__bg = window.__bg || (() => Promise.resolve());
+            window.__probe = () => { window.__go = g0; window.__bg = b0; delete window.__probe; return got.join() + "/" + FamNative.takeGo(); }; return FamNative.takeGo();
+            """) as? String
+        XCTAssertEqual(go, "")
+        Reminders.shared.tapped("mehr:woche")
+        try await Task.sleep(for: .seconds(1))
+        let taken = try await js("return window.__probe()") as? String
+        XCTAssertEqual(taken, "mehr:woche/")
     }
 
     func testAufnahmeAbspielen() async throws {

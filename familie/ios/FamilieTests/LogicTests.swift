@@ -60,6 +60,12 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(LocalFiles.range("bytes=-3", 10)! == (7, 9))
         XCTAssertNil(LocalFiles.range("bytes=10-", 10))
     }
+    func testErinnerungen() throws {
+        let a = (1...80).map { Reminders.Item(id: "\($0)", at: Double(100 - $0) * 1e6, t: "x") }, n = Reminders.upcoming(a, 30e6)
+        XCTAssertEqual(n.count, Reminders.limit)
+        XCTAssertEqual(n.first?.at, 31e6)
+        XCTAssertEqual(n.map(\.at), n.map(\.at).sorted())
+    }
     func testBesuche() {
         XCTAssertNil(Places.record([], "a", false, 1000))
         let e = Places.record([], "a", true, 1000)!
