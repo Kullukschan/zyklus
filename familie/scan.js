@@ -193,6 +193,12 @@ const SCAN = (() => {
   return { open, resume, native };
 })();
 
+// ------------------------------------------------------------------ Ein Einstieg für alles, was man scannt oder fotografiert
+const SCANTO = [["Kassenbon für die Steuer", "Ausgaben erkennen und für die Steuer eintragen", () => taxScan()], ["Kassenbon vom Einkauf", "Lebensmittel in die Speisekammer, Summe zu den Ausgaben", () => scanSheet()], ["Sachen fürs Inventar", "Bücher, Spiele, Werkzeug und mehr, mit Barcode oder Foto", () => SCAN.open("inv")], ["Produkte für die Speisekammer", "Mit Barcode oder Foto", () => SCAN.open("stock")]];
+function scanMenu() {
+  sheet(`<h2>Was möchtest du aufnehmen?</h2><div class="menu">${SCANTO.map((x, i) => `<button type="button" data-to="${i}"><span>${x[0]}<small>${x[1]}</small></span></button>`).join("")}</div><div class="row"><button class="btn" data-x>Abbrechen</button></div>`, s => { s.querySelectorAll("[data-to]").forEach(b => { b.onclick = () => SCANTO[b.dataset.to][2](); }); });
+}
+
 // ------------------------------------------------------------------ Inventar
 PAGES.inventar = { t: "Inventar", s: () => { const n = all("inv").length; return n ? n + (n === 1 ? " Sache" : " Sachen") : "Bücher, Spiele, Werkzeug und mehr erfassen"; }, r: v => {
   const I = all("inv"), K = invKinds().filter(k => I.some(x => x.kind === k)), k = K.includes(V.ik) ? V.ik : "", X = I.filter(x => !k || x.kind === k), sum = X.reduce((a, x) => a + (x.c || 0) * (x.q || 1), 0);

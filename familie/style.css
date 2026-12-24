@@ -206,3 +206,6 @@ details { margin: 10px 0; } summary { cursor: pointer; font-weight: 600; min-hei
 .two + .two, .row + .two, .late + .two { margin-top: 12px; }
 .bon .pic { grid-column: 2; display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: start; } .bon .pic img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; } .bon .pic .chips { margin: 0 0 8px; } .bon .pic .chip { min-height: 40px; touch-action: auto; cursor: pointer; } .bon.off .pic { opacity: .45; }
 #scn > .chips .chip { flex: 1; min-height: 48px; touch-action: auto; cursor: pointer; }
+#top .hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; } #top .hd h1 { min-width: 0; } #hs { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid currentColor; border-radius: 22px; background: none; color: inherit; font: inherit; font-size: 15px; } #hs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.bon .b2.tax { grid-template-columns: 1fr 88px; } .bon .b2.tax [data-f=c] { text-align: right; }
+@media (max-width: 380px) { #hs span { display: none; } }

@@ -56,7 +56,7 @@ final class Scans {
             for (int n = 0; n < 4; n++) {
                 if (!"https".equals(u.getProtocol()) || !HOSTS.contains(u.getHost()) || (u.getPort() != -1 && u.getPort() != 443)) throw new IOException();
                 HttpsURLConnection c = (HttpsURLConnection) u.openConnection(); c.setInstanceFollowRedirects(false); c.setConnectTimeout(8000); c.setReadTimeout(12000);
-                c.setRequestProperty("User-Agent", "FamilienApp/1.9 (Android; private use)"); c.setRequestProperty("Accept", "application/json, application/xml, text/xml");
+                c.setRequestProperty("User-Agent", "FamilienApp/1.11 (Android; private use)"); c.setRequestProperty("Accept", "application/json, application/xml, text/xml");
                 try {
                     int r = c.getResponseCode(); String to = c.getHeaderField("Location");
                     if (r >= 300 && r < 400 && to != null) { u = new URL(u, to); continue; }
