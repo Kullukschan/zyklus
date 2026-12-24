@@ -1,0 +1,69 @@
+{
+  "manifest_version": "0.3",
+  "name": "familie",
+  "display_name": "Familie",
+  "version": "1.0.0",
+  "description": "Termine, Essensplan, Einkaufsliste und To-dos aus der Familien-App",
+  "long_description": "Verbindet Claude auf diesem Computer mit dem Google-Teil eurer Familien-App. Claude kann Termine, Essensplan, Speisekammer, Listen, Haushalt und Freunde lesen und Termine, Mahlzeiten, Einkäufe und To-dos eintragen. Zyklus, Schlaf, Schritte, Geld, Arbeitszeiten und Inventar sieht Claude nicht. Die Daten gehen nur zwischen diesem Computer, Google und Claude hin und her.",
+  "author": {
+    "name": "Familien-App"
+  },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server.js"
+      ],
+      "env": {
+        "FAMILIE_ADRESSE": "${user_config.adresse}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "uebersicht",
+      "description": "Zeigt Termine, Essensplan, Speisekammer, Einkaufsliste, offene To-dos, Haushaltsaufgaben, Freunde und Verwandte (zuletzt gesehen oder gesprochen) und Hinweise der Familie. Zuerst aufrufen, bevor du etwas planst."
+    },
+    {
+      "name": "essen_planen",
+      "description": "Trägt Mahlzeiten in den Essensplan ein. Eine vorhandene Mahlzeit am selben Tag und zur selben Tageszeit wird ersetzt. Mengen gelten für die ganze Familie."
+    },
+    {
+      "name": "einkauf_hinzufuegen",
+      "description": "Setzt Sachen auf die Einkaufsliste. Gleiche Sachen mit gleicher Einheit werden zusammengezählt."
+    },
+    {
+      "name": "todo_hinzufuegen",
+      "description": "Legt ein To-do an."
+    },
+    {
+      "name": "abhaken",
+      "description": "Hakt einen Eintrag der Einkaufsliste oder ein To-do ab. Die Kennung steht in der Übersicht."
+    },
+    {
+      "name": "termin_anlegen",
+      "description": "Legt einen Termin im Google Kalender an. Ohne Uhrzeit ist er ganztägig."
+    }
+  ],
+  "user_config": {
+    "adresse": {
+      "type": "string",
+      "title": "Adresse für Claude",
+      "description": "Steht in der Familien-App unter Mehr, Claude. Sie ist wie ein Schlüssel, gib sie nicht weiter.",
+      "required": true,
+      "sensitive": true
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}

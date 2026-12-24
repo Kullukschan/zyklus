@@ -238,3 +238,23 @@ test("Bilderkennung: Begriffe und Zahlen passen zusammen", () => {
   const txt = fs.readFileSync(path.join(dir, "begriffe.txt"), "utf8").split("\n").filter(l => l && !/^[#=]/.test(l)).map(l => l.split("|")[0]); A.deepEqual(B.terms.map(t => t[0]), txt, "begriffe.js ist älter als begriffe.txt");
   B.kinds.forEach(k => A.ok(["-", "Lebensmittel"].includes(k) || P.KINDS.includes(k), k));
 });
+test("Erweiterung für die Claude-App: baut, folgt der Umleitung und erklärt falsche Adressen", async () => {
+  const cp = require("child_process"), fs = require("fs"), path = require("path"), out = fs.mkdtempSync(path.join(require("os").tmpdir(), "mcpb-")), dir = path.join(__dirname, "../claude");
+  cp.execFileSync("bash", [path.join(dir, "build.sh")], { env: Object.assign({}, process.env, { OUT: out }) });
+  const g = gas(); g.ctx.einrichten(); const s = await g.serve(0);
+  const ask = (url, msgs) => new Promise((ok, no) => { const p = cp.spawn(process.execPath, [path.join(out, "b/server.js")], { env: { PATH: process.env.PATH, FAMILIE_TEST: "1", FAMILIE_ADRESSE: url } }); let t = ""; p.stdout.on("data", d => t += d); p.on("error", no); p.on("close", () => ok(t.trim().split("\n").map(l => JSON.parse(l)).sort((a, b) => a.id - b.id))); p.stdin.end(msgs.map(m => JSON.stringify(Object.assign({ jsonrpc: "2.0" }, m))).join("\n") + "\n"); });
+  const M = [{ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { method: "notifications/initialized" }, { id: 2, method: "tools/list" }, { id: 3, method: "tools/call", params: { name: "todo_hinzufuegen", arguments: { titel: "Müll" } } }], url = `http://localhost:${s.port}/exec?claude=`;
+  let r = await ask(url + g.props.claude, M); A.equal(r.length, 3); A.equal(r[0].result.serverInfo.name, "Familie"); A.equal(r[1].result.tools.length, 6); A.equal(r[2].result.content[0].text, "To-do angelegt: Müll");
+  r = await ask(url + "falsch", M); A.ok(r[2].result.isError); A.match(r[2].result.content[0].text, /Schlüssel/); r = await ask("https://example.org/macros/s/x/exec?claude=1", M); A.match(r[2].result.content[0].text, /nicht die Adresse/); A.equal(r[1].result.tools.length, 6);
+  s.close(); fs.rmSync(out, { recursive: true });
+});
+test("Kassenbon für die Steuer: Posten, Rabatt, Summe und Abwählen", () => {
+  const B = require("../beleg.js"), now = "2026-12-24";
+  const r = B.parse(["     STAPLES", "Musterstr. 12", "12345 Musterstadt", "Tel. 02301 123456", "HP 305 Toner schwarz   24,99 A", "Kopierpapier A4", "  3 x 4,99            14,97 A", "Ordner breit   2 x 2,49   4,98", "Schokoriegel           1,29 B", "Rabatt 10%            -2,00 A", "Zwischensumme         44,23", "SUMME       EUR       44,23", "Bar                   50,00", "MwSt 19% 6,85", "12.12.2026 14:33", "Umtausch bis 10.01.2027"].join("\n"), now);
+  A.equal(r.store, "Staples"); A.equal(r.date, "2026-12-12"); A.equal(r.total, 4423); A.deepEqual(r.items.map(x => x.c), [2499, 1497, 498, 129, -200]); A.equal(r.items[1].n, "Kopierpapier A4");
+  A.deepEqual(B.split(r.items, r.total), { tax: 4423, off: 0, gap: 0 }); r.items[3].take = false; A.deepEqual(B.split(r.items, r.total), { tax: 4294, off: 129, gap: 0 }); A.equal(B.category(r.items, r.store), "Arbeitsmittel"); A.match(B.label(r.items, r.store), /^Staples: HP 305 Toner schwarz/);
+  const t = B.parse("Buchhandlung Sonnenschein\n9783161484100 Schulbuch Physik 8  32,50 €\nGesamtbetrag 32,50 €\nDatum: 3. Dezember 2026", now); A.equal(t.date, "2026-12-03"); A.equal(t.total, 3250); A.equal(t.items[0].n, "Schulbuch Physik 8"); A.equal(B.category(t.items, t.store), "Fachliteratur");
+  A.equal(B.parse("Saturn\nNotebook X14 1.199,00\nTotal EUR 1.199,00", now).total, 119900);
+  A.equal(B.split([{ c: 500, take: true }], 1200).gap, 700); A.equal(B.split([{ c: 500, take: true }], 1200).tax, 1200); // eine Zeile fehlt: die Summe zählt
+  const c = B.answer('```json\n{"laden":"Staples","datum":"2026-12-12","summe":26.28,"posten":[{"name":"Toner","preis":24.99},{"name":"Riegel","preis":1.29}]}\n```', now); A.equal(c.total, 2628); A.equal(c.items.length, 2); A.throws(() => B.answer("nichts", now));
+});
