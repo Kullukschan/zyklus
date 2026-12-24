@@ -34,8 +34,11 @@ final class AppTests: XCTestCase {
 
         app.activate()
         let go = button("Schlafen gehen"); for _ in 0..<8 where !go.isHittable { app.swipeDown() }
-        tap(go); allow()
-        let end = button("Aufgewacht"); XCTAssertTrue(end.waitForExistence(timeout: 20)); shot("6-messung-laeuft")
+        tap(go)
+        // Auf langsamen Macs erscheint die Mikrofon-Frage erst spät
+        let end = button("Aufgewacht"), until = Date().addingTimeInterval(90)
+        while !end.exists, Date() < until { allow(2) }
+        shot("6-messung-laeuft"); XCTAssertTrue(end.exists)
         XCUIDevice.shared.press(.home); sleep(35); app.activate() // im Hintergrund weitermessen
         tap(end); allow(2)
         let ok = app.alerts.buttons["OK"]; if ok.waitForExistence(timeout: 5) { ok.tap() }

@@ -24,7 +24,8 @@ final class WebScreen: UIViewController, WKNavigationDelegate, WKUIDelegate {
         web.navigationDelegate = self
         web.uiDelegate = self
         web.isOpaque = false
-        web.backgroundColor = .clear
+        // Seitenfarbe, falls die Seite beim schnellen Scrollen noch nicht fertig gezeichnet ist
+        web.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.047, green: 0.086, blue: 0.082, alpha: 1) : .white }
         web.underPageBackgroundColor = view.backgroundColor
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
