@@ -10,8 +10,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    # iOS 26 und 27. Intel, weil GitHub dort eher freie Macs hat
-    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel, xcode-27] } }
+    # Automatisch mit iOS 26 auf Intel, weil GitHub dort eher freie Macs hat. Von Hand gestartet auch mit iOS 27
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26-intel", "xcode-27"]' || '["macos-26-intel"]') }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     defaults: { run: { working-directory: familie/ios } }
