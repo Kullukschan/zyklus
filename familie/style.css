@@ -208,3 +208,5 @@ details { margin: 10px 0; } summary { cursor: pointer; font-weight: 600; min-hei
 .bon .b2.tax { grid-template-columns: 1fr 88px; } .bon .b2.tax [data-f=c] { text-align: right; }
 @media (max-width: 380px) { #hs span { display: none; } }
 .bon.pos { padding: 6px 0; border: 0; } .bon.nop { grid-template-columns: 1fr; } .bon.nop .b2, .bon.nop small { grid-column: 1; } #tv .chip { min-height: 44px; touch-action: auto; cursor: pointer; }
+.due { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 0; } .due .body { border: 0; background: none; text-align: left; padding: 6px 0; min-height: 44px; } .due .body b { display: block; font-size: 22px; margin: 2px 0; } .due small { display: block; font-size: 14px; } .due p { grid-column: 1 / -1; margin: 0 0 6px; }
+#mc .chip, #tpw .chip, [data-car].chip { min-height: 48px; touch-action: auto; cursor: pointer; }

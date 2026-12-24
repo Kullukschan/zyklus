@@ -6,5 +6,5 @@ window.__onResume = () => { render(); SCAN.resume(); if (window.HEALTH) HEALTH.r
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.__onResume(); });
 window.addEventListener("online", () => syncSoon(500));
 setInterval(() => { if (document.visibilityState === "visible" && $("modal").classList.contains("hidden")) sync(); }, 45000);
-sync(); if (window.HEALTH) HEALTH.resume(); geoPush();
+followPeople(); BACKUP.start(); sync(); if (window.HEALTH) HEALTH.resume(); geoPush();
 if (!NATIVE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });

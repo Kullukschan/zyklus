@@ -55,6 +55,14 @@ Barcodes und Gegenstände erkennt das iPhone in der Web-App direkt mit der Kamer
 
 Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wecker, weil Apple das einer Web-App nicht erlaubt.
 
+### Zwei Personen, beliebig viele Geräte
+
+Die App kennt zwei Personen, die beide über dasselbe Google-Konto laufen. Jedes Gerät gehört zu einer davon, egal ob Handy, Tablet oder Computer. Beim Verbinden fragt die App, wer es benutzt.
+
+Sind durch verschiedene Namen zu viele Personen entstanden, erscheint auf **Heute** die Karte **Wer benutzt die App?**. Tippe auf **Festlegen**, trag beide Namen ein und wähle bei jedem alten Namen, zu wem er gehört. Arbeitszeiten, Ausgaben, Steuer und alles andere ziehen mit um, gelöscht wird nichts. Das machst du einmal auf einem Gerät, die anderen übernehmen es beim nächsten Abgleich. Rückgängig machen kannst du es auf demselben Gerät unter **Mehr**, **Familie und Kalender**. Dort wechselst du auch die Person eines Geräts.
+
+Unter **Steuer** wählst du oben, ob du beide oder nur eine Person sehen möchtest. Beim Kassenbon steht dabei, für wen er zählt.
+
 ## 4. Felder in den Kalender ziehen
 
 Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
@@ -154,15 +162,36 @@ Unter **Mehr**, **Inventar**: auf **Scannen oder fotografieren** tippen, die Art
 
 Unter **Mehr**, **Freunde und Familie** legst du Personen an und trägst ein, alle wie viele Tage ihr Kontakt haben wollt und wie oft ihr euch sehen möchtet. Nach einem Telefonat tippst du auf **Gesprochen**. Ist es zu lange her, steht es auf der Seite **Heute**, nach einer vollen Arbeitswoche weiter oben. Unter **Wer hält Kontakt?** legst du fest, ob das für euch alle gilt oder nur für eine Person.
 
-## 11. Was ist wo gespeichert?
+## 11. Auto
+
+Unter **Mehr**, **Auto** legst du ein Auto an und trägst ein, wann Hauptuntersuchung, Inspektion, Reifenwechsel oder ein Werkstatttermin anstehen. Die App zeigt, wie viele Monate oder Tage noch bleiben, und schreibt den Termin auf Wunsch in den Google Kalender. Tippst du auf **Erledigt**, trägt sie den nächsten Termin und auf Wunsch die Kosten ein.
+
+Darunter stehen alle Autokosten des Jahres nach Art, zum Beispiel Tanken, Versicherung und Werkstatt. Ausgaben, die nach Auto klingen, schlägt die App dort vor. Versicherung und Kfz-Steuer trägst du als festen Posten ein.
+
+## 12. Sicherung nach OneDrive
+
+Das geht am Computer mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
+
+1. Leg in OneDrive einen eigenen Ordner an, zum Beispiel „Familien-App“.
+2. Öffne <https://kullukschan.github.io/zyklus/familie/> und verbinde die App mit dem Familien-Code, falls noch nicht geschehen.
+3. Geh auf **Mehr**, **Sicherung**, **Ordner wählen**, such den Ordner aus und erlaube das Speichern. Am besten wählst du „Bei jedem Besuch erlauben“.
+
+Die App legt dann Unterordner an, zum Beispiel Auto, Steuer, Arbeit, Geld, Kalender, Essen, Listen und Inventar, mit lesbaren Textdateien. Im Ordner **Sicherung** liegt je Monat eine vollständige Datei, aus der du Verlorenes zurückholen kannst.
+
+Gesichert wird, wenn du auf **Jetzt sichern** tippst, und einmal am Tag von selbst, sobald du die App am Computer öffnest und der Browser den Ordner dauerhaft freigegeben hat. Die Textdateien werden jedes Mal neu geschrieben, eigene Notizen gehören deshalb in andere Dateien. Fremde Dateien ändert die App nicht, und sie löscht nichts.
+
+Zyklus, Schlaf und Schritte sind nicht dabei. Geldbeträge und Arbeitszeiten stehen lesbar in den Dateien und liegen damit auch bei Microsoft.
+
+## 13. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
 | Termine | euer Google Kalender |
-| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Auto, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
+| Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
@@ -172,7 +201,7 @@ Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten 
 
 Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 12. Wie genau ist das?
+## 14. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.

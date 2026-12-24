@@ -35,24 +35,25 @@ function bindPos(X, pick, up, want) {
 }
 const taxRead = (d, inc) => inc || !d.tx ? { tx: inc ? null : "", txp: null, bl: null } : { tx: d.tx, txp: Math.min(100, Math.max(1, +d.txp || 100)), bl: d.bl || null };
 
-function spendSheet(x0) {
-  const x = x0 || { d: today(), c: null, t: "", cat: "Lebensmittel", who: S.me }, X = (x.pos || []).map(p => Object.assign({ take: true }, p));
+/** pre: Vorgaben für eine neue Ausgabe */
+function spendSheet(x0, pre) {
+  const x = x0 || Object.assign({ d: today(), c: null, t: "", cat: "Lebensmittel", who: S.me }, pre), X = (x.pos || []).map(p => Object.assign({ take: true }, p));
   form(x0 ? "Buchung ändern" : "Neue Ausgabe", `<div class="two">${amountField("c", x.c, "Betrag in Euro")}<label class="f">Datum<input type="date" name="d" required value="${esc(x.d)}"></label></div><label class="f">Text<input type="text" name="t" maxlength="120" value="${esc(x.t)}" placeholder="z. B. Rewe"></label>
-    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : taxFields(x) + `<div id="txq">${posField}</div>`}${x.note ? `<label class="f">Notiz<textarea name="note" maxlength="1000" rows="2">${esc(x.note)}</textarea></label>` : ""}`,
+    ${catField(x)}<div class="two">${x.goal ? "" : kindField(x)}<label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>${x.goal ? "" : carField(x) + taxFields(x) + `<div id="txq">${posField}</div>`}${x.note ? `<label class="f">Notiz<textarea name="note" maxlength="1000" rows="2">${esc(x.note)}</textarea></label>` : ""}`,
     d => { const c = readAmount(d.c); if (c == null) return false; const inc = !x.goal && !!d.in, was = (x.pos || []).map(p => Object.assign({ take: true }, p)), shop = (x.t || "").split(": ")[0];
       if (was.length && d.t.trim() === x.t && x.t === BELEG.label(was, shop)) d.t = BELEG.label(X, shop); // selbst erzeugter Text folgt den Posten
-      put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, d.note == null ? {} : { note: d.note.trim() }, x.goal ? {} : taxRead(d, inc), x.goal || !x.pos && !posList(X).length ? {} : { pos: posList(X) }), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
-  const f = $("ff"); let own = !!x0; f.elements.cat.onchange = () => { own = true; }; f.elements.t.oninput = () => { if (!own && f.elements.t.value) f.elements.cat.value = L.catOf(f.elements.t.value, all("money")); };
-  bindKind(); if (!x.goal) { bindPos(X); bindTax(!x0); } if (!x0) f.elements.c.focus();
+      put("money", Object.assign(x, { c, d: d.d, t: d.t.trim(), in: inc, cat: inc ? "Einnahme" : d.cat, who: d.who || null }, d.note == null ? {} : { note: d.note.trim() }, x.goal ? {} : carRead(d), x.goal ? {} : taxRead(d, inc), x.goal || !x.pos && !posList(X).length ? {} : { pos: posList(X) }), x0 ? undefined : uid()); }, x0 ? () => del(x0.id) : null);
+  const f = $("ff"); let own = !!x0 || !!pre; f.elements.cat.onchange = () => { own = true; }; f.elements.t.oninput = () => { if (!own && f.elements.t.value) f.elements.cat.value = L.catOf(f.elements.t.value, all("money")); };
+  bindKind(); if (!x.goal) { bindPos(X); bindTax(!x0); bindCar(!x0 && !pre); } if (!x0) f.elements.c.focus();
 }
-function billSheet(x0) {
-  const x = x0 || { t: "", c: null, cat: "Wohnen", every: 1, due: today().slice(0, 8) + "01", who: null };
+function billSheet(x0, pre) {
+  const x = x0 || Object.assign({ t: "", c: null, cat: "Wohnen", every: 1, due: today().slice(0, 8) + "01", who: null }, pre);
   form(x0 ? "Fester Posten" : "Neuer fester Posten", `<label class="f">Name<input type="text" name="t" required maxlength="80" value="${esc(x.t)}" placeholder="z. B. Miete, Gehalt, Kfz-Versicherung"></label><div class="two">${amountField("c", x.c, "Betrag in Euro")}${kindField(x)}</div>${catField(x)}
     <div class="two"><label class="f">Wie oft<select name="every">${opts(EVERY, x.every)}</select></label><label class="f">Wer<select name="who">${whoOpts(x.who, "Gemeinsam")}</select></label></div>
-    <div class="two"><label class="f">Erstmals fällig<input type="date" name="due" required value="${esc(x.due)}"></label><label class="f">Endet am<input type="date" name="end" value="${esc(x.end)}"></label></div>${taxFields(x)}
+    <div class="two"><label class="f">Erstmals fällig<input type="date" name="due" required value="${esc(x.due)}"></label><label class="f">Endet am<input type="date" name="end" value="${esc(x.end)}"></label></div>${carField(x)}${taxFields(x)}
     <p class="mute">Der Posten zählt in jedem fälligen Monat automatisch mit. Ändert sich der Betrag, trag beim alten ein Ende ein und leg einen neuen an, dann bleiben frühere Monate richtig.</p>`,
-    d => { const c = readAmount(d.c); if (c == null) return false; if (d.end && d.end < d.due) { toast("Das Ende liegt vor dem ersten Termin"); return false; } put("bill", Object.assign(x, { t: d.t.trim(), c, in: !!d.in, cat: d.in ? "Einnahme" : d.cat, every: +d.every, due: d.due, end: d.end || null, who: d.who || null }, taxRead(d, !!d.in)), x0 ? undefined : uid()); }, x0 ? () => { if (confirm("„" + x0.t + "“ ganz löschen? Der Posten verschwindet auch aus früheren Monaten.")) del(x0.id); } : null);
-  bindKind(); bindTax(!x0);
+    d => { const c = readAmount(d.c); if (c == null) return false; if (d.end && d.end < d.due) { toast("Das Ende liegt vor dem ersten Termin"); return false; } put("bill", Object.assign(x, { t: d.t.trim(), c, in: !!d.in, cat: d.in ? "Einnahme" : d.cat, every: +d.every, due: d.due, end: d.end || null, who: d.who || null }, carRead(d), taxRead(d, !!d.in)), x0 ? undefined : uid()); }, x0 ? () => { if (confirm("„" + x0.t + "“ ganz löschen? Der Posten verschwindet auch aus früheren Monaten.")) del(x0.id); } : null);
+  bindKind(); bindTax(!x0); bindCar(!x0 && !pre);
 }
 function budgetSheet() {
   const B = {}; all("budget").forEach(b => { B[b.cat] = b; });

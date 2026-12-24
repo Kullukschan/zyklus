@@ -4,7 +4,8 @@ window.familieDemo = function (L, t) {
   const items = {}, events = [], hist = [], iso = (k, h) => new Date(k + "T" + h).toISOString(); let n = 0;
   const add = (type, data, id) => { items[id || "d" + (++n)] = { type, data }; };
   add("person", { name: "Robin", color: "#0f766e", pos: 0 }, "p1"); add("person", { name: "Kim", color: "#c2410c", pos: 1 }, "p2"); add("person", { name: "Mika", color: "#1d6fb8", kid: true, pos: 2 }, "p3");
-  add("cfg", { cals: { robin: { on: true, who: "p1" }, kim: { on: true, who: "p2" }, familie: { on: true } }, loadLimit: 4 }, "cfg");
+  add("cfg", { cals: { robin: { on: true, who: "p1" }, kim: { on: true, who: "p2" }, familie: { on: true } }, users: ["p1", "p2"], loadLimit: 4 }, "cfg");
+  add("cfg", { car: 1, n: "Familienauto", due: [{ id: "u1", k: "Hauptuntersuchung", d: L.addDays(L.mAdd(t.slice(0, 7), 6) + "-01", -1), every: 24 }, { id: "u2", k: "Inspektion", d: L.mAdd(t.slice(0, 7), 2) + "-01", every: 12 }], log: [] }, "car1");
   const ev = (d, a, b, title, cal, loc) => events.push({ id: "e" + (++n), cal, t: title, ad: !a, s: a ? iso(L.addDays(t, d), a) : L.addDays(t, d), e: a ? iso(L.addDays(t, d), b) : L.addDays(t, d + 1), loc });
   const m = L.diff(t, L.addDays(L.monday(t), 7));
   ev(0, "09:00", "10:30", "Besprechung Projektstart", "robin"); ev(0, "16:00", "17:00", "Schwimmkurs Mika", "familie", "Hallenbad"); ev(1, "18:00", "19:30", "Elternabend", "kim", "Schule"); ev(2, null, null, "Papiertonne", "familie");

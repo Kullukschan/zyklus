@@ -173,5 +173,7 @@ window.HEALTH = (function () {
   // nach jedem Abgleich neue Freigaben entschlüsseln
   let lastRev = -1;
   setInterval(() => { if (S.rev !== lastRev) { lastRev = S.rev; open(); } }, 1500);
-  return { hard, nights, todayCard, bindToday: v => v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }), resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
+  /** Das Handy gehört jetzt einer anderen Person: alte Freigaben zurückziehen, unter der neuen neu schreiben */
+  function moved(old) { if (DEMO) return; Object.keys(G.pub || {}).forEach(k => { const id = "share-" + k + "-" + old; if (S.items[id]) del(id); }); G.pub = {}; keep(); later(); }
+  return { moved, hard, nights, todayCard, bindToday: v => v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }), resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
 })();
