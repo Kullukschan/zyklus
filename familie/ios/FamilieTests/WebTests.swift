@@ -56,7 +56,8 @@ import XCTest
             addEventListener("error", f); document.addEventListener("securitypolicyviolation", f);
             startDemo(); let n = 0;
             for (const [t, s] of [["heute", ""]].concat(Object.keys(PAGES).map(k => ["mehr", k]))) {
-                try { go(t, s); await new Promise(r => setTimeout(r, 60)); if (document.getElementById("view").textContent.trim().length < 20) err.push("leer: " + t + "/" + s); n++; } catch (e) { err.push(t + "/" + s + ": " + e.message); }
+                try { go(t, s); await new Promise(r => setTimeout(r, 60)); if (document.getElementById("view").textContent.trim().length < 20) err.push("leer: " + t + "/" + s);
+                    document.querySelectorAll("#view input, #view select, #view button").forEach(e => { if (e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".chips")) err.push("ragt hinaus: " + s + " " + (e.name || e.id || e.className)); }); n++; } catch (e) { err.push(t + "/" + s + ": " + e.message); }
             }
             return { err: err.join(" | "), n };
             """) as? [String: Any] ?? [:]
