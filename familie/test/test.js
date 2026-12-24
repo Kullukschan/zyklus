@@ -268,6 +268,6 @@ test("Kassenbon für die Steuer: Posten, Rabatt, Summe und Abwählen", () => {
 test("Erinnerungen im Google Kalender: aus, eigene, Voreinstellung, gelöschter Termin", () => {
   const g = gas(); g.ctx.einrichten(); const id = "a".repeat(20), cal = "ich@example.org", sync = ops => g.call({ t: g.props.token, a: "sync", since: 0, ops }), ev = { t: "Zahnarzt", d1: "2026-12-28", d2: "2026-12-28", t1: "09:00", t2: "10:00" };
   let r = sync([{ op: "evPut", id, cal, isNew: true, ev }, { op: "evRem", id, cal, m: [] }]); A.equal(r.rem, 1); A.deepEqual(r.errors, []); const e = g.cal[cal][id]; A.equal(JSON.stringify(e.reminders), '{"useDefault":false,"overrides":[]}');
-  sync([{ op: "evRem", id, cal, m: [60, 1440, -5, 99999] }]); A.deepEqual(e.reminders.overrides.map(x => x.minutes), [60, 1440]); A.equal(e.summary, "Zahnarzt");
+  sync([{ op: "evRem", id, cal, m: [60, 1440, -5, 99999] }]); A.equal(e.reminders.overrides.map(x => x.minutes).join(), "60,1440"); A.equal(e.summary, "Zahnarzt");
   sync([{ op: "evRem", id, cal, m: null }]); A.equal(e.reminders.useDefault, true); A.deepEqual(sync([{ op: "evRem", id: "b".repeat(20), cal, m: [] }]).errors, []);
 });
