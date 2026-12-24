@@ -1,0 +1,41 @@
+name: Familie iPhone, Test
+on:
+  push:
+    paths: ["familie/**", "!familie/android/**", "!familie/server/**", "!**.md", "model.js", "qrcode.js", ".github/workflows/familie-ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults: { run: { working-directory: familie/ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulator vorbereiten
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r=sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])), key=lambda k:[int(n) for n in k.split('iOS-')[1].split('-')]); print(next(x['udid'] for x in d[r[-1]] if 'iPhone' in x['name']))")
+          echo "SIM=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array de
+          xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string de_DE
+          xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+      - name: Bauen
+        run: set -o pipefail; xcodebuild build-for-testing -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|TEST' || { tail -60 build.log; exit 1; }
+      - name: Testen
+        run: set -o pipefail; xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Ergebnis.xcresult 2>&1 | tee test.log | grep -E 'error:|passed|failed|TEST'
+      - name: Bilder und Protokolle sammeln
+        if: always()
+        run: |
+          mkdir -p out; cp ./*.log out/ || true
+          xcrun xcresulttool export attachments --path build/Ergebnis.xcresult --output-path out/bilder || true
+          { grep -hE 'error:' ./*.log || true; } | sort -u | head -9 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ergebnis, path: familie/ios/out, retention-days: 7 }

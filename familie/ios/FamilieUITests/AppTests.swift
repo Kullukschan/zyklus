@@ -1,0 +1,41 @@
+import XCTest
+
+/// Bedient die App wie ein Mensch und hält Bilder der wichtigsten Seiten fest.
+final class AppTests: XCTestCase {
+    private let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() { continueAfterFailure = false; app.launch() }
+
+    private func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+    private func tap(_ e: XCUIElement, _ s: TimeInterval = 20) { XCTAssertTrue(e.waitForExistence(timeout: s), e.debugDescription); e.tap() }
+    private func button(_ t: String) -> XCUIElement { app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t)).firstMatch }
+    private func down(to e: XCUIElement) { for _ in 0..<8 where !e.exists || !e.isHittable { app.swipeUp() } }
+    /// Erlaubnisfragen des Systems bestätigen
+    private func allow(_ s: TimeInterval = 8) {
+        for t in ["Erlauben", "Allow", "OK"] { let b = home.alerts.buttons[t].firstMatch; if b.waitForExistence(timeout: t == "Erlauben" ? s : 1) { b.tap(); return } }
+    }
+
+    func testWeckerUndSchlaf() {
+        tap(button("Mit Beispieldaten"))
+        XCTAssertTrue(button("Mehr").waitForExistence(timeout: 10)); shot("1-heute")
+        tap(button("Mehr")); shot("2-mehr")
+        let s = button("Schlaf und Wecker"); down(to: s); tap(s); shot("3-schlaf")
+
+        let p = button("Probewecker"); down(to: p); tap(p)
+        allow(); shot("4-gestellt")
+        XCUIDevice.shared.press(.home)
+        let off = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ausschalten' OR label CONTAINS[c] 'Stop' OR label CONTAINS[c] 'Stopp'")).firstMatch
+        let rang = off.waitForExistence(timeout: 40); shot("5-wecker-klingelt")
+        XCTAssertTrue(rang, home.debugDescription)
+        off.tap()
+
+        app.activate()
+        let go = button("Schlafen gehen"); for _ in 0..<8 where !go.isHittable { app.swipeDown() }
+        tap(go); allow()
+        let end = button("Aufgewacht"); XCTAssertTrue(end.waitForExistence(timeout: 20)); shot("6-messung-laeuft")
+        XCUIDevice.shared.press(.home); sleep(35); app.activate() // im Hintergrund weitermessen
+        tap(end); allow(2)
+        let ok = app.alerts.buttons["OK"]; if ok.waitForExistence(timeout: 5) { ok.tap() }
+        XCTAssertTrue(button("Schlafen gehen").waitForExistence(timeout: 10)); shot("7-beendet")
+    }
+}

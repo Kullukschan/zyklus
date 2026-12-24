@@ -1,0 +1,72 @@
+import XCTest
+@testable import Familie
+
+final class LogicTests: XCTestCase {
+    /// Gleiche Eingaben wie in der Android-Auswertung (`Analyse.java`) müssen dieselben Ergebnisse liefern. Die Sollwerte stammen von dort.
+    func testAnalyseWieAndroid() {
+        var s: Int64 = 12345
+        func rnd() -> Double { s = (s &* 1103515245 &+ 12345) & 0x7fffffff; return Double(s) / Double(0x7fffffff) }
+        var sn = Analyse.Snore(), hits = 0, rustles = 0, db = 0.0, t = 0
+        for f in 0..<12000 {
+            var b = [Int16](repeating: 0, count: 800)
+            let sec = Double(f) / 20, snore = sec > 60 && sec < 300 && sec.truncatingRemainder(dividingBy: 4) < 1.2, noise = sec > 330 && f % 137 < 9
+            for i in 0..<800 {
+                var x = (rnd() - 0.5) * 60
+                if snore { x += 6000 * sin(2 * Double.pi * 120 * Double(t) / 16000) }
+                if noise { x += (rnd() - 0.5) * 9000 }
+                b[i] = Int16(x); t += 1
+            }
+            if sn.add(b[...]) { hits += 1 }
+            if sn.rustle { rustles += 1 }
+            db += sn.lastDb
+        }
+        var m = Analyse.Motion(), moved = 0
+        for q in 0..<600 {
+            for _ in 0..<10 { let k = q % 50 < 3 ? 0.8 : 0.01; let x = (rnd() - 0.5) * k, y = (rnd() - 0.5) * k, z = 9.81 + (rnd() - 0.5) * k; m.add(x, y, z) }
+            if m.second() { moved += 1 }
+        }
+        XCTAssertEqual(hits, 58)
+        XCTAssertEqual(rustles, 2)
+        XCTAssertEqual(db, 381091.4396728413, accuracy: 0.01)
+        XCTAssertEqual(moved, 49)
+    }
+    func testFrueherWecken() {
+        XCTAssertFalse(Analyse.lightNow([3, 3, 3]))
+        XCTAssertFalse(Analyse.lightNow(Array(repeating: 0, count: 20)))
+        XCTAssertTrue(Analyse.lightNow(Array(repeating: 0, count: 16) + [0, 1, 1, 1]))
+        XCTAssertTrue(Analyse.lightNow(Array(repeating: 0, count: 10) + [0.7, 0, 0.7, 0, 0.7, 0, 0.7, 0, 0, 0]))
+    }
+    func testNaechte() throws {
+        let id = "1700000000000", d = Nights.dir(id)!
+        try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        defer { Nights.delete(id) }
+        Nights.append(d, 1700000000000, 1.0 / 3, 41.6, true)
+        Nights.append(d, 1700000030000, 0, 30, false)
+        let h = try FileHandle(forWritingTo: d.appendingPathComponent("epochs.csv")); _ = try h.seekToEnd(); try h.write(contentsOf: Data("17000".utf8)); try h.close()
+        XCTAssertEqual(Nights.epochs(id), [[1700000000000, 0.3, 42, 1], [1700000030000, 0, 30, 0]])
+        try Nights.wav([1, 2]).write(to: Nights.clip(id, "1700000001000.wav")!)
+        XCTAssertEqual((Nights.list(running: nil).first { $0["id"] as? String == id }?["clips"] as? [[String: Any]])?.count, 1)
+        Nights.cleanup(now: 1700000000000 + 15 * 864e5)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: Nights.clip(id, "1700000001000.wav")!.path))
+        XCTAssertEqual(Nights.epochs(id).count, 2)
+        Nights.cleanup(now: 1700000000000 + 401 * 864e5)
+        XCTAssertTrue(Nights.epochs(id).isEmpty)
+        XCTAssertNil(Nights.dir("../x")); XCTAssertNil(Nights.clip(id, "../epochs.wav"))
+    }
+    func testDateien() {
+        XCTAssertNil(LocalFiles.file("/familie/../../x"))
+        XCTAssertTrue(LocalFiles.range("bytes=0-1", 10)! == (0, 1))
+        XCTAssertTrue(LocalFiles.range("bytes=4-", 10)! == (4, 9))
+        XCTAssertTrue(LocalFiles.range("bytes=-3", 10)! == (7, 9))
+        XCTAssertNil(LocalFiles.range("bytes=10-", 10))
+    }
+    func testBesuche() {
+        XCTAssertNil(Places.record([], "a", false, 1000))
+        let e = Places.record([], "a", true, 1000)!
+        XCTAssertNil(Places.record(e, "a", true, 2000))
+        let g = Places.record(e, "a", false, 3000)!
+        XCTAssertEqual(g.map(\.in), [true, false])
+        XCTAssertNil(Places.record(g, "a", false, 9e9))
+        XCTAssertNotNil(Places.record(e, "a", true, 1000 + 13 * 36e5))
+    }
+}

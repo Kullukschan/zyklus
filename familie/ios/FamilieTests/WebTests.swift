@@ -1,0 +1,87 @@
+import WebKit
+import XCTest
+@testable import Familie
+
+/// Prüft die gemeinsame Oberfläche in der echten App: Was in Safari geht, muss auch mit der eigenen Adresse der App gehen.
+@MainActor final class WebTests: XCTestCase {
+    private var web: WKWebView { WebScreen.shared.web }
+
+    private func js(_ s: String, _ a: [String: Any] = [:]) async throws -> Any? { try await web.callAsyncJavaScript(s, arguments: a, in: nil, contentWorld: .page) }
+
+    override func setUp() async throws {
+        for _ in 0..<100 {
+            if web != nil, let ok = try? await js("return document.readyState === 'complete' && !!window.HEALTH") as? Bool, ok { return }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        XCTFail("Die Oberfläche wurde nicht geladen")
+    }
+
+    func testGrundlagen() async throws {
+        let r = try await js("""
+            const out = { secure: isSecureContext, os: FamNative.os, standalone: navigator.standalone };
+            const k = await crypto.subtle.importKey("raw", crypto.getRandomValues(new Uint8Array(32)), "AES-GCM", false, ["encrypt", "decrypt"]);
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode("geheim"));
+            out.crypto = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, k, c));
+            localStorage.setItem("probe", "1"); out.store = localStorage.getItem("probe"); localStorage.removeItem("probe");
+            return out;
+            """) as? [String: Any] ?? [:]
+        XCTAssertEqual(r["secure"] as? Bool, true)
+        XCTAssertEqual(r["os"] as? String, "ios")
+        XCTAssertEqual(r["standalone"] as? Bool, true)
+        XCTAssertEqual(r["crypto"] as? String, "geheim")
+        XCTAssertEqual(r["store"] as? String, "1")
+    }
+
+    func testBruecke() async throws {
+        let r = try await js("""
+            const p = f => JSON.parse(f());
+            return { setup: Object.keys(p(FamNative.setup)).sort().join(), sleep: p(FamNative.sleepState).running, nights: Array.isArray(p(FamNative.nights)),
+                     night: p(() => FamNative.night("12345678")).length, geo: p(FamNative.geoState).on, events: p(FamNative.geoEvents).length, off: FamNative.alarm(0, 0), leer: FamNative.night("../../x") };
+            """) as? [String: Any] ?? [:]
+        XCTAssertEqual(r["setup"] as? String, "alarm,mic,notif")
+        XCTAssertEqual(r["sleep"] as? Bool, false)
+        XCTAssertEqual(r["nights"] as? Bool, true)
+        XCTAssertEqual(r["night"] as? Int, 0)
+        XCTAssertEqual(r["geo"] as? Bool, false)
+        XCTAssertEqual(r["events"] as? Int, 0)
+        XCTAssertEqual(r["off"] as? Bool, true)
+        XCTAssertEqual(r["leer"] as? String, "[]")
+    }
+
+    /// Jede Seite einmal mit Beispieldaten öffnen: keine Fehler, nichts von der Sicherheitsregel der Seite blockiert
+    func testAlleSeiten() async throws {
+        let r = try await js("""
+            const err = []; const f = e => err.push(e.violatedDirective ? "CSP " + e.violatedDirective + " " + e.blockedURI : e.message);
+            addEventListener("error", f); document.addEventListener("securitypolicyviolation", f);
+            startDemo(); let n = 0;
+            for (const [t, s] of [["heute", ""]].concat(Object.keys(PAGES).map(k => ["mehr", k]))) {
+                try { go(t, s); await new Promise(r => setTimeout(r, 60)); if (document.getElementById("view").textContent.trim().length < 20) err.push("leer: " + t + "/" + s); n++; } catch (e) { err.push(t + "/" + s + ": " + e.message); }
+            }
+            return { err: err.join(" | "), n };
+            """) as? [String: Any] ?? [:]
+        XCTAssertEqual(r["err"] as? String, "")
+        XCTAssertGreaterThan(r["n"] as? Int ?? 0, 8)
+    }
+
+    func testBonLesen() async throws {
+        let t = try await js("""
+            const c = document.createElement("canvas"); c.width = 1000; c.height = 500; const x = c.getContext("2d");
+            x.fillStyle = "#fff"; x.fillRect(0, 0, 1000, 500); x.fillStyle = "#000"; x.font = "56px Courier"; x.fillText("MILCH        1,29", 60, 140); x.fillText("BUTTER       2,49", 60, 260);
+            const f = await new Promise(r => c.toBlob(r, "image/png"));
+            return await OCR.read([f]);
+            """) as? String ?? ""
+        XCTAssertTrue(t.contains("MILCH") && t.contains("2,49"), t)
+    }
+
+    func testAufnahmeAbspielen() async throws {
+        let id = "1700000000001"
+        try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)
+        defer { Nights.delete(id) }
+        try Nights.wav((0..<32000).map { Int16(8000 * sin(Double($0) / 12)) }).write(to: Nights.clip(id, "1700000001000.wav")!)
+        let d = try await js("""
+            return await new Promise(r => { const a = new Audio("/native/clip/" + id + "/1700000001000.wav"); a.preload = "auto"; a.onloadedmetadata = () => r(a.duration); a.onerror = () => r(-1); a.load(); setTimeout(() => r(-2), 15000); });
+            """, ["id": id]) as? Double ?? -3
+        XCTAssertEqual(d, 2, accuracy: 0.05)
+    }
+}
