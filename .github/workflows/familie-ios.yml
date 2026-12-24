@@ -31,14 +31,23 @@ jobs:
       - name: Bauen
         run: set -o pipefail; xcodebuild build-for-testing -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|TEST' || { tail -60 build.log; exit 1; }
       - name: Testen
-        run: set -o pipefail; xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -testLanguage de -testRegion DE -resultBundlePath build/Ergebnis.xcresult 2>&1 | tee test.log | grep -E 'error:|passed|failed|TEST|GEPRÜFT'
+        run: |
+          set -o pipefail
+          testen() { xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -testLanguage de -testRegion DE "$@" 2>&1 | tee -a test.log | grep -E 'error:|passed|failed|TEST|GEPRÜFT'; }
+          ok=0
+          testen -only-testing:FamilieTests -resultBundlePath build/Logik.xcresult || ok=1
+          # Neu installieren, damit die Bedienung wie beim ersten Start ohne Erlaubnisse beginnt
+          xcrun simctl uninstall "$SIM" de.didi.familie || true
+          testen -only-testing:FamilieUITests -resultBundlePath build/Ergebnis.xcresult || ok=1
+          exit $ok
       - name: Fassung für echte iPhones bauen
         run: ./scripts/archiv.sh > archiv.log 2>&1 || { grep -E 'error:' archiv.log; tail -30 archiv.log; exit 1; }
       - name: Abstürze und beendete Prozesse zeigen
         if: failure()
         run: |
-          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -5); do echo "== $f"; head -c 2500 "$f"; echo; done
-          xcrun simctl spawn "$SIM" log show --last 25m --style compact --predicate 'eventMessage CONTAINS[c] "familie" OR process == "Familie"' 2>/dev/null | grep -iE 'terminat|jetsam|crash|watchdog|exited|alarmkit|alarm.*(error|denied|schedul)' | cut -c1-300 | tail -80 || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -20 | grep -i familie | head -3); do echo "== $f"; head -c 2500 "$f"; echo; done
+          xcrun simctl spawn "$SIM" log show --last 25m --style compact --predicate 'eventMessage CONTAINS[c] "familie" OR process == "Familie"' 2>/dev/null | grep -iE 'terminat|jetsam|crash|watchdog|exited|alarmkit|alarm.*(error|denied|schedul)' | cut -c1-300 | tail -60 || true
+          xcrun simctl spawn "$SIM" log show --last 25m --style compact --predicate 'process == "mobiletimerd" OR subsystem BEGINSWITH "com.apple.AlarmKit"' 2>/dev/null | grep -iE 'familie|error|fail|alert|fire|suppress' | cut -c1-300 | tail -80 || true
       - name: Bilder und Protokolle sammeln
         if: always()
         run: |

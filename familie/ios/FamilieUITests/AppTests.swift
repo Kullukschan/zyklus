@@ -4,7 +4,7 @@ import XCTest
 final class AppTests: XCTestCase {
     private let app = XCUIApplication(), home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() { continueAfterFailure = false; app.launch() }
+    override func setUp() { continueAfterFailure = false }
 
     private func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     private func tap(_ e: XCUIElement, _ s: TimeInterval = 20) { XCTAssertTrue(e.waitForExistence(timeout: s), e.debugDescription); e.tap() }
@@ -16,7 +16,22 @@ final class AppTests: XCTestCase {
         return false
     }
 
+    /// Läuft zuerst: Der Wecker muss danach auch mit erlaubten Mitteilungen klingeln
+    func testErinnerung() {
+        app.launchArguments = ["-probe"]; app.launch()
+        let asked = Date().addingTimeInterval(90); var allowed = false
+        while !allowed, Date() < asked { allowed = allow(2) }
+        XCTAssertTrue(allowed, "Die Frage nach den Mitteilungen kam nicht")
+        XCUIDevice.shared.press(.home)
+        let n = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'So sieht eine Erinnerung aus'")).firstMatch
+        let came = n.waitForExistence(timeout: 60); shot("0-erinnerung")
+        XCTAssertTrue(came, home.debugDescription)
+        n.tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+    }
+
     func testWeckerUndSchlaf() {
+        app.launch()
         tap(button("Mit Beispieldaten"))
         XCTAssertTrue(button("Mehr").waitForExistence(timeout: 10)); shot("1-heute")
         tap(button("Mehr")); shot("2-mehr")
