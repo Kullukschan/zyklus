@@ -93,6 +93,20 @@ import XCTest
         XCTAssertEqual(r["foto"] as? Int, 0)
     }
 
+    /// Bilderkennung im Hintergrundprozess, mit dem App-Symbol als Foto
+    func testBildErkennen() async throws {
+        let r = try await js("""
+            const i = new Image(); i.src = "icon-512.png"; await i.decode();
+            const c = document.createElement("canvas"); c.width = c.height = 512; c.getContext("2d").drawImage(i, 0, 0);
+            const d = await BILD.read(c);
+            return { n: d.list.length, text: d.list.map(x => x.n + " " + x.p.toFixed(3)).join(", "), none: d.none, lens: FamNative.lens("") };
+            """) as? [String: Any] ?? [:]
+        print("GEPRÜFT: Das App-Symbol sieht aus wie: \(r["text"] ?? "")")
+        XCTAssertEqual(r["n"] as? Int, 5)
+        XCTAssertLessThanOrEqual(r["none"] as? Double ?? 2, 1)
+        XCTAssertEqual(r["lens"] as? Bool, false)
+    }
+
     func testAufnahmeAbspielen() async throws {
         let id = "1700000000001"
         try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)
