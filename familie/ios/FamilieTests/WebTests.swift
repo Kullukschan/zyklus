@@ -83,7 +83,7 @@ import XCTest
             return b.map(x => x.dataset.w).join();
             """) as? String
         XCTAssertEqual(wahl, "hier,extern")
-        func offen() -> Bool { (WebScreen.shared.presentedViewController as? Scanner).map { !$0.isBeingPresented } ?? false }
+        func offen() -> Bool { (WebScreen.shared.presentedViewController as? Familie.Scanner).map { !$0.isBeingPresented } ?? false }
         for _ in 0..<100 where !offen() { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertTrue(offen(), "Der Scanner öffnet sich nicht")
         WebScreen.shared.dismiss(animated: false)
