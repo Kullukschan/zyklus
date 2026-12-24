@@ -24,13 +24,13 @@ function vStock(v) {
   const S0 = all("stock").filter(s => s.q > 0), D = all("dish").filter(d => L.restOf(d) >= 1 && L.diff(d.d, today()) <= 14).sort((a, b) => a.d < b.d ? 1 : -1), t = today();
   const li = s => `<li data-find="${esc(L.fold(s.n))}"><button class="body" data-st="${esc(s.id)}">${esc(s.n)}<small class="${s.exp && s.exp <= L.addDays(t, 2) ? "late" : ""}">${s.exp ? (s.exp < t ? "Datum war " : "haltbar bis ") + esc(L.dm(s.exp)) : s.day ? "seit " + esc(L.dm(s.day)) : ""}</small></button><b class="amt">${esc(Q(s.q, s.u))}</b></li>`;
   const H = usedLog().slice(0, 12), m = t.slice(0, 7), lost = all("use").filter(u => LOST[u.kind] && u.d.slice(0, 7) === m), eur = lost.reduce((a, u) => a + (u.c || 0), 0);
-  v.innerHTML = `<div class="row"><button class="btn main" id="bs">Bon scannen</button><button class="btn" id="ck">Gekocht</button><button class="btn" id="sa">Von Hand</button></div>
+  v.innerHTML = `<div class="row q4"><button class="btn main" id="bs">Bon scannen</button><button class="btn main" id="bq">Barcode scannen</button><button class="btn" id="ck">Gekocht</button><button class="btn" id="sa">Von Hand</button></div>
     ${D.length ? `<h2>Gekochtes</h2><ul class="list">${D.map(d => `<li><button class="body" data-di="${esc(d.id)}">${esc(d.t)}<small>${esc([rel(d.d), d.kcal != null ? "noch etwa " + kc(Math.round(d.kcal * L.restOf(d) / 100)) : ""].filter(Boolean).join(" · "))}</small></button><b class="amt">${nq(Math.round(L.restOf(d)))} %</b></li>`).join("")}</ul>` : ""}
     ${S0.length > 10 ? '<div class="add"><input type="text" id="sf" placeholder="Suchen" aria-label="Speisekammer durchsuchen" autocomplete="off"></div>' : ""}
-    ${L.PLACES.map(p => { const g = S0.filter(s => (s.place || "Vorrat") === p).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : (a.exp || "9") > (b.exp || "9") ? 1 : a.n.localeCompare(b.n, "de")); return g.length ? `<section class="plc"><h2>${p}</h2><ul class="list">${g.map(li).join("")}</ul></section>` : ""; }).join("") || '<p class="empty">Die Speisekammer ist leer. Fotografiere einen Kassenbon, dann schlägt die App die Produkte vor.</p>'}
+    ${L.PLACES.map(p => { const g = S0.filter(s => (s.place || "Vorrat") === p).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : (a.exp || "9") > (b.exp || "9") ? 1 : a.n.localeCompare(b.n, "de")); return g.length ? `<section class="plc"><h2>${p}</h2><ul class="list">${g.map(li).join("")}</ul></section>` : ""; }).join("") || '<p class="empty">Die Speisekammer ist leer. Fotografiere einen Kassenbon oder scanne die Barcodes von dem, was schon da ist.</p>'}
     ${lost.length ? `<p class="mute">Diesen Monat verloren gegangen: ${lost.length === 1 ? "eine Sache" : lost.length + " Sachen"}${eur ? ", etwa " + L.euro(eur) : ""}.</p>` : ""}
     ${H.length ? `<h2>Zuletzt verwendet</h2><ul class="list">${H.map(h => `<li><button class="body" data-hi="${esc(h.id)}">${esc(h.t)}<small>${esc(h.s)}</small></button></li>`).join("")}</ul>` : ""}`;
-  $("bs").onclick = scanSheet; $("ck").onclick = () => cookSheet(null); $("sa").onclick = () => stockSheet(null);
+  $("bs").onclick = scanSheet; $("bq").onclick = () => SCAN.open("stock"); $("ck").onclick = () => cookSheet(null); $("sa").onclick = () => stockSheet(null);
   const find = () => { const q = L.fold($("sf").value); v.querySelectorAll("[data-find]").forEach(x => x.classList.toggle("hidden", !!q && !x.dataset.find.includes(q))); v.querySelectorAll(".plc").forEach(s => s.classList.toggle("hidden", !s.querySelector("li:not(.hidden)"))); };
   if ($("sf")) { $("sf").value = V.find || ""; $("sf").oninput = () => { V.find = $("sf").value; find(); }; find(); }
   v.querySelectorAll("[data-st]").forEach(b => { b.onclick = () => useSheet(get(b.dataset.st)); }); bindDishes(v);
@@ -163,6 +163,11 @@ function scanSheet() {
   });
 }
 /** Vorschläge prüfen und berichtigen; Korrekturen merkt sich die App für den nächsten Bon */
+/** In die Speisekammer legen; Gleiches mit gleichem Haltbarkeitsdatum wird zusammengezählt. st: bisheriger Vorrat */
+function addStock(z, st) {
+  const o = st.find(s => (s.exp || "") === (z.exp || "") && L.fold(s.n) === L.fold(z.n) && L.norm(s.u) === L.norm(z.u) && s.place === z.place && (s.g || 0) === (z.g || 0));
+  if (o) { o.q = L.r2(o.q + z.q); o.c = (o.c || 0) + (z.c || 0) || null; o.day = z.day; put("stock", o, o.id); } else { const id = uid(); put("stock", z, id); st.push(Object.assign({ id }, z)); }
+}
 function bonSheet(r) {
   const X = r.items, day = r.date && r.date <= today() ? r.date : today(), label = "Einkauf" + (r.store ? " " + r.store : ""), sum = r.total || null, dup = sum && all("money").some(m => m.c === sum && m.d === day && !m.in);
   const row = (x, i) => `<div class="bon${x.take ? "" : " off"}" data-i="${i}"><input type="checkbox" data-f="take"${x.take ? " checked" : ""} aria-label="${esc(x.n || "Zeile")} übernehmen"><input type="text" data-f="n" value="${esc(x.n)}" maxlength="80" aria-label="Produkt" autocomplete="off"><div class="b2"><input type="text" inputmode="decimal" data-f="q" value="${nq(x.q)}" aria-label="Menge"><select data-f="u" aria-label="Einheit">${unitOpts(x.u)}</select><select data-f="place" aria-label="Ort">${opts(L.PLACES.map(p => [p, p]), x.place)}</select></div>${x.src ? `<small class="${x.chk ? "late" : "mute"}">${x.chk ? "Bitte prüfen. " : ""}Auf dem Bon: ${esc(x.src)}</small>` : ""}</div>`;
@@ -178,7 +183,7 @@ function bonSheet(r) {
       let c = null; if ($("be").checked) { c = readAmount($("bt").value); if (c == null) return; }
       closeSheet(); const st = all("stock"), al = all("alias");
       T.forEach(x => { const same = L.fold(x.n) === L.fold((orig[X.indexOf(x)] || {}).n), u0 = (orig[X.indexOf(x)] || {}).u === x.u, z = L.stockItem({ n: x.n, q: L.num(x.q), u: x.u, g: same && u0 ? x.g : null, k: same ? x.k : null, place: x.place, d: same ? x.d : null, c: x.c, day });
-        const o = st.find(s => !s.exp && L.fold(s.n) === L.fold(z.n) && L.norm(s.u) === L.norm(z.u) && s.place === z.place && (s.g || 0) === (z.g || 0)); if (o) { o.q = L.r2(o.q + z.q); o.c = (o.c || 0) + (z.c || 0) || null; o.day = day; put("stock", o, o.id); } else { const id = uid(); put("stock", z, id); st.push(Object.assign({ id }, z)); } });
+        addStock(z, st); });
       // aus Korrekturen lernen
       X.forEach((x, i) => { const o = orig[i]; if (!o || !x.raw || (x.n === o.n && x.place === o.place && x.take === o.take)) return; const a = al.find(y => y.raw === x.raw), f = L.stockItem({ n: x.n, q: 1, u: x.u }); put("alias", { raw: x.raw, n: String(x.n).trim() || o.n, place: x.place, d: f.d, k: x.n === o.n ? x.k : f.k, g: x.n === o.n ? x.g : f.g, u: L.isWeight(x.u) ? "" : x.u, skip: !x.take }, a ? a.id : uid()); });
       // Gekauftes auf der Einkaufsliste abhaken

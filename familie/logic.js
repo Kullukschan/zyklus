@@ -74,6 +74,17 @@
       avg: gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null };
   }
 
+  /** Letzter Kontakt: ein Gespräch oder ein Treffen, je nachdem, was später war */
+  function contact(f, events, today) {
+    const s = seen(f, events, today), c = f.tlast && f.tlast <= today ? f.tlast : null, last = !s.last || (c && c > s.last) ? c : s.last, talk = +f.talk || 0, since = last ? diff(last, today) : null;
+    return { last, since, met: !!last && last === s.last && last !== c, talk, due: !!talk && since != null && since >= talk, seen: s };
+  }
+  /** Viel gearbeitet in den letzten 7 Tagen? Minuten aus den Arbeitszeiten, sonst volle Woche im Kalender */
+  function busyWeek(ctx) {
+    const t = ctx.today, from = addDays(t, -6), min = (ctx.work || []).filter(w => (!ctx.me || w.who === ctx.me) && w.d >= from && w.d <= t && (w.b || w.min != null)).reduce((a, w) => a + workMin(w), 0);
+    return { min, full: min >= 2400 || week(ctx.events || [], ctx.cfg, monday(t)).full };
+  }
+
   /** freie Abende und Wochenend-Nachmittage der nächsten Wochen, gute zuerst */
   function freeSlots(ctx, n) {
     const out = [], today = ctx.today, weeks = {};
@@ -133,7 +144,7 @@
     const cfg = ctx.cfg || {}, t = ctx.today, we = wday(day) >= 5, P = past(ctx), why = [], r = { t: chip.title, d1: day, d2: day };
     let S;
     if (chip.key === "friend") {
-      const h = P.map(x => ({ t: x.t, s: x.d, e: x.d, ad: true })), F = (ctx.friends || []).map(f => { const s = seen(f, h, t); return { f, s, r: s.next ? -1 : s.since == null ? 0.9 : s.since / (+f.every || 42) }; }).sort((a, b) => b.r - a.r);
+      const h = P.map(x => ({ t: x.t, s: x.d, e: x.d, ad: true })), F = (ctx.friends || []).map(f => { const s = seen(f, h, t); return { f, s, r: s.next || +f.every === 0 ? -1 : s.since == null ? 0.9 : s.since / (+f.every || 42) }; }).sort((a, b) => b.r - a.r);
       r.names = F.map(x => "Treffen mit " + x.f.name);
       if (F.length && F[0].r >= 0) { r.t = r.names[0]; why.push(F[0].s.since == null ? "Mit " + F[0].f.name + " ist noch kein Treffen eingetragen." : F[0].f.name + " habt ihr seit " + ago(F[0].s.since) + " nicht gesehen."); }
       else r.t = F.length ? "" : "Treffen mit ";
@@ -358,7 +369,12 @@
     }
 
     const slots = freeSlots(ctx, 3), hist = (ctx.hist || []).concat(evs);
-    (ctx.friends || []).map(f => ({ f, s: seen(f, hist, t) })).filter(x => !x.s.next)
+    const talks = (ctx.friends || []).filter(f => !f.who || !ctx.me || f.who === ctx.me).map(f => ({ f, c: contact(f, hist, t) })).filter(x => x.c.due).sort((a, b) => b.c.since / b.c.talk - a.c.since / a.c.talk).slice(0, 3), busy = talks.length ? busyWeek(ctx) : null;
+    talks.forEach((x, i) => { const own = x.f.who && x.f.who === ctx.me, who = nm(x.f.who);
+      H.push({ k: "talk", pr: (busy.full ? 6 : 5) + Math.min(0.9, x.c.since / x.c.talk / 10), talk: x.f.id,
+        title: x.f.name + " " + (x.c.since === 1 ? "seit gestern" : "seit " + ago(x.c.since)) + " nicht gesprochen",
+        text: (own ? "Du wolltest dich" : who ? who + " wollte sich" : "Ihr wolltet euch") + " " + rhythm(x.c.talk) + " melden." + (i === 0 && busy.full ? (busy.min >= 2400 ? " In den letzten 7 Tagen waren es " + Math.round(busy.min / 60) + " Arbeitsstunden, da geht so etwas leicht unter." : " Diese Woche ist beruflich voll, da geht so etwas leicht unter.") : "") }); });
+    (ctx.friends || []).filter(f => +f.every !== 0 && !talks.some(x => x.f === f)).map(f => ({ f, s: seen(f, hist, t) })).filter(x => !x.s.next)
       .map(x => { x.every = +x.f.every || 42; x.over = x.s.since == null ? null : x.s.since - x.every; return x; })
       .filter(x => x.over != null && x.over >= 0).sort((a, b) => b.over / b.every - a.over / a.every).slice(0, 3)
       .forEach(x => H.push({ k: "friend", pr: 4 + Math.min(2, x.over / x.every), friend: x.f.id, slots,
@@ -382,6 +398,7 @@
     }
     return H.sort((a, b) => b.pr - a.pr);
   }
+  const rhythm = d => +d === 1 ? "jeden Tag" : "etwa alle " + ago(+d, true);
   function ago(d, plain) {
     if (d < 14) return d + (d === 1 ? " Tag" : plain ? " Tage" : " Tagen");
     if (d < 60) return Math.round(d / 7) + " Wochen";
@@ -583,6 +600,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
+    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

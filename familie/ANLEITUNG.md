@@ -51,6 +51,8 @@ Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. S
 
 **Android:** `Familie.apk` installieren und denselben Code einfügen.
 
+Barcodes liest das iPhone in der Web-App direkt mit der Kamera, eine Scanner-App ist nicht nötig. Beim ersten Mal fragt es nach der Erlaubnis.
+
 Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wecker, weil Apple das einer Web-App nicht erlaubt.
 
 ## 4. Felder in den Kalender ziehen
@@ -86,6 +88,13 @@ Unter **Essen**, oben auf **Speisekammer**.
 4. **Gekocht:** Zutaten und Mengen wählen, dann eintragen, wer wie viel gegessen hat, zum Beispiel 40 % oder 1/3. Von 2000 kcal sind 40 % also 800 kcal. Der Rest bleibt in der Speisekammer, bis ihn jemand isst oder wegwirft.
 5. **Gegessen** zeigt die ungefähren Kalorien jeder Person pro Tag.
 
+**Schon vorhandene Dosen und Packungen:** auf **Barcode scannen** tippen.
+
+- **Android:** Du brauchst die Scanner-App **ScanBridge** (`ScanBridge.apk`) auf demselben Handy. Tippe auf **Scanner öffnen**, scanne eins nach dem anderen und geh mit **Zurück** wieder in die Familien-App. Ohne ScanBridge fotografierst du den Barcode.
+- **iPhone:** Tippe auf **Kamera starten**.
+
+Die App sucht die Nummer online und schlägt Name, Packungsgröße, Kalorien und Ort vor. Prüf die Liste, trag bei Bedarf das Haltbarkeitsdatum ein und speichere. Dasselbe Produkt zweimal gescannt zählt als zwei. Was die Suche nicht kennt, trägst du einmal ein, danach merkt es sich die App. Die Suche lässt sich im selben Fenster abschalten.
+
 Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon steht es nicht.
 
 ## 8. Arbeitszeit und Steuer
@@ -112,23 +121,32 @@ Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Die App liest 
 
 Vor dem Eintragen siehst du alles, auch was die App nicht übernehmen konnte. Was mit gleichem Tag und gleicher Uhrzeit schon da ist, überspringt sie. Jeden Import kannst du im selben Fenster **rückgängig** machen. Nachnamen anderer Personen kürzt die App bei Protokollen auf den Anfangsbuchstaben, bei Excel-Tabellen nicht.
 
-## 9. Was ist wo gespeichert?
+## 9. Inventar
+
+Unter **Mehr**, **Inventar**: auf **Scannen** tippen, die Art wählen (Bücher, Spiele, Werkzeug oder eine eigene), eintragen, wo es steht, und dann scannen wie in der Speisekammer. Bei Büchern findet die App Titel und Autor über die ISBN. Alles andere trägst du mit **Von Hand** ein. Du kannst suchen, einen Wert und Notizen wie „verliehen an …“ ergänzen und alles als Tabelle speichern, zum Beispiel für die Versicherung.
+
+## 10. Freunde und Familie
+
+Unter **Mehr**, **Freunde und Familie** legst du Personen an und trägst ein, alle wie viele Tage ihr Kontakt haben wollt und wie oft ihr euch sehen möchtet. Nach einem Telefonat tippst du auf **Gesprochen**. Ist es zu lange her, steht es auf der Seite **Heute**, nach einer vollen Arbeitswoche weiter oben. Unter **Wer hält Kontakt?** legst du fest, ob das für euch alle gilt oder nur für eine Person.
+
+## 11. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
 | Termine | euer Google Kalender |
-| Einkauf, To-dos, Essen, Haushalt, Freunde, Geld, Speisekammer, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
 | Tonaufnahmen | nur auf dem Handy |
+| Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
 
-Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten oder gegessene Kalorien. Den Vorrat selbst kann Claude sehen, um passend zu planen.
+Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
 
 Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 10. Wie genau ist das?
+## 12. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.

@@ -162,6 +162,7 @@ window.HEALTH = (function () {
   window.__onNative = (what, d) => {
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = d.days[k]; }); const min = L.addDays(today(), -400); Object.keys(G.steps).forEach(k => { if (k < min) delete G.steps[k]; }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
     if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); render(); }
+    if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
     if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); render(); }
   };
   function resume() { if (DEMO) return; readNights(); if (NATIVE) NATIVE.steps(7); open(); later(); }
