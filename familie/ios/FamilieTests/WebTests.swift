@@ -76,12 +76,22 @@ import XCTest
     }
 
     func testBarcode() async throws {
+        // Beim ersten Mal fragt das Fenster nach Kamera oder externem Tool, die Kamera öffnet dann den Scanner der App
+        let wahl = try await js("""
+            startDemo(); localStorage.setItem("familie-scan", "aus"); localStorage.removeItem("familie-scan-weg"); SCAN.open("stock");
+            const b = [...document.querySelectorAll("#sy [data-w]")]; b.find(x => x.dataset.w === "hier")?.click();
+            return b.map(x => x.dataset.w).join();
+            """) as? String
+        XCTAssertEqual(wahl, "hier,extern")
+        func offen() -> Bool { (WebScreen.shared.presentedViewController as? Scanner).map { !$0.isBeingPresented } ?? false }
+        for _ in 0..<100 where !offen() { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(offen(), "Der Scanner öffnet sich nicht")
+        WebScreen.shared.dismiss(animated: false)
         let r = try await js("""
-            startDemo(); localStorage.setItem("familie-scan", "aus"); SCAN.open("stock");
             const knopf = !!document.getElementById("sk");
             window.__onNative("scan", { code: "4006381333931", format: "EAN_13" }); window.__onNative("scan", { code: "4006381333931", format: "EAN_13" }); window.__onNative("scan", { code: "", format: "" });
             const zeilen = document.querySelectorAll("#sl2 [data-i]").length, menge = document.querySelector("#sl2 [data-f=q]").value;
-            localStorage.removeItem("familie-scan");
+            localStorage.removeItem("familie-scan"); localStorage.removeItem("familie-scan-weg");
             await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "scan/zxing.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
             ZXingWASM.prepareZXingModule({ overrides: { locateFile: p => new URL("scan/" + p, location.href).href } });
             const foto = await ZXingWASM.readBarcodes(new ImageData(50, 50), { formats: ["EAN13"] });

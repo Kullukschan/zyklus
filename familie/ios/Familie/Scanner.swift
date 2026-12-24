@@ -36,6 +36,7 @@ final class Scanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
             all.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor), all.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             all.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
         ])
+        guard AVCaptureDevice.default(for: .video) != nil else { text.text = "Die Kamera ist gerade nicht verfügbar."; return }
         Task { if await AVCaptureDevice.requestAccess(for: .video) { open() } else { text.text = "Ohne Kamera geht das Scannen nicht. Du kannst sie in den iPhone-Einstellungen bei „Familie“ erlauben." } }
     }
     private func button(_ t: String, _ f: @escaping () -> Void) -> UIButton {
