@@ -1,0 +1,159 @@
+# Familien-App: Einrichtung
+
+Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweite Handy. Claude und die Schlafmessung kannst du später dazunehmen.
+
+## 1. Google-Teil einrichten (einmal, am Computer)
+
+Die App braucht eine kleine Gegenstelle in **deinem** Google-Konto. Sie liest und schreibt den Kalender und speichert die gemeinsamen Listen in einer eigenen Google-Tabelle. Es gibt keinen fremden Server und keine Kosten.
+
+1. Öffne [script.google.com](https://script.google.com), melde dich mit dem Google-Konto an, in dem euer Kalender liegt, und klicke auf **Neues Projekt**. Nenne es oben links „Familie“.
+2. Lösche den vorhandenen Text im Editor. Öffne `Code.gs` aus der Übergabe mit einem Texteditor, kopiere alles, füge es ein und speichere.
+3. Klicke links bei **Dienste** auf **+**, wähle **Google Calendar API** und klicke auf **Hinzufügen**.
+4. Wähle oben in der Leiste die Funktion **einrichten** und klicke auf **Ausführen**. Google fragt nach Berechtigungen. Weil das Programm nur dir gehört, erscheint „Google hat diese App nicht überprüft“. Klicke auf **Erweitert**, dann auf **Familie öffnen** und erlaube den Zugriff.
+5. Unten im Ausführungsprotokoll steht jetzt der **Familiencode**. Lass das Fenster offen.
+6. Klicke oben rechts auf **Bereitstellen**, dann **Neue Bereitstellung**. Wähle beim Zahnrad **Web-App**. Ausführen als: **Ich**. Zugriff: **Jeder**. Klicke auf **Bereitstellen** und kopiere die **Web-App-URL** (sie endet auf `/exec`).
+
+„Jeder“ heißt hier: Die Adresse ist erreichbar, antwortet aber nur mit dem Familiencode. Ohne diese Einstellung kämen die Handys nicht an die Daten.
+
+Prüfe unter **Projekteinstellungen** (Zahnrad links), ob die Zeitzone Berlin eingestellt ist.
+
+**Kalender der anderen Person:** Sie öffnet am Computer Google Kalender, dann bei ihrem Kalender **Einstellungen und Freigabe**, und gibt ihn für dein Google-Konto frei, am besten mit „Termine ändern“. Danach erscheint er in der App unter „Mehr“, „Familie und Kalender“.
+
+**Neue Fassung einspielen:** Neuen Text einfügen, speichern, **Bereitstellen**, **Bereitstellungen verwalten**, Stift, Version **Neue Version**, Bereitstellen. So bleibt die Adresse gleich.
+
+## 2. Xiaomi
+
+1. Kopiere `Familie.apk` auf das Handy und tippe sie an. Erlaube einmal die Installation aus dieser Quelle. Die Warnung kommt, weil die App nicht aus dem Play Store stammt.
+2. Öffne **Mehr**, **Google und zweites Handy**, trage Web-App-Adresse und Familiencode ein und tippe auf **Verbinden**.
+3. **Schritte:** Mehr, Schritte, **Schritte zählen**. Erlaube zuerst Health Connect, danach den Schrittzähler. Zählt schon eine andere App deine Schritte (zum Beispiel Google Fit), schalte in deren Einstellungen „Mit Health Connect synchronisieren“ ein, dann kommen auch ältere Tage mit. Direkt bei Google Fit anmelden geht nicht mehr, Google nimmt dort seit Mai 2024 keine neuen Apps an.
+
+### Bevor du den Wecker benutzt
+
+Xiaomi beendet Apps im Hintergrund gern. Geh in der App unter **Schlaf und Wecker** die Liste „Damit es nachts zuverlässig läuft“ von oben nach unten durch:
+
+- Benachrichtigungen und Mikrofon erlauben
+- Wecker auf dem Sperrbildschirm zeigen (bei Xiaomi unter „Andere Berechtigungen“ auch „Auf Sperrbildschirm anzeigen“ und „Pop-up-Fenster im Hintergrund“)
+- Akku: keine Einschränkungen
+- Autostart einschalten
+- zuletzt **Probewecker in 10 Sekunden** und den Bildschirm sperren
+
+**Stell in den ersten Nächten zusätzlich einen Wecker in der Uhr-App.** Der Knopf dafür ist auf derselben Seite. Lösche Sleep Cycle erst, wenn der neue Wecker ein paar Mal zuverlässig war.
+
+### Eine Nacht messen
+
+Tippe abends auf **Schlafen gehen**, leg das Handy neben das Kopfkissen und steck es ans Ladegerät. Der Wecker gilt jeweils für die nächste Nacht. Er ist beim System gestellt und klingelt spätestens zur eingestellten Zeit, auch wenn die Messung abbricht. Bei „in leichter Schlafphase wecken“ klingelt er früher, sobald du dich in den letzten 15 bis 45 Minuten regst.
+
+Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. Sie bleiben auf dem Handy und werden nach 14 Tagen gelöscht.
+
+## 3. Zweites Handy
+
+**iPhone:** Öffne in Safari <https://kullukschan.github.io/zyklus/familie/>, tippe auf **Teilen** und **Zum Home-Bildschirm**. Öffne die App von dort und füge unter „Mit der Familie verbinden“ den Code ein, den du auf dem Xiaomi unter **Mehr**, **Google und zweites Handy** kopierst.
+
+**Android:** `Familie.apk` installieren und denselben Code einfügen.
+
+Barcodes und Gegenstände erkennt das iPhone in der Web-App direkt mit der Kamera. Beim ersten Mal fragt es nach der Erlaubnis und lädt für die Bilderkennung rund 45 MB, am besten im WLAN.
+
+Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wecker, weil Apple das einer Web-App nicht erlaubt.
+
+## 4. Felder in den Kalender ziehen
+
+Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
+
+Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
+
+## 5. Claude
+
+**Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App. Rezepte und Einkaufsliste sind dann eingetragen. Für den bisherigen Essensplan: Öffne ihn im Claude-Chat, füge den Auftrag aus der App dazu und bitte Claude, den Plan in dieser Form auszugeben.
+
+**Direkte Verbindung (Versuch):** Auf derselben Seite steht eine Adresse für einen eigenen Konnektor in claude.ai. Damit könnte Claude eure Termine und Listen selbst lesen und ergänzen. Ob claude.ai sie annimmt, ist nicht erprobt. Googles Antwort läuft über eine Umleitung, die manche Programme ablehnen.
+
+## 6. Geld und Budget
+
+Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
+
+1. **Feste Posten:** Gehalt, Miete, Strom, Versicherungen und Abos einmal eintragen. Sie zählen danach von selbst mit, auch Rechnungen, die nur alle paar Monate kommen.
+2. **Budgets festlegen:** zum Beispiel 600 Euro für Lebensmittel. Leere Felder heißen ohne Budget.
+3. **Ausgaben:** „12,50 Rewe“ eintippen genügt, die Kategorie wählt die App selbst. Tippe auf eine Buchung, um sie zu ändern.
+4. **Sparziele:** Ziel und Datum eintragen, die App rechnet aus, wie viel im Monat nötig ist.
+
+Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
+
+## 7. Speisekammer
+
+Unter **Essen**, oben auf **Speisekammer**.
+
+1. **Bon scannen:** Kassenbon glatt hinlegen, fotografieren, Vorschläge prüfen. Name, Menge und Ort lassen sich ändern, Haken weg heißt: nicht übernehmen. Korrekturen merkt sich die App für den nächsten Bon. Auf Wunsch trägt sie die Summe gleich als Ausgabe ein, und Gekauftes hakt sie auf der Einkaufsliste ab.
+2. **Zerknitterter Bon:** auf **Auftrag kopieren** tippen, das Foto mit dem Auftrag an Claude schicken und die Antwort in der App einfügen.
+3. **Etwas verbraucht:** Produkt antippen, Grund wählen (gegessen, gekocht, war schlecht, ausgelaufen, sonst verloren) und Menge eintragen. Unter **Zuletzt verwendet** lässt sich das zurücknehmen.
+4. **Gekocht:** Zutaten und Mengen wählen, dann eintragen, wer wie viel gegessen hat, zum Beispiel 40 % oder 1/3. Von 2000 kcal sind 40 % also 800 kcal. Der Rest bleibt in der Speisekammer, bis ihn jemand isst oder wegwirft.
+5. **Gegessen** zeigt die ungefähren Kalorien jeder Person pro Tag.
+
+**Schon vorhandene Sachen:** auf **Produkt scannen** tippen. Beim ersten Mal fragt die App, womit du scannen möchtest. Sie merkt sich die Wahl, und du kannst sie im selben Fenster jederzeit wechseln.
+
+- **Kamera dieses Geräts:** Halte die Kamera über den Barcode, eins nach dem anderen.
+- **Ohne Barcode:** Halte die Kamera auf die Sache und tippe auf **Ohne Barcode erkennen**, oder tippe auf **Foto machen**. Die App schlägt bis zu fünf Begriffe vor, zum Beispiel Klopapierrollen. Tippe den richtigen an oder schreib ihn hin. Das Foto bleibt dabei auf dem Gerät.
+- **Mit Google Lens suchen:** Kennt die App die Sache nicht, gibst du das Foto damit an Google. Das Ergebnis siehst du dort und trägst den Namen dann selbst ein, denn Google gibt ihn nicht an andere Apps zurück.
+- **Externes Tool:** Auf Android öffnest du hier die Scanner-App **ScanBridge**, falls sie installiert ist, und gehst nach dem Scannen mit **Zurück** wieder in die Familien-App. Handscanner mit Bluetooth oder USB schreiben die Nummer direkt in das Feld. Du kannst auch ein vorhandenes Bild auswählen.
+
+Die App sucht die Nummer online und schlägt Name, Packungsgröße, Kalorien und Ort vor. Prüf die Liste, trag bei Bedarf das Haltbarkeitsdatum ein und speichere. Dasselbe Produkt zweimal gescannt zählt als zwei. Was die Suche nicht kennt, trägst du einmal ein, danach merkt es sich die App. Die Suche lässt sich im selben Fenster abschalten.
+
+Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon steht es nicht.
+
+## 8. Arbeitszeit und Steuer
+
+Unter **Mehr**, **Arbeitszeit**:
+
+1. **Tätigkeitsstätten und Zuhause** aufklappen und eintragen, so viele du brauchst. Je Arbeitsverhältnis gibt es höchstens eine **erste** Tätigkeitsstätte, bei einem zweiten Arbeitgeber legst du noch eine an. Alle anderen festen Einsatzorte sind **weitere** und zählen für die Steuer als auswärts. Tippe auf **Ich bin gerade hier**, wenn du dort bist. Ab dann erkennt die App den Ort.
+   Bist du nicht dort, füge stattdessen die Koordinaten aus Google Maps ein.
+   **Umzug oder neue Stelle:** den Ort antippen und ändern. Schon eingetragene Arbeitstage behalten Ort und Kilometer. Zieht dein Zuhause um, fragt die App nach dem neuen Arbeitsweg.
+2. **Arbeit beginnen** und **Beenden**, auch auf der Seite **Heute**. Die App trägt den Ort selbst ein. Bist du woanders, fragt sie nach Ort, Anlass und Kilometern. Mit **Als Tätigkeitsstätte merken** kennt sie den Ort beim nächsten Mal.
+3. **Vergessen?** Mit **Nachtragen** geht es auch später.
+4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).
+
+Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Markieren kannst du jede Ausgabe und jeden festen Posten im Feld **Steuer**, mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
+
+### Vorhandene Daten übernehmen
+
+Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Die App liest nur, deine Dateien bleiben unverändert.
+
+- **Fertige Importdatei (.json):** Datei auswählen, Vorschau prüfen, eintragen.
+- **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu, auch direkt deinen Tätigkeitsstätten. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
+- **IT-Protokolle** (Text oder JSON): auch viele Dateien auf einmal.
+- **Andere Dokumentation in Claude:** **Auftrag kopieren**, im passenden Claude-Projekt einfügen, die Antwort in der App einfügen.
+
+Vor dem Eintragen siehst du alles, auch was die App nicht übernehmen konnte. Was mit gleichem Tag und gleicher Uhrzeit schon da ist, überspringt sie. Jeden Import kannst du im selben Fenster **rückgängig** machen. Nachnamen anderer Personen kürzt die App bei Protokollen auf den Anfangsbuchstaben, bei Excel-Tabellen nicht.
+
+## 9. Inventar
+
+Unter **Mehr**, **Inventar**: auf **Scannen oder fotografieren** tippen, die Art wählen (Bücher, Spiele, Werkzeug oder eine eigene), eintragen, wo es steht, und dann scannen wie in der Speisekammer. Bei Büchern findet die App Titel und Autor über die ISBN. Sachen ohne Barcode fotografierst du, die App schlägt Name und Art vor. Mit **Von Hand** trägst du alles selbst ein. Du kannst suchen, einen Wert und Notizen wie „verliehen an …“ ergänzen und alles als Tabelle speichern, zum Beispiel für die Versicherung.
+
+## 10. Freunde und Familie
+
+Unter **Mehr**, **Freunde und Familie** legst du Personen an und trägst ein, alle wie viele Tage ihr Kontakt haben wollt und wie oft ihr euch sehen möchtet. Nach einem Telefonat tippst du auf **Gesprochen**. Ist es zu lange her, steht es auf der Seite **Heute**, nach einer vollen Arbeitswoche weiter oben. Unter **Wer hält Kontakt?** legst du fest, ob das für euch alle gilt oder nur für eine Person.
+
+## 11. Was ist wo gespeichert?
+
+| Daten | Ort |
+|---|---|
+| Termine | euer Google Kalender |
+| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
+| davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
+| genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
+| Tonaufnahmen | nur auf dem Handy |
+| Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
+| Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
+| Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
+
+Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
+
+Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
+
+## 12. Wie genau ist das?
+
+- **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
+- Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.
+- **Zyklus-Hinweise** sind Rechnungen aus früheren Zyklen, keine Diagnose und keine Verhütung.
+- **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
+- **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
+- **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.

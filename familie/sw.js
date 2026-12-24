@@ -1,0 +1,29 @@
+/* Offline-Fähigkeit: nur App-Dateien zwischenspeichern, keine Familiendaten. */
+// Das Bildmodell ist groß und ändert sich nur mit seinem Dateinamen. Es bleibt über neue Versionen der App hinweg liegen.
+var BIG = "bildmodell", MODEL = /\/bild\/bild-\d+\.onnx$/;
+var CACHE = "familie-v3";
+var FILES = ["./", "index.html", "style.css", "logic.js", "demo.js", "app.js", "geld.js", "ocr.js", "vorrat.js", "arbeit.js", "import.js", "produkt.js", "bild.js", "scan.js", "health.js", "start.js", "../model.js", "../qrcode.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
+self.addEventListener("activate", function (e) {
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^familie-/.test(k) && k !== CACHE; }).map(function (k) { return caches.delete(k); })); }));
+  self.clients.claim();
+});
+self.addEventListener("fetch", function (e) {
+  var u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin) return;
+  if (MODEL.test(u.pathname)) {
+    e.respondWith(caches.open(BIG).then(function (c) {
+      return c.match(e.request).then(function (r) {
+        return r || fetch(e.request).then(function (n) {
+          if (n.ok) { var copy = n.clone(); e.waitUntil(c.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return c.delete(k); })); }).then(function () { return c.put(e.request, copy); }).catch(function () { /* kein Platz: nächstes Mal neu laden */ })); }
+          return n;
+        });
+      });
+    }));
+    return;
+  }
+  e.respondWith(fetch(e.request).then(function (r) {
+    if (r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
+    return r;
+  }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match("index.html"); }); }));
+});
