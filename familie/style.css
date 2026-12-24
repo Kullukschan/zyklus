@@ -202,3 +202,5 @@ details { margin: 10px 0; } summary { cursor: pointer; font-weight: 600; min-hei
 .cam { position: relative; border-radius: 14px; overflow: hidden; background: #000; margin: 10px 0; } .cam video { display: block; width: 100%; max-height: 46vh; object-fit: cover; } .cam i { position: absolute; inset: 30% 10%; border: 3px solid #fff; border-radius: 12px; opacity: .85; } .cam.ok i { border-color: #4ade80; background: rgba(74, 222, 128, .25); }
 .row.q4 { display: grid; grid-template-columns: 1fr 1fr; }
 .two + .two, .row + .two, .late + .two { margin-top: 12px; }
+.bon .pic { grid-column: 2; display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: start; } .bon .pic img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; } .bon .pic .chips { margin: 0 0 8px; } .bon .pic .chip { min-height: 40px; touch-action: auto; cursor: pointer; } .bon.off .pic { opacity: .45; }
+#scn > .chips .chip { flex: 1; min-height: 48px; touch-action: auto; cursor: pointer; }
