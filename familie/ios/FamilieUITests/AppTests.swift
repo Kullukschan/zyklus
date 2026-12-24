@@ -11,8 +11,9 @@ final class AppTests: XCTestCase {
     private func button(_ t: String) -> XCUIElement { app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t)).firstMatch }
     private func down(to e: XCUIElement) { for _ in 0..<8 where !e.exists || !e.isHittable { app.swipeUp() } }
     /// Erlaubnisfragen des Systems bestätigen
-    private func allow(_ s: TimeInterval = 8) {
-        for t in ["Erlauben", "Allow", "OK"] { let b = home.alerts.buttons[t].firstMatch; if b.waitForExistence(timeout: t == "Erlauben" ? s : 1) { b.tap(); return } }
+    @discardableResult private func allow(_ s: TimeInterval = 8) -> Bool {
+        for t in ["Erlauben", "Allow", "OK"] { let b = home.alerts.buttons[t].firstMatch; if b.waitForExistence(timeout: t == "Erlauben" ? s : 1) { b.tap(); return true } }
+        return false
     }
 
     func testWeckerUndSchlaf() {
@@ -22,7 +23,10 @@ final class AppTests: XCTestCase {
         let s = button("Schlaf und Wecker"); down(to: s); tap(s); shot("3-schlaf")
 
         let p = button("Probewecker"); down(to: p); tap(p)
-        allow(); shot("4-gestellt")
+        // Auf langsamen Macs erscheinen die Fragen des Systems erst spät. Ohne Erlaubnis gibt es keinen Wecker.
+        let asked = Date().addingTimeInterval(90); var allowed = false
+        while !allowed, Date() < asked { allowed = allow(2) }
+        shot("4-gestellt"); XCTAssertTrue(allowed, "Die Frage nach dem Wecker kam nicht")
         XCUIDevice.shared.press(.home)
         sleep(12) // der Wecker klingelt, bis jemand tippt
         let off = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ausschalten' OR label CONTAINS[c] 'Stop' OR label CONTAINS[c] 'Stopp'")).firstMatch
@@ -35,7 +39,6 @@ final class AppTests: XCTestCase {
         app.activate()
         let go = button("Schlafen gehen"); for _ in 0..<8 where !go.isHittable { app.swipeDown() }
         tap(go)
-        // Auf langsamen Macs erscheint die Mikrofon-Frage erst spät
         let end = button("Aufgewacht"), until = Date().addingTimeInterval(90)
         while !end.exists, Date() < until { allow(2) }
         shot("6-messung-laeuft"); XCTAssertTrue(end.exists)
