@@ -39,6 +39,8 @@ Der Schlüssel gibt Zugriff auf dein Entwicklerkonto. Trag ihn nur bei GitHub ei
 Unter **Mehr**, **Schlaf und Wecker** Wecker und Mikrofon erlauben. Dann **Probewecker in 10 Sekunden** antippen und den Bildschirm sperren.
 
 - Der Wecker läuft über das iPhone selbst. Er klingelt auch bei Stummschaltung, bei Fokus „Schlafen“ und wenn die App beendet wurde.
+- Lass die Mitteilungen der App normal erlaubt. Im Simulator klingelte der Probewecker nicht, solange sie auf „leise zustellen“ standen. Ob das auch gilt, wenn sie ganz aus sind, ist nicht geprüft.
+- Andere Entwickler berichten, dass Wecker aus Apps auf dem iPhone vereinzelt zu spät klingeln ([Apple-Forum](https://developer.apple.com/forums/thread/846063)). Darum der zweite Wecker unten.
 - Sperr abends nach **Schlafen gehen** nur den Bildschirm. Wischst du die App in der App-Übersicht weg, endet die Messung.
 - Der orange Punkt oben bedeutet, dass das Mikrofon läuft. Der Ton bleibt auf dem iPhone.
 - Musik oder Hörbuch zum Einschlafen kann weiterlaufen.
