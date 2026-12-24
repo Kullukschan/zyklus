@@ -57,7 +57,7 @@
   function dnb(x) {
     x = String(x || ""); const f = k => [...x.matchAll(new RegExp("<dc:" + k + "\\b[^>]*>([\\s\\S]*?)</dc:" + k + ">", "g"))].map(m => T(unxml(m[1]), 300)); const t = f("title")[0]; if (!t) return null;
     const a = t.split(" / "), who = (f("creator")[0] || a[1] || "").split(" ; ")[0].replace(/\s*\[[^\]]*\]|\s*\((Verfasser|Autor)[^)]*\)/g, ""), nm = who.match(/^([^,]+), ([^,]+)$/);
-    return { n: T(a[0].replace(/\s*\[[^\]]*\]/g, "").replace(/ : /g, ": "), 120), by: T(nm ? nm[2] + " " + nm[1] : who, 80), year: ((f("date")[0] || "").match(/\d{4}/) || [""])[0], book: true };
+    return { n: T(a[0].replace(/\s*\[[^\]]*\]/g, "").replace(/ : /g, ": ").replace(/[\s;:,]+$/, ""), 120), by: T(nm ? nm[2] + " " + nm[1] : who, 80), year: ((f("date")[0] || "").match(/\d{4}/) || [""])[0], book: true };
   }
   function ol(j) {
     const b = j && Object.values(j)[0]; if (!b || !b.title) return null;

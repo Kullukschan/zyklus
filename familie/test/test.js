@@ -219,7 +219,7 @@ test("Antworten der Produktsuche lesen", () => {
   A.deepEqual([o.n, o.by, o.g, o.k, o.u, o.place], ["Kichererbsen", "Musterland", 400, 120, "Dose", "Vorrat"]); const s = P.stock(o); A.deepEqual([s.n, s.q, s.u, s.g, s.k, s.place], ["Kichererbsen", 1, "Dose", 400, 120, "Vorrat"]); A.equal(L.kcalOf(s, 1), 480);
   A.equal(P.parse("off", '{"status":0,"product":{}}'), null); A.equal(P.parse("off", "<html>"), null); A.equal(P.parse("off", JSON.stringify({ product: { product_name: "Seife", product_type: "beauty", nutriments: { "energy-kj_100g": 100 } } })).k, null);
   A.equal(P.size("4 x 125 g"), 500); A.equal(P.size("0,75 l"), 750); A.equal(P.size("6 Stück"), null);
-  const d = P.parse("dnb", '<x><dc:title>Beispielbuch : ein &amp; Versuch / Erika Beispiel ; mit Bildern</dc:title><dc:creator>Beispiel, Erika [Verfasser]</dc:creator><dc:date>2019</dc:date></x>'); A.deepEqual([d.n, d.by, d.year], ["Beispielbuch: ein & Versuch", "Erika Beispiel", "2019"]);
+  const d = P.parse("dnb", '<x><dc:title>Beispielbuch : ein &amp; Versuch ; / Erika Beispiel ; mit Bildern</dc:title><dc:creator>Beispiel, Erika [Verfasser]</dc:creator><dc:date>2019</dc:date></x>'); A.deepEqual([d.n, d.by, d.year], ["Beispielbuch: ein & Versuch", "Erika Beispiel", "2019"]);
   A.equal(P.parse("dnb", "<numberOfRecords>0</numberOfRecords>"), null); A.equal(P.parse("ol", "{}"), null); A.equal(P.parse("ol", '{"ISBN:1":{"title":"A","subtitle":"B","authors":[{"name":"C"}],"publish_date":"May 2001"}}').n, "A: B");
 });
 test("Freunde und Familie: Gespräche, eigene Kontakte und viel Arbeit", () => {
