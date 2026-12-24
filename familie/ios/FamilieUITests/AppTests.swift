@@ -12,7 +12,7 @@ final class AppTests: XCTestCase {
     private func down(to e: XCUIElement) { for _ in 0..<8 where !e.exists || !e.isHittable { app.swipeUp() } }
     /// Erlaubnisfragen des Systems bestätigen
     @discardableResult private func allow(_ s: TimeInterval = 8) -> Bool {
-        for t in ["Erlauben", "Allow", "OK"] { let b = home.alerts.buttons[t].firstMatch; if b.waitForExistence(timeout: t == "Erlauben" ? s : 1) { b.tap(); return true } }
+        for t in ["Erlauben", "Allow", "OK"] { let b = home.alerts.buttons[t].firstMatch; if b.waitForExistence(timeout: t == "Erlauben" ? s : 1) { b.tap(); return b.waitForNonExistence(timeout: 10) } }
         return false
     }
 
