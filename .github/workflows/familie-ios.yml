@@ -10,7 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: xcode-27
+    # ältestes und neuestes unterstütztes iOS
+    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     defaults: { run: { working-directory: familie/ios } }
     steps:
@@ -40,4 +42,4 @@ jobs:
           { grep -hE 'error:' ./*.log || true; } | sort -u | head -9 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ergebnis, path: familie/ios/out, retention-days: 7 }
+        with: { name: "ergebnis-${{ matrix.mac }}", path: familie/ios/out, retention-days: 7 }
