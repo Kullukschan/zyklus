@@ -182,12 +182,36 @@ Gesichert wird, wenn du auf **Jetzt sichern** tippst, und einmal am Tag von selb
 
 Zyklus, Schlaf und Schritte sind nicht dabei. Geldbeträge und Arbeitszeiten stehen lesbar in den Dateien und liegen damit auch bei Microsoft.
 
-## 13. Was ist wo gespeichert?
+## 13. Erinnerungen, To-dos und Überblick
+
+**Vor Terminen:** Im Termin wählst du bis zu zwei Erinnerungen und unter **Für wen**, ob er dir, der anderen Person oder euch beiden gehört. Erinnert wird, wem er gehört. Bei Auto-Fristen geht es genauso.
+
+**Ohne Termin:** **Mehr**, **Erinnerungen**, **Neue Erinnerung**. Einmal, täglich, an bestimmten Wochentagen, monatlich, jährlich, in eigenem Abstand oder an einzelnen Tagen.
+
+**To-dos:** Schreib unter **Listen**, **To-dos**, was zu tun ist, und tippe auf eine Frist. **Kurzfristig** heißt bis heute Abend, ab 20 Uhr bis morgen. **Mittelfristig** heißt bis Sonntag, am Sonntag selbst bis zum nächsten. **Langfristig** heißt bis Monatsende, in den letzten sieben Tagen bis zum Ende des nächsten Monats. Über **Eigenes** wählst du Datum und Person selbst.
+Die App erinnert am Vortag um 18 Uhr, am letzten Tag um 10 und 18 Uhr und einmal am Tag danach um 10 Uhr, bei Fristen ab zwei Wochen auch eine Woche vorher. Ein To-do, das du nach 18 Uhr für denselben Tag anlegst, meldet sich um 21 Uhr. Nach dem Abhaken kommt nichts mehr. To-dos ohne Frist erinnern nicht, sie stehen nur im Überblick.
+
+**Überblick:** Sonntags um 16 Uhr meldet sich das Handy mit der nächsten Woche, die Uhrzeit änderst du unter **Erinnerungen**. Jederzeit geht es über **Heute**, **Überblick und Vorlesen**: Zahl der Tage und Person wählen, **Vorlesen** tippen. Der Ton kommt über angeschlossene Kopfhörer.
+
+**Was auf welchem Gerät geht**
+
+| Gerät | Erinnerungen |
+|---|---|
+| Xiaomi mit Familie.apk | auch bei geschlossener App. Einträge von anderen Geräten holt es etwa alle drei Stunden und beim Öffnen |
+| iPhone mit der Web-App, Computer | nur, solange die App offen ist |
+
+Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus Abschnitt 2. Mit **Probe in 10 Sekunden** unter **Erinnerungen** kannst du es prüfen.
+
+**Nicht doppelt:** Google Kalender erinnert nach seiner eigenen Voreinstellung zusätzlich. Mit dem neuen `Code.gs` (Abschnitt 1, „Neue Fassung einspielen“) schaltet die App das bei Terminen ab, für die du hier eine Erinnerung gewählt hast. Ohne das neue `Code.gs` schaltest du die Mitteilungen der App Google Kalender auf dem Xiaomi aus.
+
+**iPhone über Google Kalender:** Mit dem neuen `Code.gs` kannst du unter **Erinnerungen** den Haken **Google Kalender soll auch erinnern** setzen. Dann meldet die App Google Kalender auf dem iPhone die Termine zur gewählten Zeit. Schalte ihre Mitteilungen dafür auf dem Xiaomi aus. To-dos und freie Erinnerungen gehen so nicht.
+
+## 14. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
 | Termine | euer Google Kalender |
-| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Auto, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Auto, Erinnerungen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
@@ -201,7 +225,7 @@ Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten 
 
 Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 14. Wie genau ist das?
+## 15. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.

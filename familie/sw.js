@@ -1,8 +1,8 @@
 /* Offline-Fähigkeit: nur App-Dateien zwischenspeichern, keine Familiendaten. */
 // Das Bildmodell ist groß und ändert sich nur mit seinem Dateinamen. Es bleibt über neue Versionen der App hinweg liegen.
 var BIG = "bildmodell", MODEL = /\/bild\/bild-\d+\.onnx$/;
-var CACHE = "familie-v6";
-var FILES = ["./", "index.html", "style.css", "logic.js", "demo.js", "app.js", "leute.js", "geld.js", "ocr.js", "vorrat.js", "beleg.js", "arbeit.js", "import.js", "produkt.js", "bild.js", "scan.js", "auto.js", "sicherung.js", "health.js", "start.js", "../model.js", "../qrcode.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+var CACHE = "familie-v7";
+var FILES = ["./", "index.html", "style.css", "logic.js", "demo.js", "app.js", "leute.js", "geld.js", "ocr.js", "vorrat.js", "beleg.js", "arbeit.js", "import.js", "produkt.js", "bild.js", "scan.js", "auto.js", "sicherung.js", "erinnern.js", "woche.js", "health.js", "start.js", "../model.js", "../qrcode.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^familie-/.test(k) && k !== CACHE; }).map(function (k) { return caches.delete(k); })); }));
@@ -26,4 +26,9 @@ self.addEventListener("fetch", function (e) {
     if (r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
     return r;
   }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match("index.html"); }); }));
+});
+// Tippen auf eine Erinnerung öffnet die App an der passenden Stelle
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close(); var go = e.notification.data && e.notification.data.go;
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then(function (c) { if (!c.length) return self.clients.openWindow("./"); if (go) c[0].postMessage({ go: go }); return c[0].focus(); }));
 });

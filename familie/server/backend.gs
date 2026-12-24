@@ -113,12 +113,13 @@ function sync_(b) {
     try {
       if (o.op === 'evPut') { evPut_(o, zone); }
       else if (o.op === 'evDel') { evDel_(o); }
+      else if (o.op === 'evRem') { evRem_(o); }
       else { var m = check_(o); if (m) errors.push({ id: String(o && o.id), msg: m }); else ops.push(o); }
     } catch (x) { errors.push({ id: String(o.id), ev: true, msg: calMsg_(x) }); }
   });
   write_(ops);
   var rev = +P.getProperty('rev') || 1, since = +b.since || 0, min = +P.getProperty('minRev') || 0;
-  var full = !since || since < min, out = { ok: true, rev: rev, full: full, errors: errors, types: TYPES, items: [], tz: Session.getScriptTimeZone() };
+  var full = !since || since < min, out = { ok: true, rev: rev, full: full, errors: errors, types: TYPES, rem: 1, items: [], tz: Session.getScriptTimeZone() };
   if (full || since < rev) {
     // erst Tabelle, dann Stand: ein paralleler Schreibvorgang wird so höchstens doppelt geliefert, nie ausgelassen
     out.items = rows_(tabelle_()).filter(function (r) { return r.rev <= rev && (full ? r.json : r.rev > since); })
@@ -232,6 +233,12 @@ function evPut_(o, tz) {
   r.start = when_(v.d1, v.t1, tz); r.end = when_(v.t1 ? v.d2 : FL.addDays(v.d2, 1), v.t2, tz);
   Calendar.Events.patch(r, o.cal, id);
   if (o.toCal && o.toCal !== o.cal) Calendar.Events.move(o.cal, id, o.toCal);
+}
+/** Erinnerungen eines Termins oder einer Serie. o.m: Minuten vorher, [] für keine, null für die Voreinstellung von Google */
+function evRem_(o) {
+  var m = Array.isArray(o.m) ? o.m.map(Number).filter(function (n) { return n >= 0 && n <= 40320; }).slice(0, 5) : null;
+  try { Calendar.Events.patch({ reminders: m ? { useDefault: false, overrides: m.map(function (n) { return { method: 'popup', minutes: n }; }) } : { useDefault: true } }, o.cal, o.id); }
+  catch (x) { if (!/deleted|gone|410|not found|404/i.test(String(x && x.message || x))) throw x; }
 }
 function evDel_(o) {
   var id = o.id;

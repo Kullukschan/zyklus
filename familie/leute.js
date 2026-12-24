@@ -15,7 +15,7 @@ function rewrite(map) {
     if (it.type === "share") out.push({ id: k, del: true }); else out.push({ id: k, type: it.type, data: onceEach(JSON.parse(swapIds(a, map)), ids) }); });
   return out;
 }
-const entriesOf = id => Object.values(S.items).filter(i => i.type !== "person" && i.type !== "share" && i.data && !(i.type === "cfg" && !i.data.car) && JSON.stringify(i.data).includes('"' + id + '"')).length;
+const entriesOf = id => Object.values(S.items).filter(i => i.type !== "person" && i.type !== "share" && i.data && !(i.type === "cfg" && !i.data.car && !i.data.ev && !i.data.rm) && JSON.stringify(i.data).includes('"' + id + '"')).length;
 
 /** groups: [{ n: Name, ids: [Kennungen] }, …] höchstens zwei; kids: Kennungen von Kindern */
 function setPeople(groups, kids) {
