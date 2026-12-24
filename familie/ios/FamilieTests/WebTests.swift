@@ -10,7 +10,7 @@ import XCTest
 
     override func setUp() async throws {
         for _ in 0..<100 {
-            if web != nil, let ok = try? await js("return document.readyState === 'complete' && !!window.HEALTH") as? Bool, ok { return }
+            if WebScreen.shared.isViewLoaded, let ok = try? await js("return document.readyState === 'complete' && !!window.HEALTH") as? Bool, ok { return }
             try await Task.sleep(for: .milliseconds(200))
         }
         XCTFail("Die Oberfläche wurde nicht geladen")

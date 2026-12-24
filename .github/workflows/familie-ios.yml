@@ -10,8 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    # ältestes und neuestes unterstütztes iOS
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, xcode-27] } }
+    # iOS 26 und 27. Intel, weil GitHub dort eher freie Macs hat
+    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel, xcode-27] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     defaults: { run: { working-directory: familie/ios } }
@@ -23,15 +23,10 @@ jobs:
           xcrun simctl list devices available
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r=sorted((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])), key=lambda k:[int(n) for n in k.split('iOS-')[1].split('-')]); print(next(x['udid'] for x in d[r[-1]] if 'iPhone' in x['name']))")
           echo "SIM=$ID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$ID"
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array de
-          xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string de_DE
-          xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
       - name: Bauen
         run: set -o pipefail; xcodebuild build-for-testing -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E 'error:|warning:|BUILD|TEST' || { tail -60 build.log; exit 1; }
       - name: Testen
-        run: set -o pipefail; xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Ergebnis.xcresult 2>&1 | tee test.log | grep -E 'error:|passed|failed|TEST'
+        run: set -o pipefail; xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -testLanguage de -testRegion DE -resultBundlePath build/Ergebnis.xcresult 2>&1 | tee test.log | grep -E 'error:|passed|failed|TEST|GEPRÜFT'
       - name: Fassung für echte iPhones bauen
         run: ./scripts/archiv.sh > archiv.log 2>&1 || { grep -E 'error:' archiv.log; tail -30 archiv.log; exit 1; }
       - name: Bilder und Protokolle sammeln
@@ -39,6 +34,9 @@ jobs:
         run: |
           mkdir -p out; cp ./*.log out/ || true
           xcrun xcresulttool export attachments --path build/Ergebnis.xcresult --output-path out/bilder || true
+          # verkleinert auch ins Protokoll, damit man sie ohne Herunterladen ansehen kann
+          for f in out/bilder/*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 60 --resampleWidth 330 "$f" --out klein.jpg >/dev/null && echo "BILD $(basename "$f") $(base64 -i klein.jpg | tr -d '\n')"; done || true
+          { grep -c . out/bilder/manifest.json && grep -E 'exportedFileName|suggestedHuman' out/bilder/manifest.json; } || true
           { grep -hE 'error:' ./*.log || true; } | sort -u | head -9 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
       - uses: actions/upload-artifact@v4
         if: always()

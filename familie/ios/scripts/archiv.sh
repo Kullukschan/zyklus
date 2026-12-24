@@ -8,5 +8,6 @@ xcodebuild archive -project Familie.xcodeproj -scheme Familie -destination gener
   CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="${NUMMER:-1}" PRODUCT_BUNDLE_IDENTIFIER="${KENNUNG:-de.didi.familie}"
 APP=build/Familie.xcarchive/Products/Applications/Familie.app
 test -f "$APP/web/familie/index.html"
+test -d "$APP/Metadata.appintents" # ohne sie bleiben die Knöpfe am klingelnden Wecker ohne Wirkung
 codesign --force --sign - --entitlements Config/Familie.entitlements "$APP"
 codesign -d --entitlements - "$APP" 2>&1 | grep -q healthkit

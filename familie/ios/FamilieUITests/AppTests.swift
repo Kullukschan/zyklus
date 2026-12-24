@@ -27,7 +27,9 @@ final class AppTests: XCTestCase {
         let off = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ausschalten' OR label CONTAINS[c] 'Stop' OR label CONTAINS[c] 'Stopp'")).firstMatch
         let rang = off.waitForExistence(timeout: 40); shot("5-wecker-klingelt")
         XCTAssertTrue(rang, home.debugDescription)
+        print("GEPRÜFT: Am klingelnden Wecker steht „\(off.label)“")
         off.tap()
+        XCTAssertTrue(off.waitForNonExistence(timeout: 10))
 
         app.activate()
         let go = button("Schlafen gehen"); for _ in 0..<8 where !go.isHittable { app.swipeDown() }

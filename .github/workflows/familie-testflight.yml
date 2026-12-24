@@ -3,12 +3,17 @@
 name: Familie iPhone, zu TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Findet GitHub keinen freien Mac, einen anderen wählen
+        type: choice
+        options: [xcode-27, macos-26, macos-26-intel]
 permissions:
   contents: read
 concurrency: { group: testflight }
 jobs:
   hochladen:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 30
     defaults: { run: { working-directory: familie/ios } }
     env:
