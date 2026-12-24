@@ -194,9 +194,9 @@ const SCAN = (() => {
 })();
 
 // ------------------------------------------------------------------ Ein Einstieg für alles, was man scannt oder fotografiert
-const SCANTO = [["Kassenbon für die Steuer", "Ausgaben erkennen und für die Steuer eintragen", () => taxScan()], ["Kassenbon vom Einkauf", "Lebensmittel in die Speisekammer, Summe zu den Ausgaben", () => scanSheet()], ["Sachen fürs Inventar", "Bücher, Spiele, Werkzeug und mehr, mit Barcode oder Foto", () => SCAN.open("inv")], ["Produkte für die Speisekammer", "Mit Barcode oder Foto", () => SCAN.open("stock")]];
+const SCANTO = [["Kassenbon für die Steuer", "Ausgaben erkennen und für die Steuer eintragen", () => taxScan(), "steuer"], ["Kassenbon vom Einkauf", "Lebensmittel in die Speisekammer, Summe zu den Ausgaben", () => scanSheet(), "einkauf"], ["Sachen fürs Inventar", "Bücher, Spiele, Werkzeug und mehr, mit Barcode oder Foto", () => SCAN.open("inv"), "inventar"], ["Produkte für die Speisekammer", "Mit Barcode oder Foto", () => SCAN.open("stock"), "vorrat"]];
 function scanMenu() {
-  sheet(`<h2>Was möchtest du aufnehmen?</h2><div class="menu">${SCANTO.map((x, i) => `<button type="button" data-to="${i}"><span>${x[0]}<small>${x[1]}</small></span></button>`).join("")}</div><div class="row"><button class="btn" data-x>Abbrechen</button></div>`, s => { s.querySelectorAll("[data-to]").forEach(b => { b.onclick = () => SCANTO[b.dataset.to][2](); }); });
+  sheet(`<h2>Was möchtest du aufnehmen?</h2><div class="menu">${SCANTO.map((x, i) => `<button type="button" data-to="${i}">${badge(x[3])}<span>${x[0]}<small>${x[1]}</small></span></button>`).join("")}</div><div class="row"><button class="btn" data-x>Abbrechen</button></div>`, s => { s.querySelectorAll("[data-to]").forEach(b => { b.onclick = () => SCANTO[b.dataset.to][2](); }); });
 }
 
 // ------------------------------------------------------------------ Inventar

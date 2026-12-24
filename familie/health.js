@@ -157,7 +157,7 @@ window.HEALTH = (function () {
     const n = nights(), l = n[n.length - 1], t = today(), s = G.steps[t], a = [];
     if (l && l.day === t) a.push(`<button class="btn" data-go="schlaf">${L.hm(l.asleep)} Schlaf</button>`); if (s != null) a.push(`<button class="btn" data-go="schritte">${s.toLocaleString("de-DE")} Schritte</button>`);
     if (NATIVE && new Date().getHours() >= 20) a.push('<button class="btn main" data-go="schlaf">Schlafen gehen</button>');
-    return a.length ? `<h2>Du</h2><div class="row" style="margin-top:0">${a.join("")}</div>` : "";
+    return a.length ? `${sec("schritte", "Du")}<div class="row" style="margin-top:0">${a.join("")}</div>` : "";
   }
   window.__onNative = (what, d) => {
     if (what === "speech") return SPEAK.native(d);

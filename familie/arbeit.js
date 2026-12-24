@@ -110,7 +110,7 @@ function runCard() {
   const m = Math.max(0, Math.round((Date.now() - new Date(w.d + "T" + w.a)) / 6e4)), long = m > 12 * 60;
   return `<div class="run${long ? " late" : ""}"><span><b>${esc(w.ort)}</b><small>${esc(L.KINDW[w.kind])}, seit ${w.d === today() ? "" : esc(L.wdm(w.d)) + " "}${esc(w.a)}${m >= 1 ? " (" + L.hm(m) + ")" : ""}${long ? ". Feierabend vergessen?" : ""}</small></span><button class="btn main" data-wstop>Beenden</button></div>`;
 }
-function workCard() { if (!running() && !places().length) return ""; return "<h2>Arbeit</h2>" + visitCards() + runCard(); }
+function workCard() { if (!running() && !places().length) return ""; return sec("arbeit", "Arbeit") + visitCards() + runCard(); }
 function bindWork(v) { v.querySelectorAll("[data-wstart]").forEach(b => { b.onclick = startWork; }); v.querySelectorAll("[data-wstop]").forEach(b => { b.onclick = () => stopWork(); }); bindVisits(v); }
 const workLine = w => [w.min != null ? (w.min ? "" : "ohne Uhrzeit") : w.b ? w.a + " bis " + w.b : "seit " + w.a, L.KINDW[w.kind], w.job, w.zweck, w.extra ? "extra hingefahren" : ""].filter(Boolean).join(" · ");
 

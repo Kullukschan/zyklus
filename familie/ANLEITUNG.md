@@ -2,6 +2,12 @@
 
 Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweite Handy. Claude und die Schlafmessung kannst du später dazunehmen.
 
+## Wegweiser: Farben und Symbole
+
+Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen.
+
+**Heute:** Ganz oben trägst du Termin, To-do, Erinnerung und Ausgabe ein. Etwas Dringendes steht direkt darunter, die übrigen Hinweise stehen am Ende. **Mehr** ist in fünf Gruppen geordnet.
+
 ## 1. Google-Teil einrichten (einmal, am Computer)
 
 Die App braucht eine kleine Gegenstelle in **deinem** Google-Konto. Sie liest und schreibt den Kalender und speichert die gemeinsamen Listen in einer eigenen Google-Tabelle. Es gibt keinen fremden Server und keine Kosten.

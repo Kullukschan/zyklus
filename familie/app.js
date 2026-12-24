@@ -127,12 +127,6 @@ const rel = k => { const d = L.diff(today(), k); return d === 0 ? "heute" : d ==
 const calColor = e => { const p = person(evWho(e)); return p ? p.color : (S.cals.find(x => x.id === e.cal) || {}).color || "#5d6d6a"; };
 
 // ------------------------------------------------------------------ Navigation
-const ICON = {
-  heute: '<path d="M4 11.5 12 5l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>', kal: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
-  listen: '<path d="M10 6.5h10M10 12.5h10M10 18.5h10"/><path d="m3.5 6.5 1.3 1.3L7 5.2M3.5 12.5l1.3 1.3L7 11.2M3.5 18.5l1.3 1.3L7 17.2"/>',
-  essen: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6"/><path d="M9 7.5c0-1.5 1-1.5 1-3M14 7.5c0-1.5 1-1.5 1-3"/>', mehr: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
-  scan: '<path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V19H4z"/><circle cx="12" cy="13.3" r="3.2"/>'
-};
 const TABS = [["heute", "Heute"], ["kal", "Kalender"], ["listen", "Listen"], ["essen", "Essen"], ["mehr", "Mehr"]];
 const V = { tab: "heute", sub: "", list: "shop", y: 0, m: 0, day: "", mon: "" };
 function go(tab, sub) { V.tab = tab; V.sub = sub || ""; render(); scrollTo(0, 0); }
@@ -146,9 +140,9 @@ const PAGES = {}; // Unterseiten von „Mehr“; health.js ergänzt weitere
 
 function head(title, extra) {
   if (BG) return;
-  if (title) { head.t = title; head.x = extra || ""; }
+  if (title) { head.t = title; head.x = extra || ""; head.k = V.tab === "mehr" && V.sub || ""; }
   const n = S.out.length, st = DEMO ? "Beispieldaten" : !S.conn ? "Nur auf diesem Gerät" : busy ? "Wird abgeglichen …" : S.err ? esc(S.err) : S.synced ? "Abgeglichen um " + time(S.synced) : "";
-  $("top").innerHTML = `<div class="hd"><h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.scan}</svg><span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
+  $("top").innerHTML = `<div class="hd">${head.k ? badge(head.k) : ""}<h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren">${svg("scan")}<span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
   if ($("now")) $("now").onclick = () => sync(true); if ($("hs")) $("hs").onclick = () => scanMenu();
   $("top").querySelectorAll("[data-food]").forEach(b => { b.onclick = () => { V.food = b.dataset.food; render(); scrollTo(0, 0); }; });
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
@@ -159,7 +153,7 @@ function render() {
   const v = $("view"), a = document.activeElement, keep = a && a.id && v.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, val: a.value, s: a.selectionStart } : null;
   if (!DEMO && !S.me) { $("tabs").classList.add("hidden"); welcome(); return; }
   $("tabs").classList.remove("hidden");
-  $("tabs").innerHTML = TABS.map(t => `<button data-t="${t[0]}"${t[0] === V.tab ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t[0]]}</svg>${t[1]}</button>`).join("");
+  $("tabs").innerHTML = TABS.map(t => `<button data-t="${t[0]}"${t[0] === V.tab ? ' aria-current="page"' : ""} class="a-${areaOf(t[0])}"><span class="ti">${svg(t[0])}</span>${t[1]}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => { b.onclick = () => go(b.dataset.t); });
   ({ heute: vToday, kal: vCal, listen: vLists, essen: vMeals, mehr: vMore })[V.tab](v);
   if (DEMO) { v.insertAdjacentHTML("afterbegin", '<div class="demo" style="margin:0 -16px">Das sind Beispieldaten. <button id="undemo">Eigene Daten verwenden</button></div>'); $("undemo").onclick = () => { DEMO = false; HEALTH.leaveDemo(); location.hash = ""; S = Object.assign({}, EMPTY); load(); V.tab = "heute"; V.sub = ""; render(); }; }
@@ -172,7 +166,7 @@ function context() {
     hard: window.HEALTH ? HEALTH.hard() : [], sleep: window.HEALTH ? HEALTH.nights() : [], me: S.me };
 }
 function hintCards(H) {
-  return H.map((h, i) => `<section class="hint${i === 0 && h.pr >= 6 ? " top1" : ""}"><h3>${esc(h.title)}</h3><p>${esc(h.text)}</p>${h.friend ? `<div class="row">${h.slots.map((s, j) => `<button class="btn small" data-slot="${i}|${j}">${esc(L.wdm(s.day))} ${s.from}</button>`).join("")}<button class="btn small" data-seen="${esc(h.friend)}">Neulich gesehen</button></div>` : ""}${h.talk ? `<div class="row"><button class="btn small" data-talk="${esc(h.talk)}">Heute gesprochen</button><button class="btn small" data-tday="${esc(h.talk)}">An einem anderen Tag</button></div>` : ""}</section>`).join("");
+  return H.map((h, i) => `<section class="hint${i === 0 && h.pr >= 6 ? " top1" : ""}"><h3>${badge(HINTSYM[h.k] || "hinweis")}<span>${esc(h.title)}</span></h3><p>${esc(h.text)}</p>${h.friend ? `<div class="row">${h.slots.map((s, j) => `<button class="btn small" data-slot="${i}|${j}">${esc(L.wdm(s.day))} ${s.from}</button>`).join("")}<button class="btn small" data-seen="${esc(h.friend)}">Neulich gesehen</button></div>` : ""}${h.talk ? `<div class="row"><button class="btn small" data-talk="${esc(h.talk)}">Heute gesprochen</button><button class="btn small" data-tday="${esc(h.talk)}">An einem anderen Tag</button></div>` : ""}</section>`).join("");
 }
 function bindHints(root, H) {
   root.querySelectorAll("[data-slot]").forEach(b => { b.onclick = () => { const a = b.dataset.slot.split("|"), h = H[a[0]], s = h.slots[a[1]], f = get(h.friend); eventSheet(null, { t: "Treffen mit " + f.name, d1: s.day, d2: s.day, t1: s.from, t2: s.to }); }; });
@@ -184,7 +178,7 @@ function evRow(e, k) {
   const c = calColor(e), now = Date.now(), multi = L.evFrom(e) !== L.evTo(e);
   const t = e.ad ? "<time>ganz-<br>tägig</time>" : `<time>${L.evFrom(e) < k ? "…" : time(e.s)}<small>${L.evTo(e) > k ? "…" : time(e.e)}</small></time>`;
   const cal = (S.cals.find(x => x.id === e.cal) || {}).name, w = person(evWho(e)), bell = (evMore(evKey(e)) || { m: [] }).m.length;
-  return `<button class="ev${!e.ad && new Date(e.e) < now ? " past" : ""}" data-ev="${esc(e.id)}" data-cal="${esc(e.cal)}" style="--c:${esc(c)}">${t}<i></i><span><b>${esc(e.t)}</b><small>${esc([w ? w.name : cal, e.loc, multi ? "bis " + L.wdm(L.evTo(e)) : "", bell ? "Erinnerung" : ""].filter(Boolean).join(" · "))}</small></span></button>`;
+  return `<button class="ev${!e.ad && new Date(e.e) < now ? " past" : ""}" data-ev="${esc(e.id)}" data-cal="${esc(e.cal)}" style="--c:${esc(c)}">${t}<i></i><span><b>${esc(e.t)}</b><small>${esc([w ? w.name : cal, e.loc, multi ? "bis " + L.wdm(L.evTo(e)) : ""].filter(Boolean).join(" · "))}${bell ? `<span class="bell">${mini("erinnern")}<span class="vh">Mit Erinnerung</span></span>` : ""}</small></span></button>`;
 }
 function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = S.events.find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
 function vToday(v) {
@@ -193,15 +187,19 @@ function vToday(v) {
   const meals = all("meal").filter(m => m.date === t).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot));
   const todo = all("todo").filter(x => !x.done && x.due && x.due <= t && (!x.who || x.who === S.me));
   const ch = all("chore").filter(c => { const k = L.choreDue(c), w = L.choreWho(c); return k && k <= t && (!w || w === S.me); });
-  v.innerHTML = whoCard() + BACKUP.card() + weekCard() + hintCards(H.slice(0, 4)) + (H.length > 4 ? `<button class="btn small" id="allh">Alle ${H.length} Hinweise</button>` : "") +
-    `<h2>Termine</h2>${ev.map(e => evRow(e, t)).join("") || '<p class="empty">Heute steht nichts an.</p>'}` +
-    (meals.length ? `<h2>Essen</h2>${meals.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}` : "") +
-    (todo.length || ch.length ? `<h2>Zu tun</h2><ul class="list">${todo.map(todoRow).join("")}${ch.map(choreRow).join("")}</ul>` : "") +
+  // Das Dringendste steht vor den Terminen, die übrigen Hinweise am Ende
+  const n1 = H.length && H[0].pr >= 6 ? 1 : 0, quick = `<div class="quick" role="group" aria-label="Neu eintragen">${[["nev", "kal", "Termin"], ["ntd", "todo", "To-do"], ["nrm", "erinnern", "Erinnerung"], ["nsp", "ausgabe", "Ausgabe"]].map(x => `<button id="${x[0]}" aria-label="${x[2]} eintragen">${badge(x[1])}${x[2]}</button>`).join("")}</div>`;
+  v.innerHTML = whoCard() + BACKUP.card() + weekCard() + quick + hintCards(H.slice(0, n1)) +
+    `${sec("kal", "Termine")}${ev.map(e => evRow(e, t)).join("") || '<p class="empty">Heute steht nichts an.</p>'}` +
+    (meals.length ? `${sec("essen", "Essen")}${meals.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}` : "") +
+    (todo.length || ch.length ? `${sec("todo", "Zu tun")}<ul class="list">${todo.map(todoRow).join("")}${ch.map(choreRow).join("")}</ul>` : "") +
     remToday() + workCard() + (window.HEALTH ? HEALTH.todayCard() : "") +
-    (tm.length ? `<h2>Morgen</h2>${tm.map(e => evRow(e, L.addDays(t, 1))).join("")}` : "") +
-    '<div class="row"><button class="btn main" id="nev">Neuer Termin</button><button class="btn" id="nsp">Neue Ausgabe</button></div><div class="row"><button class="btn" id="nrm">Neue Erinnerung</button><button class="btn" data-open="mehr:woche">Überblick und Vorlesen</button></div>';
+    (tm.length ? `${sec("kal", "Morgen")}${tm.map(e => evRow(e, L.addDays(t, 1))).join("")}` : "") +
+    `<div class="menu"><button data-open="mehr:woche">${badge("woche")}<span>Überblick und Vorlesen<small>Die nächsten Tage für jeden und gemeinsam</small></span></button></div>` +
+    (H.length > n1 ? `${sec("hinweis", "Hinweise")}<div id="hrest">${hintCards(H.slice(n1, n1 + 3)).replaceAll(" top1", "")}</div>` : "") + (H.length > n1 + 3 ? `<button class="btn small" id="allh">Alle ${H.length} Hinweise</button>` : "");
+  $("ntd").onclick = () => todoSheet({ title: "", who: null, due: termDay("m"), done: false });
   $("nsp").onclick = () => spendSheet(null); $("nrm").onclick = () => remSheet(null); bindRems(v); v.querySelectorAll("[data-open]").forEach(b => { b.onclick = () => REMIND.open(b.dataset.open); });
-  bindWho(v); v.querySelectorAll("[data-sb]").forEach(b => { b.onclick = () => BACKUP.run(true); }); bindHints(v, H); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); if (window.HEALTH) HEALTH.bindToday(v);
+  bindWho(v); v.querySelectorAll("[data-sb]").forEach(b => { b.onclick = () => BACKUP.run(true); }); bindHints(v, H.slice(0, n1)); if ($("hrest")) bindHints($("hrest"), H.slice(n1)); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); if (window.HEALTH) HEALTH.bindToday(v);
   $("nev").onclick = () => eventSheet(null, { d1: t, d2: t });
   if ($("allh")) $("allh").onclick = () => { sheet(`<h2>Hinweise</h2>${hintCards(H)}<div class="row"><button class="btn" data-x>Fertig</button></div>`, s => bindHints(s, H)); };
 }
@@ -222,7 +220,7 @@ function vCal(v) {
   const hard = window.HEALTH ? HEALTH.hard() : [], CH = L.chips(context()); if (V.chip && !CH.some(c => c.key === V.chip)) V.chip = "";
   head("Kalender");
   const w = L.week(S.events, cfg(), L.monday(V.day)), ds = L.dayEvents(S.events, V.day), far = V.day > L.addDays(t, 200) || V.day < L.addDays(t, -45), arm = V.chip && L.chipOf(V.chip);
-  v.innerHTML = `<div class="chips" id="chips">${CH.map(c => `<button class="chip" data-chip="${esc(c.key)}" aria-pressed="${c.key === V.chip}">${esc(c.label)}</button>`).join("")}<button class="chip edit" id="ce">Anpassen</button></div>
+  v.innerHTML = `<div class="chips" id="chips">${CH.map(c => `<button class="chip" data-chip="${esc(c.key)}" aria-pressed="${c.key === V.chip}">${CHIPSYM[c.key] ? mini(CHIPSYM[c.key]) : ""}${esc(c.label)}</button>`).join("")}<button class="chip edit" id="ce">Anpassen</button></div>
     <p class="mute" id="chint" role="status">${arm ? `Tippe jetzt auf den Tag für „${esc(arm.label)}“.` : "Zieh ein Feld auf einen Tag, oder tippe erst das Feld und dann den Tag an."}</p>
     <div class="mnav"><button id="pm" aria-label="Vorheriger Monat">‹</button><button class="mid" id="tm">${MON[V.m]} ${V.y}</button><button id="nm" aria-label="Nächster Monat">›</button></div>
     <div class="month" id="mbox">${monthHtml()}</div>
@@ -329,7 +327,7 @@ function bindLists(v) {
   v.querySelectorAll("[data-chore]").forEach(b => { b.onclick = () => { const c = get(b.dataset.chore), old = Object.assign({}, c); c.last = today(); c.lastBy = L.choreWho(old) || S.me; put("chore", c); const n = L.choreWho(c); toast("Erledigt" + (n && (c.who || []).length > 1 ? ". Nächstes Mal: " + pname(n) : "")); }; });
 }
 function vLists(v) {
-  head("Listen", `<div class="seg">${[["shop", "Einkauf"], ["todo", "To-dos"], ["chore", "Haushalt"]].map(x => `<button data-list="${x[0]}" aria-pressed="${V.list === x[0]}">${x[1]}</button>`).join("")}</div>`);
+  head("Listen", `<div class="seg">${[["shop", "Einkauf", "einkauf"], ["todo", "To-dos", "todo"], ["chore", "Haushalt", "haushalt"]].map(x => `<button data-list="${x[0]}" aria-pressed="${V.list === x[0]}">${mini(x[2])}${x[1]}</button>`).join("")}</div>`);
   if (V.list === "shop") {
     const X = all("shop"), open = X.filter(x => !x.done), done = X.filter(x => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 40);
     const li = x => `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.n)} abhaken"><i></i></button><button class="body" data-shop="${esc(x.id)}">${esc(x.n)}${x.q != null || x.u ? `<small>${esc(L.fmtQ(x.q, x.u))}</small>` : ""}</button></li>`;
@@ -387,7 +385,7 @@ function choreSheet(c) {
 // ------------------------------------------------------------------ Essen
 function vMeals(v) {
   const t = today(); V.mon = V.mon || L.monday(t); const M = all("meal"); let h = "";
-  head({ stock: "Speisekammer", kcal: "Gegessen" }[V.food] || "Essensplan", `<div class="seg">${[["", "Plan"], ["stock", "Speisekammer"], ["kcal", "Gegessen"]].map(x => `<button data-food="${x[0]}" aria-pressed="${(V.food || "") === x[0]}">${x[1]}</button>`).join("")}</div>`);
+  head({ stock: "Speisekammer", kcal: "Gegessen" }[V.food] || "Essensplan", `<div class="seg">${[["", "Plan", "essen"], ["stock", "Speisekammer", "vorrat"], ["kcal", "Gegessen", "gegessen"]].map(x => `<button data-food="${x[0]}" aria-pressed="${(V.food || "") === x[0]}">${mini(x[2])}${x[1]}</button>`).join("")}</div>`);
   if (V.food === "stock") return vStock(v); if (V.food === "kcal") return vEaten(v);
   for (let i = 0; i < 7; i++) {
     const k = L.addDays(V.mon, i), ms = M.filter(m => m.date === k).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot)), kc = ms.reduce((a, m) => a + (m.kcal || 0), 0), ev = L.dayEvents(S.events, k).filter(e => !e.ad && new Date(e.e).getHours() >= 17).length;
@@ -429,8 +427,8 @@ function ingSheet(ms) {
 // ------------------------------------------------------------------ Mehr
 function vMore(v) {
   if (V.sub && PAGES[V.sub]) { const P = PAGES[V.sub]; head(P.t); v.innerHTML = '<button class="back" id="bk">‹ Zurück</button><div id="pg"></div>'; $("bk").onclick = () => go("mehr"); P.r($("pg")); return; }
-  head("Mehr");
-  v.innerHTML = `<div class="menu"><button id="ps"><span>Scannen und fotografieren<small>Kassenbon, Inventar, Speisekammer</small></span></button>${["woche", "erinnern", "geld", "arbeit", "steuer", "auto", "freunde", "inventar", "schlaf", "schritte", "zyklus", "claude", "familie", "google", "sicherung"].filter(k => PAGES[k]).map(k => `<button data-p="${k}"><span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`).join("")}</div>`;
+  head("Mehr"); const item = k => `<button data-p="${k}">${badge(k)}<span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`;
+  v.innerHTML = `<div class="menu"><button id="ps">${badge("scan")}<span>Scannen und fotografieren<small>Kassenbon, Inventar, Speisekammer</small></span></button></div>${GROUPS.map(g => `<h2 class="grp">${g[0]}</h2><div class="menu">${g[1].filter(k => PAGES[k]).map(item).join("")}</div>`).join("")}`;
   $("ps").onclick = () => scanMenu(); v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => go("mehr", b.dataset.p); });
 }
 
