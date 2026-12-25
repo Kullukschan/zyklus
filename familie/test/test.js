@@ -197,6 +197,19 @@ test("Import: Tagesprotokolle, Steuer-Markierungen und JSON", () => {
   A.equal(I.fromText("Hallo", io), null); const f = I.fresh(r.work, [r.work[0]], I.wKey); A.equal(f.length, 4);
   A.equal(L.workYear(c.work.map(w => Object.assign(w, { nd: w.kind === "home" })), 2026).home, 1);
 });
+test("Import: Familien-Datei mit mehreren Personen, Erstattung und festen Posten", () => {
+  const o = Object.assign({}, io, { whoOf: n => ({ robin: "p1", kim: "p2" })[n.toLowerCase()] }), J = {
+    familie_import: 2, kein_eigener_arbeitsplatz: true, offen: ["Beleg suchen"],
+    arbeitstage: [{ person: "Robin", datum: "2026-03-02", beginn: "08:00", ende: "12:00", art: "erste Tätigkeitsstätte" }, { person: "Kim", datum: "2026-03-02", art: "erste Tätigkeitsstätte", ort: "Praxis" }, { person: "gemeinsam", datum: "2026-03-03", art: "Homeoffice" }],
+    buchungen: [{ person: "Robin", datum: "2026-03-04", betrag: 20.5, art: "ausgabe", text: "Hefte", bereich: "Bildung", steuer: "Arbeitsmittel", anteil_prozent: 50, beleg: "ja" }, { person: "Kim", datum: "2026-03-05", betrag: 5, art: "erstattung", text: "Rückgabe", steuer: "" }, { person: "gemeinsam", datum: "2026-03-06", betrag: 9, art: "ausgabe", text: "Brot", steuer: null }, { person: "Alex", datum: "2026-03-07", betrag: 100, art: "einnahme", text: "Honorar" }, { person: "Kim", datum: "", betrag: 1, text: "x" }],
+    feste_posten: [{ person: "gemeinsam", text: "Strom", betrag: 80, alle_monate: 1, faellig_ab: "2026-01-15", endet_am: "2026-06-30" }, { person: "Kim", text: "Verein", betrag: 30, alle_monate: 5, faellig_ab: "2026-01-01" }] };
+  const r = I.fromText(JSON.stringify(J), o); A.deepEqual(r.work.map(w => [w.who, w.km]), [["p1", 12], ["p2", null]]); A.deepEqual(r.names, ["Alex"]);
+  A.deepEqual(r.money.map(m => [m.who, m.c, !!m.in, m.tx, m.txp]), [["p1", 2050, false, "Arbeitsmittel", 50], ["p2", -500, false, "", null], [null, 900, false, undefined, undefined], ["?Alex", 10000, true, undefined, undefined]]);
+  A.deepEqual(r.bills.map(b => [b.t, b.c, b.every, b.due, b.end, b.who]), [["Strom", 8000, 1, "2026-01-15", "2026-06-30", null]]); A.equal(r.bad.length, 4);
+  A.equal(I.fresh(r.money, r.money, I.mKey).length, 0); A.equal(I.fresh(r.bills, r.bills, I.bKey).length, 0);
+  const m = L.money({ today: "2026-03-31", money: r.money, bills: r.bills }, "2026-03"); A.deepEqual([m.in, m.out], [10000, 2050 - 500 + 900 + 8000]);
+  A.throws(() => I.fromText('{"familie_import":3}', o), /neuer als die App/);
+});
 test("Mehrere Tätigkeitsstätten: Zuordnung im Import und längster Weg", () => {
   const places = [{ id: "a", n: "Schule Nord", kind: "erste", km: 12, job: "Unterricht" }, { id: "b", n: "Verein", kind: "erste", km: 30 }, { id: "c", n: "Schule Süd", kind: "aus", km: 18, auto: true }], o = { who: "p1", places, defKind: "erste", head: 0, map: ["d", "a", "b", "ort"] };
   const R = [["Datum", "Beginn", "Ende", "Ort"], ["2026-10-05", "08:00", "10:00", "schule nord"], ["2026-10-05", "11:00", "12:00", "Raum 7"], ["2026-10-05", "14:00", "15:00", "Verein"], ["2026-10-06", "08:00", "10:00", "Schule Süd"], ["2026-10-07", "08:00", "10:00", "Aula"]];
