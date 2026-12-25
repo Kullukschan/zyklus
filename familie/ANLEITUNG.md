@@ -69,7 +69,7 @@ Unter **Mehr**, **Rückblick** blätterst du durch Wochen, Monate, Quartale, Hal
 2. In der Familien-App: **Mehr**, **Schlaf und Wecker**, **Aus Sleep Cycle importieren** und die Datei auswählen.
 3. Vorschau prüfen und eintragen.
 
-Übernommen werden Zeiten, Schlafdauer, Phasen in Minuten, Schlafwert, Schnarchen und Notizen, auf Wunsch auch Schritte. Was sich mit vorhandenem Schlaf überschneidet, lässt die App aus. Den Verlauf einer Nacht und die Tonaufnahmen enthält die Datei nicht. Im selben Fenster machst du einen Import **rückgängig**. Die Daten bleiben auf dem Gerät, auf dem du importierst.
+Übernommen werden Zeiten, Schlafdauer, Schlafwert, Einschlafdauer, Schnarchen, Husten und Notizen, dazu Phasen, falls die Datei sie enthält, auf Wunsch auch Schritte. Einträge ohne gemessenen Schlaf bleiben weg. Was sich mit vorhandenem Schlaf überschneidet, lässt die App aus. Den Verlauf einer Nacht und die Tonaufnahmen enthält die Datei nicht. Im selben Fenster machst du einen Import **rückgängig**. **Importiere auf dem Handy, nicht am Computer:** Die Daten bleiben auf dem Gerät, auf dem du importierst.
 
 ### Reaktionstest
 
@@ -100,6 +100,8 @@ Unter **Steuer** wählst du oben, ob du alles, eine Person oder nur Gemeinsames 
 ## 4. Felder in den Kalender ziehen
 
 Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
+
+**Ältere Termine:** Blättere mit den Pfeilen zurück, so weit du möchtest. Was länger als 45 Tage her ist oder mehr als 200 Tage voraus liegt, lädt die App dabei aus Google Kalender nach. Die zuletzt angesehenen 18 Monate merkt sie sich, sie erscheinen auch ohne Internet.
 
 Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
 
@@ -252,6 +254,8 @@ Die App legt Unterordner an, zum Beispiel Geld, Steuer, Arbeit, Auto, Inventar, 
 **Private Angaben freigeben:** Schlaf, Tagesprotokoll, Rauchfrei, Reaktionstest, Zyklus, private Jubiläen und genaue Arbeitsorte liegen nur auf dem Handy. Damit sie am Computer ankommen, tippst du einmal **auf deinem Handy** unter **Mehr**, **Sicherung** auf **Für meinen Computer**. Sie werden verschlüsselt übertragen. Jede Person entscheidet das auf ihrem eigenen Gerät.
 
 **Tonaufnahmen:** auf dem Handy unter **Mehr**, **Sicherung**, **Tonaufnahmen sichern**. Alle Aufnahmen kommen in eine ZIP-Datei, nach Nächten geordnet und überall abspielbar. Wähle als Ort OneDrive, falls dein Handy es anbietet. Sonst speichere sie unter Downloads und lade sie in der OneDrive-App hoch. Beim nächsten Mal genügt **Nur neue sichern**.
+
+**Ältere Termine** kommen mit, wenn du auf **Jetzt sichern** tippst, bis zu zehn Jahre zurück. Von selbst erneuert die App nur die Termine rund um heute.
 
 Gesichert wird, wenn du auf **Jetzt sichern** tippst, und danach einmal am Tag von selbst, sobald du die App am Computer öffnest und der Browser den Ordner dauerhaft freigegeben hat. Die Dateien werden dabei neu geschrieben, eigene Notizen gehören deshalb in andere Dateien. Fremde Dateien ändert die App nicht, und sie löscht nichts.
 

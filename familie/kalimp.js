@@ -139,7 +139,7 @@ if (typeof window !== "undefined") window.KAL = (() => {
     const R = [], bad = []; for (const f of F) { if (f.size > 3e7) { bad.push({ t: f.name, why: "Die Datei ist zu groß" }); continue; } try { R.push(KIMP.read(await f.arrayBuffer(), { tz: tzone(), today: today(), file: f.name.replace(/\.\w+$/, "") })); } catch (e) { bad.push({ t: f.name, why: e.message || "Die Datei ließ sich nicht lesen" }); } }
     const J = KIMP.join(R); J.bad.push(...bad); if (!J.ev.length) return err(bad.length ? bad[0].why : "In der Datei stehen keine Termine.");
     if (!DEMO && !S.cals.some(c => c.rw)) return err("Verbinde die App zuerst unter „Mehr“, „Google und zweites Handy“ mit eurem Kalender. Dann lassen sich die Termine eintragen.");
-    err("Vorhandene Termine werden verglichen …"); let live = S.events, miss = false; const a = J.ev[0].d1, z = J.ev.reduce((m, e) => e.d2 > m ? e.d2 : m, a), lo = L.addDays(today(), -1100), hi = L.addDays(today(), 750), from = a < lo ? lo : a > hi ? hi : a, to = z < today() ? today() : z > hi ? hi : z;
+    err("Vorhandene Termine werden verglichen …"); let live = S.events, miss = false; const a = J.ev[0].d1, z = J.ev.reduce((m, e) => e.d2 > m ? e.d2 : m, a), lo = L.addDays(today(), -3650), hi = L.addDays(today(), 750), from = a < lo ? lo : a > hi ? hi : a, to = z < today() ? today() : z > hi ? hi : z;
     if (S.conn && !DEMO) try { live = (await call({ a: "sync", since: S.rev, tz: tzone(), ops: [], cal: { from, to, cals: S.cals.filter(c => c.rw || calIds().includes(c.id)).map(c => c.id).slice(0, 25) } })).events || (miss = true, live); } catch (e) { miss = true; }
     if (!$("i1")) return; show(J, live.concat(S.events), { miss, from, to });
   }
