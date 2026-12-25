@@ -248,6 +248,31 @@ import XCTest
         XCTAssertEqual(r["weg"] as? Int, 0)
     }
 
+    /// Geteilte Dateien: annehmen, über die Oberfläche lesen, wegräumen
+    func testGeteilt() async throws {
+        Shared.clear()
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Bon.txt")
+        try Data("Milch 1,29".utf8).write(to: u)
+        defer { try? FileManager.default.removeItem(at: u); Shared.clear() }
+        let l = try await js("return JSON.parse(FamNative.sharedList()).length") as? Int
+        XCTAssertEqual(l, 0)
+        Shared.take(u)
+        // Hat die Oberfläche die Datei schon selbst abgeholt, ist die Liste wieder leer
+        let r = try await js("""
+            const a = JSON.parse(FamNative.sharedList()); if (!a.length) return "abgeholt";
+            const t = await (await fetch("/native/shared/" + a[0].i)).text(); FamNative.sharedClear(); return [a[0].n, a[0].t, t, JSON.parse(FamNative.sharedList()).length].join("|");
+            """) as? String ?? ""
+        print("GEPRÜFT: Geteilte Datei: \(r)")
+        XCTAssertTrue(["abgeholt", "Bon.txt|text/plain|Milch 1,29|0"].contains(r), r)
+        XCTAssertNil(Shared.file("../x"))
+    }
+
+    /// Der Simulator kann nicht sprechen. Geprüft wird, was die Oberfläche zur Auswahl braucht.
+    func testZuhoeren() async throws {
+        let r = try await js("const i = JSON.parse(FamNative.listenInfo()); FamNative.listenStop(); return [i.who, typeof i.local, typeof i.net, i.load].join()") as? String
+        XCTAssertEqual(r, "Apple,boolean,boolean,false")
+    }
+
     func testAufnahmeAbspielen() async throws {
         let id = "1700000000001"
         try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)

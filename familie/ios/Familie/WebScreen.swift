@@ -134,6 +134,7 @@ final class LocalFiles: NSObject, WKURLSchemeHandler {
         let p = path.split(separator: "/").map(String.init)
         if p.contains("..") { return nil }
         if p.count == 4, p[0] == "native", p[1] == "clip" { return Nights.clip(p[2], p[3]) }
+        if p.count == 3, p[0] == "native", p[1] == "shared" { return Shared.file(p[2]) }
         return Bundle.main.resourceURL?.appendingPathComponent("web").appendingPathComponent(p.joined(separator: "/"))
     }
     /// „bytes=a-b“, „bytes=a-“ und „bytes=-n“

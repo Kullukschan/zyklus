@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop", "saveClips", "sportState", "sportStart", "sportPoints", "sportPause", "sportStop", "sportClear", "sportAgain", "sportDelete", "keepOn"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop", "saveClips", "sportState", "sportStart", "sportPoints", "sportPause", "sportStop", "sportClear", "sportAgain", "sportDelete", "keepOn", "listenInfo", "listen", "listenStop", "sharedList", "sharedClear"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -70,6 +70,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "sportClear": Ride.shared.clear()
         case "sportDelete": Ride.shared.delete(text)
         case "keepOn": UIApplication.shared.isIdleTimerDisabled = num != 0
+        case "listenInfo": return json(Ears.shared.info)
+        case "listen": Speaker.shared.stop(); Ears.shared.listen(text)
+        case "listenStop": Ears.shared.stop()
+        case "sharedList": return json(Shared.list)
+        case "sharedClear": Shared.clear()
         case "speak": Speaker.shared.say(text)
         case "speakStop": Speaker.shared.stop()
         case "plant":
@@ -93,6 +98,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         guard await AVAudioApplication.requestRecordPermission() else {
             return screen.tell("sleep", set ? "Ohne Mikrofon läuft keine Messung. Der Wecker ist aber gestellt." : "Ohne Mikrofon läuft keine Messung.")
         }
+        Ears.shared.stop() // ab jetzt gehört das Mikrofon der Messung
         do {
             try Sleep.shared.start(win: (o["win"] as? NSNumber)?.intValue ?? 0, snore: o["snore"] as? Bool ?? true, other: o["other"] as? Bool ?? false, planned: set ? wake : 0)
             screen.tell("sleep", "Gute Nacht")

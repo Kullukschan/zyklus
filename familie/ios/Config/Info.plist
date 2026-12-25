@@ -19,7 +19,14 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>de.didi.familie.abgleich</string></array>
 	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 	<key>NSAlarmKitUsageDescription</key><string>Damit der Wecker morgens klingelt, auch wenn das iPhone stumm ist.</string>
-	<key>NSMicrophoneUsageDescription</key><string>Nachts hört die App auf Schnarchen und Bewegung. Der Ton bleibt auf diesem iPhone.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Nachts hört die App auf Schnarchen und Bewegung, dieser Ton bleibt auf dem iPhone. Tagsüber hört sie zu, wenn du auf das Mikrofon tippst.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>Damit aus einem gesprochenen Satz ein Eintrag wird. Ob der Ton auf dem iPhone bleibt oder an Apple geht, steht beim Sprechen dabei.</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+	<key>CFBundleDocumentTypes</key><array><dict>
+		<key>CFBundleTypeName</key><string>Kassenbon</string>
+		<key>LSHandlerRank</key><string>Alternate</string>
+		<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string><string>public.image</string><string>public.plain-text</string><string>public.html</string><string>public.email-message</string></array>
+	</dict></array>
 	<key>NSMotionUsageDescription</key><string>Damit die App deine Schritte zählen und beim Sport Höhenmeter messen kann.</string>
 	<key>NSHealthShareUsageDescription</key><string>Die App zeigt deine Schritte aus Apple Health. Geteilt werden sie nur, wenn du es einschaltest.</string>
 	<key>NSCameraUsageDescription</key><string>Zum Fotografieren von Kassenbons und Scannen von Barcodes.</string>

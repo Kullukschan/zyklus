@@ -4,7 +4,7 @@ import SwiftUI
 struct FamilieApp: App {
     @UIApplicationDelegateAdaptor(AppStart.self) private var start
     var body: some Scene {
-        WindowGroup { WebView().ignoresSafeArea() }
+        WindowGroup { WebView().ignoresSafeArea().onOpenURL { Shared.take($0) } }
     }
 }
 
