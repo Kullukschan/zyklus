@@ -19,14 +19,14 @@ import android.os.PowerManager;
 import java.io.File;
 import java.util.ArrayDeque;
 
-/** Misst nachts Bewegung und Geräusche. Ton wird nur im Arbeitsspeicher ausgewertet; gespeichert werden höchstens 20 kurze Schnarch-Ausschnitte. */
+/** Misst nachts Bewegung und Geräusche. Ton wird nur im Arbeitsspeicher ausgewertet; gespeichert werden höchstens 20 kurze Ausschnitte mit Schnarchen und, wenn gewünscht, 20 mit anderen Geräuschen. */
 public class SleepService extends Service implements SensorEventListener {
     static volatile String running; static volatile long since;
     private static final int CLIP_SEC = 12, MAX_CLIPS = 20;
     private volatile boolean on; private Thread th; private PowerManager.WakeLock wl; private SensorManager sm;
     private final Analyse.Motion motion = new Analyse.Motion();
     private File dir; private int win; private long planned; // nur der abends gestellte Wecker darf früher klingeln, nicht das Schlummern
-    private boolean keepSnore;
+    private boolean keepSnore, keepOther;
 
     static void stop(Context c) { if (running != null) c.startService(new Intent(c, SleepService.class).setAction("ende")); }
 
@@ -40,7 +40,7 @@ public class SleepService extends Service implements SensorEventListener {
                 .addAction(new Notification.Action.Builder(null, "Messung beenden", android.app.PendingIntent.getService(this, 8, new Intent(this, SleepService.class).setAction("ende"), android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE)).build()).build();
         try { if (Build.VERSION.SDK_INT >= 30) startForeground(8, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE); else startForeground(8, n); }
         catch (Exception e) { stopSelf(); return START_NOT_STICKY; } // der Wecker ist davon unabhängig gestellt
-        win = i.getIntExtra("win", 0); keepSnore = i.getBooleanExtra("snore", true);
+        win = i.getIntExtra("win", 0); keepSnore = i.getBooleanExtra("snore", true); keepOther = i.getBooleanExtra("other", false);
         since = System.currentTimeMillis(); String name = String.valueOf(since); dir = new File(Nights.root(this), name); dir.mkdirs(); running = name; on = true;
         wl = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "familie:schlaf"); wl.acquire(16 * 3600000L);
         sm = (SensorManager) getSystemService(SENSOR_SERVICE); Sensor acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
@@ -62,7 +62,7 @@ public class SleepService extends Service implements SensorEventListener {
     }
     private void loop() {
         AudioRecord rec = mic(); long micTry = System.currentTimeMillis();
-        Analyse.Snore sn = new Analyse.Snore(); short[] b = new short[Analyse.FRAME], ring = new short[Analyse.RATE * CLIP_SEC]; int pos = 0; long filled = 0;
+        Analyse.Snore sn = new Analyse.Snore(); Analyse.Loud ld = new Analyse.Loud(); boolean keep = keepSnore || keepOther, other = false; int others = 0; long lastOther = 0, lastSnore = 0; short[] b = new short[Analyse.FRAME], ring = new short[Analyse.RATE * CLIP_SEC]; int pos = 0; long filled = 0;
         int frames = 0, moveSec = 0, clips = 0; boolean rustle = false, snore = false; double dbMax = 0; long lastClip = 0, clipAt = 0;
         long next = System.currentTimeMillis() + 1000, epoch = System.currentTimeMillis(); ArrayDeque<Double> mv = new ArrayDeque<>();
         while (on) {
@@ -73,13 +73,15 @@ public class SleepService extends Service implements SensorEventListener {
                 if (System.currentTimeMillis() - micTry > 60000) { micTry = System.currentTimeMillis(); rec = mic(); } // Mikrofon kurz von anderer App belegt
             } else if (n > 0) {
                 boolean hit = sn.frame(b, n); dbMax = Math.max(dbMax, sn.lastDb); if (sn.rustle) rustle = true;
-                if (keepSnore) { for (int k = 0; k < n; k++) { ring[pos] = b[k]; pos = (pos + 1) % ring.length; } filled += n; }
+                if (keep) { for (int k = 0; k < n; k++) { ring[pos] = b[k]; pos = (pos + 1) % ring.length; } filled += n; }
                 long now = System.currentTimeMillis();
-                if (hit) { snore = true; if (keepSnore && clipAt == 0 && clips < MAX_CLIPS && now - lastClip > 15 * 60000L) clipAt = now + 4000; }
+                boolean loud = ld.frame(Math.pow(10, sn.lastDb / 20)); if (hit) { snore = true; lastSnore = now; if (keepSnore && clipAt == 0 && clips < MAX_CLIPS && now - lastClip > 15 * 60000L) { clipAt = now + 4000; other = false; } }
+                // andere Geräusche erst nach drei Minuten, sonst wird das Hinlegen aufgenommen
+                else if (loud && keepOther && clipAt == 0 && others < MAX_CLIPS && now - since > 3 * 60000L && now - lastOther > 10 * 60000L && now - lastSnore > 60000L) { clipAt = now + 5000; other = true; }
                 if (clipAt > 0 && now >= clipAt && filled >= ring.length) {
                     short[] out = new short[ring.length]; for (int k = 0; k < out.length; k++) out[k] = ring[(pos + k) % ring.length];
-                    try { Nights.wav(new File(dir, (now - CLIP_SEC * 1000L) + ".wav"), out, out.length); clips++; } catch (Exception ignored) { }
-                    lastClip = now; clipAt = 0;
+                    try { Nights.wav(new File(dir, (now - CLIP_SEC * 1000L) + ".wav"), out, out.length); if (other) others++; else clips++; } catch (Exception ignored) { }
+                    if (other) lastOther = now; else lastClip = now; clipAt = 0;
                 }
             }
             long now = System.currentTimeMillis();

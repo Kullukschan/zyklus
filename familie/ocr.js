@@ -32,12 +32,31 @@ window.OCR = (() => {
       const v = off[Math.floor(y / B) * bw + Math.floor(x / B)] ? 255 : Math.max(0, Math.min(255, 255 - (m - 6 - g[y * w + x]) * 255 / Math.max(28, m * 0.35))), i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; } }
     c.putImageData(im, 0, 0);
   }
+  /** Wo auf dem Foto liegt der Bon? Größte helle Fläche vor dunklem Grund, sonst das ganze Bild. So bleibt für die Schrift mehr Auflösung. */
+  function area(im) {
+    const W = im.naturalWidth, H = im.naturalHeight, all = [0, 0, W, H], w = 160, h = Math.max(1, Math.round(H * w / W)), cv = document.createElement("canvas"); cv.width = w; cv.height = h; const c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(im, 0, 0, w, h);
+    const d = c.getImageData(0, 0, w, h).data, N = w * h, g = new Uint8Array(N), hist = new Array(256).fill(0); for (let i = 0; i < N; i++) { g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; hist[g[i]]++; }
+    let best = 0, cut = 0, lo = 0, hi = 0, n = 0, s = 0; const sum = hist.reduce((a, x, i) => a + x * i, 0);
+    for (let i = 0; i < 256; i++) { n += hist[i]; s += hist[i] * i; if (!n || n === N) continue; const a = s / n, b = (sum - s) / (N - n), q = n * (N - n) * (b - a) * (b - a); if (q > best) { best = q; cut = i; lo = a; hi = b; } }
+    if (hi - lo < 60) return all; cut = lo + (hi - lo) * .35; const seen = new Uint8Array(N); let top = null;
+    for (let i = 0; i < N; i++) {
+      if (seen[i] || g[i] <= cut) continue; const st = [i], b = { n: 0, x0: w, y0: h, x1: 0, y1: 0 }; seen[i] = 1;
+      while (st.length) { const j = st.pop(), x = j % w, y = (j - x) / w; b.n++; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); [x && j - 1, x < w - 1 && j + 1, y && j - w, y < h - 1 && j + w].forEach(k => { if (k !== false && k > 0 && !seen[k] && g[k] > cut) { seen[k] = 1; st.push(k); } }); }
+      if (!top || b.n > top.n) top = b;
+    }
+    // zu klein oder löchrig: dann ist es kein einzelner Bon
+    const bw = top.x1 - top.x0 + 1, bh = top.y1 - top.y0 + 1; if (top.n < N * .06 || top.n < bw * bh * .5) return all;
+    // Ist es gleich neben der Fläche noch hell, liegt ein Teil des Bons im Schatten: dann nichts abschneiden
+    const dim = (ax, ay, bx, by) => { let e = 0, en = 0; for (let y = Math.max(0, ay); y <= Math.min(h - 1, by); y++) for (let x = Math.max(0, ax); x <= Math.min(w - 1, bx); x++) { en++; if (g[y * w + x] > lo + (hi - lo) * .22) e++; } return e > en * .4; };
+    if (dim(top.x0 - 7, top.y0, top.x0 - 3, top.y1) || dim(top.x1 + 3, top.y0, top.x1 + 7, top.y1) || dim(top.x0, top.y0 - 7, top.x1, top.y0 - 3) || dim(top.x0, top.y1 + 3, top.x1, top.y1 + 7)) return all;
+    const k = W / w, m = Math.round(w * .08), x = Math.max(0, (top.x0 - m) * k), y = Math.max(0, (top.y0 - m) * k); return [x, y, Math.min(W, (top.x1 + 1 + m) * k) - x, Math.min(H, (top.y1 + 1 + m) * k) - y];
+  }
   async function canvas(file) {
     const url = URL.createObjectURL(file);
     try {
       const im = new Image(); im.src = url; await im.decode().catch(() => { throw new Error("Dieses Bild lässt sich nicht öffnen."); });
-      const iw = im.naturalWidth, ih = im.naturalHeight, w = Math.round(Math.min(1500, Math.max(1000, iw), 3600 * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
-      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height); clean(cv); return cv;
+      const [x0, y0, iw, ih] = area(im), w = Math.round(Math.min(1500, Math.max(1000, iw), 3600 * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
+      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, x0, y0, iw, ih, 0, 0, cv.width, cv.height); clean(cv); return cv;
     } finally { URL.revokeObjectURL(url); }
   }
   /** files: ein oder mehrere Fotos desselben Bons, von oben nach unten */

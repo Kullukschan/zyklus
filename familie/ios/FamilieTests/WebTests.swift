@@ -173,6 +173,32 @@ import XCTest
         XCTAssertEqual(p, "p1/true")
     }
 
+    /// Geräusch erkennen mit einer Aufnahme, wie sie nachts entsteht: speichern, lesen, im Hintergrundprozess einordnen
+    func testGeraeuschErkennen() async throws {
+        let id = "1700000000002"
+        try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)
+        defer { Nights.delete(id) }
+        // piepst wie ein Wecker: viermal kurz, dann Pause
+        try Nights.wav((0..<(16000 * 6)).map { i in let t = Double(i) / 16000, x = t.truncatingRemainder(dividingBy: 1); return x < 0.5 && x.truncatingRemainder(dividingBy: 0.125) < 0.07 ? Int16(12000 * sin(2 * .pi * 2048 * t)) : 0 }).write(to: Nights.clip(id, "1700000001000.wav")!)
+        let r = try await js("""
+            const x = TB.wav(await (await fetch("/native/clip/" + id + "/1700000001000.wav")).arrayBuffer());
+            const l = await TON(TB.louder(x)); return { n: x.length, text: l.map(q => q.k + " " + q.p).join(", "), k: l[0].k };
+            """, ["id": id]) as? [String: Any] ?? [:]
+        print("GEPRÜFT: Das Piepsen klingt nach: \(r["text"] ?? "")")
+        XCTAssertEqual(r["n"] as? Int, 96000)
+        XCTAssertEqual(r["k"] as? String, "wecker")
+    }
+
+    /// Vorlesen: Die Oberfläche braucht eine deutsche Stimme und muss das Ende erfahren
+    func testVorlesen() async throws {
+        let r = try await js("""
+            speechSynthesis.getVoices(); await new Promise(r => setTimeout(r, 1000)); const de = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)).length;
+            const end = await new Promise(ok => { const u = new SpeechSynthesisUtterance("Hallo"); u.lang = "de-DE"; u.onend = () => ok("Ende"); u.onerror = e => ok("Fehler " + e.error); window.__u = u; speechSynthesis.speak(u); setTimeout(() => ok("keine Antwort"), 20000); });
+            return de + " deutsche Stimmen, " + end;
+            """) as? String ?? "Fehler"
+        print("GEPRÜFT: Vorlesen im Simulator: \(r)")
+    }
+
     func testAufnahmeAbspielen() async throws {
         let id = "1700000000001"
         try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)

@@ -9,7 +9,7 @@ final class AppTests: XCTestCase {
     private func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     private func tap(_ e: XCUIElement, _ s: TimeInterval = 20) { XCTAssertTrue(e.waitForExistence(timeout: s), e.debugDescription); e.tap() }
     private func button(_ t: String) -> XCUIElement { app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t)).firstMatch }
-    private func down(to e: XCUIElement) { for _ in 0..<8 where !e.exists || !e.isHittable { app.swipeUp() } }
+    private func down(to e: XCUIElement) { for _ in 0..<16 where !e.exists || !e.isHittable { app.swipeUp() } }
     /// Erlaubnisfragen des Systems bestätigen
     @discardableResult private func allow(_ s: TimeInterval = 8) -> Bool {
         for t in ["Erlauben", "Allow", "OK"] { let b = home.alerts.buttons[t].firstMatch; if b.waitForExistence(timeout: t == "Erlauben" ? s : 1) { b.tap(); return b.waitForNonExistence(timeout: 10) } }
@@ -28,6 +28,8 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(came, home.debugDescription)
         n.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        // Ohne eingerichtete Familie bleibt die App auf der Startseite
+        XCTAssertTrue(button("Mit Beispieldaten").waitForExistence(timeout: 30))
     }
 
     func testWeckerUndSchlaf() {
@@ -52,7 +54,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(off.waitForNonExistence(timeout: 10))
 
         app.activate()
-        let go = button("Schlafen gehen"); for _ in 0..<8 where !go.isHittable { app.swipeDown() }
+        let go = button("Schlafen gehen"); for _ in 0..<16 where !go.isHittable { app.swipeDown() }
         tap(go)
         let end = button("Aufgewacht"), until = Date().addingTimeInterval(90)
         while !end.exists, Date() < until { allow(2) }
