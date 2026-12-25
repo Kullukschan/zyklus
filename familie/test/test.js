@@ -416,7 +416,25 @@ test("Google Fit: Tagesübersicht, Sitzungen, TCX und Rohdaten", () => {
   const r = C.done(); A.deepEqual([r.st, r.w, r.h, r.s.length, r.short, r.skip.sleep], [{ "2025-03-01": 6123, "2025-03-02": 4000 }, { "2025-03-01": 71 }, 175, 1, 1, 1]); A.equal(r.s[0].km, 15013);
   A.deepEqual(["Takeout/Fit/All Data/raw_com.google.step.json", "Takeout/Google Fit/Alle Daten/derived_com.google.weight_x.json", "Takeout/Fit/Alle Sitzungen/2025_WALKING.json", "Takeout/Fit/Daily activity metrics/2025-03-01.csv", "Takeout/Fit/x.csv", "Takeout/archive_browser.html", "a.TCX"].map(FI.want), ["", "p", "s", "q", "c", "", "t"]);
 });
+test("Google Fit: eine Datei mit vielen Abschnitten ist eine Aktivität", () => {
+  const seg = (sp, a, sec, m) => `<Activity Sport="${sp}"><Id>${a}</Id><Lap StartTime="${a}"><Track></Track><DistanceMeters>${m}</DistanceMeters><TotalTimeSeconds>${sec}</TotalTimeSeconds><Calories>10</Calories></Lap></Activity>`, X = seg("Walking", "2025-03-01T09:50:00.000Z", 700, 50) + seg("Biking", "2025-03-01T10:02:00.000Z", 1200, 6000) + seg("Biking", "2025-03-01T10:24:00.000Z", 300, 1000), n = "Takeout/Fit/Activities/2025-03-01T11_00_00.500+01_00_PT30M2.5S_Biking.tcx", a = Date.parse("2025-03-01T10:00:00.500Z");
+  A.deepEqual(FI.ride(X, n), [{ a, b: a + 1802500, k: "rad", km: 7050, kc: 30, mv: 1803 }]); A.equal(FI.ride(X, "tour.tcx").length, 3); A.equal(FI.ride(X, n.replace("Biking", "Radfahren"))[0].k, "rad"); A.deepEqual(FI.ride("", n.replace("PT30M2.5S", "PT1H")), [{ a, b: a + 36e5, k: "rad" }]); A.deepEqual(FI.ride(X, n.replace("Biking", "Sleeping")), []);
+  const C = FI.collect(); C.add("t", n, X); C.add("s", "a.json", JSON.stringify({ fitnessActivity: "biking", startTime: "2025-03-01T10:00:00.500Z", endTime: "2025-03-01T10:30:03Z", duration: "1800s", aggregate: [] })); const r = C.done(); A.equal(r.s.length, 1); A.equal(r.s[0].km, 7050);
+  let z = 5; const rnd = m => (z = z * 16807 % 2147483647) % m, mk = c => Array.from({ length: c }, () => { const s = rnd(9000) * 6e4; return { a: s, b: s + (5 + rnd(90)) * 6e4, k: "rad", km: rnd(9999) }; }), N = mk(150), O = mk(40), f = FI.fresh(N, O), g = SPT.fresh(N, O), sort = q => q.take.map(x => x.a + "/" + x.b + "/" + x.km).sort(); A.deepEqual(sort(f), sort(g)); A.equal(f.dup, g.dup);
+});
 const TGT = require("../tags.js");
+test("Tags: Stichwörter lernen", () => {
+  const T = [{ id: "s", w: "zeugnis" }, { id: "f", w: "" }, { id: "k", w: "", t: ["Chorprobe Alt", "Chorprobe Sopran"] }], X = (t, g, o) => ({ t, g, o }), go = (E, tags) => TGT.learn(E, tags || T, ["Robin Muster"]);
+  A.deepEqual(TGT.words("Elternabend 5b: AG mit Robin, am"), ["elternabend", "ag", "robin"]); A.equal(TGT.place("Turnhalle Nord, Weg 1"), "@turnhalle nord"); A.equal(TGT.place("https://zoom.example/j/1"), "");
+  const one = go([X("Elternabend mit Robin am Montag", ["s"])]); A.deepEqual(one.s, { on: [], sug: ["elternabend"] }); // ein Beispiel: nur Vorschlag, keine Namen und Allerweltswörter
+  const two = [X("Elternabend Klasse 5b", ["s"]), X("Elternabend Klasse 6a", ["s"])]; A.deepEqual(go(two).s.on, ["elternabend"]); A.ok(TGT.seen(go(two).s.on, "Elternabende im März")); A.ok(!TGT.seen(go(two).s.on, "Abend mit Eltern"));
+  A.deepEqual(go(two.concat(X("Elternabend Verein", []))).s.on.includes("elternabend"), false); A.ok(go(two.concat(X("Elternabend Verein", []))).s.sug.includes("elternabend")); // eine Korrektur stuft zurück
+  A.ok(!go(two.concat(X("Elternabend A", ["f"]), X("Elternabend B", ["f"]))).s.sug.includes("elternabend")); A.deepEqual(go(two, [{ id: "s", w: "", x: ["elternabend"] }]).s.on, ["klasse"]);
+  A.deepEqual(go(two, [{ id: "s", w: "eltern" }]).s, { on: [], sug: [] }); A.deepEqual(go([]).k.on, ["chorprobe"]); A.deepEqual(go([X("Weg", ["geloescht"])]).s, { on: [], sug: [] });
+  const o = go([X("Training", ["f"], "Turnhalle, Weg 1"), X("Spiel", ["f"], "Turnhalle")]).f.on; A.deepEqual(o, ["@turnhalle"]); A.ok(TGT.seen(o, "Fest", "turnhalle, Weg 1") && !TGT.seen(o, "Turnhalle", "")); A.ok(!TGT.seen(["ag"], "Agentur"));
+  A.deepEqual(TGT.merge([{ ex: [{ k: "1", g: ["s"], at: 1 }] }, { ex: [{ k: "1", g: null, at: 2 }] }]), { 1: { k: "1", g: null, at: 2 } });
+  const big = Array.from({ length: 800 }, (_, i) => X("Wort" + String.fromCharCode(97 + i % 26, 97 + (i / 26 | 0) % 26) + " Treffen Beispiel" + String.fromCharCode(97 + i % 7), [T[i % 3].id])), t0 = Date.now(); go(big); A.ok(Date.now() - t0 < 1500);
+});
 test("Tags: Farbtöne sind lesbar und je Person klar verschieden", () => {
   for (const h of [...Array(36)].map((_, i) => i * 10).concat(-1)) {
     const d = TGT.tone(h, "d"), l = TGT.tone(h, "l"), g = TGT.tone(h, "g"), k = TGT.tone(h, "k");

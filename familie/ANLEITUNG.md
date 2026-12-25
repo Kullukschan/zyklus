@@ -88,9 +88,9 @@ Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und 
 ### Daten aus Google Fit
 
 1. Öffne <https://takeout.google.com>, tippe auf **Auswahl aufheben** und hake nur **Google Fit** an (heißt eventuell nur „Fit“).
-2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacken musst du ihn nicht.
+2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacke ihn nicht: Windows meldet dabei oft einen Fehler, weil Google sehr lange Dateinamen vergibt. Die Datei selbst ist dann trotzdem in Ordnung.
 3. In der Familien-App: **Mehr**, **Sport**, **Aus Google Fit importieren** und die ZIP-Datei auswählen. Besteht der Export aus mehreren Dateien, wähle alle zusammen.
-4. Vorschau prüfen und eintragen. Im selben Fenster machst du einen Import **rückgängig**.
+4. Vorschau prüfen und eintragen. Bei vielen Jahren dauert das Lesen einige Minuten, lass die App so lange offen. Im selben Fenster machst du einen Import **rückgängig**.
 
 Übernommen werden Schritte je Tag, Aktivitäten und Gewicht. Tage, an denen schon Schritte stehen, bleiben unverändert. Aktivitäten, die sich mit vorhandenen überschneiden, lässt die App aus. Schlaf, Puls, Kardiopunkte und genaue Strecken übernimmt sie nicht. Bewahre die ZIP-Datei deshalb auf.
 
@@ -137,6 +137,8 @@ Ein Tag ist ein Etikett für Termine und To-dos, zum Beispiel „Arbeit“ in Gr
 1. **Tags vorschlagen** legt übliche Tags an, die Termine nach Wörtern im Titel erkennen, auch künftige. Mit **Neuer Tag** legst du eigene an.
 2. **Vorhandene Termine taggen** zeigt alles ohne Tag, nach Titel gesammelt. Gleichnamige Termine werden zusammen getaggt. Aus Cozi übernommene Termine gehören dazu.
 3. Unter **Dunkel für** legst du fest, wessen Termine dunkel erscheinen.
+
+**Die App lernt mit:** Taggst du einen Termin oder ein To-do von Hand, merkt sie sich die Wörter im Titel und den Ort. Nach dem ersten Mal schlägt sie den Tag bei ähnlichen Einträgen in der Maske vor (gestrichelt, einmal antippen genügt). Ab dem zweiten Mal vergibt sie ihn selbst, auch für schon vorhandene Termine ohne Tag. Nimmst du einen Tag bei einem Eintrag weg, zählt das als Gegenbeispiel. Von Hand gesetzte Tags und deine eigenen Wörter gehen immer vor. Namen aus eurer Familie, Wochentage und Allerweltswörter lernt sie nicht. Was sie gelernt hat, steht beim jeweiligen Tag unter **Selbst gelernt** und lässt sich dort ausschalten. Das Gelernte liegt in eurer Google-Tabelle und gilt auf allen Geräten.
 
 **Der Ton zeigt, wen es betrifft:** dunkel für die eine Person, hell für die andere, schraffiert in mittlerem Ton für gemeinsam. Der Buchstabe steht zusätzlich dabei. Termine eines Kindes haben den mittleren Ton ohne Schraffur. Solange es keine Tags gibt, bleiben die Farben der Personen. Danach ist alles ohne Tag grau.
 
