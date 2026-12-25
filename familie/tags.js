@@ -1,6 +1,7 @@
 "use strict";
 /* Tags für Termine und To-dos: Farbe, Ein- und Ausblenden, Zuordnung von selbst. Dazu die To-dos im Google Kalender.
    Ein Tag liegt als Eintrag „cfg“ mit tg:1 (n: Name, h: Farbton 0 bis 359 oder -1 für Grau, w: Wörter, t: genaue Titel, c: Kalender, pos: Rang).
+   Gelernt wird aus Einträgen, die jemand von Hand getaggt hat: je Person ein Eintrag „cfg“ mit tl:1 (ex: Beispiele { k: Kennung, t: Titel, o: Ort, g: Tags, at }). x am Tag: Gelerntes, das nicht gelten soll.
    Eigene Angaben eines Termins stehen in seinem Zusatz (erinnern.js) als tg und col, bei To-dos direkt im Eintrag. Ohne eigene Angabe gelten die Regeln der Tags. */
 
 // ---------------------------------------------------------------- Rechnen, ohne Oberfläche
@@ -26,6 +27,30 @@ const TG = (() => {
   /** Regeln eines Tags vorbereiten. Wörter zählen am Wortanfang: „arzt“ findet „Arzttermin“, aber nicht „Zahnarzt“. */
   function rule(t) { const W = list(t.w); return { T: new Set((t.t || []).map(flat)), C: new Set(t.c || []), re: W.length ? new RegExp("(^|[^\\p{L}\\p{N}])(" + W.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "u") : null }; }
   const hits = (r, title, cal) => r.T.has(flat(title)) || !!cal && r.C.has(cal) || !!r.re && r.re.test(String(title || "").toLowerCase());
+
+  // ---- Lernen aus von Hand gesetzten Tags
+  const STOP = new Set("aber alle allen alles also auch auf aus bei beim bis bitte dann das dass dein deine dem den der des die dies diese diesen dieser doch dort eine einem einen einer eines erst erste ersten erster euch euer eure fast für ganz ganze gegen gerne habe haben hier ihre ihren immer jede jeden jeder kein keine letzte letzter mein meine meinem meinen mich mich mit nach neue neuen neuer neues nicht noch nochmal nur oder ohne schon sehr sein seine seit sich sind sollen soll über unser unsere unter viel vom von vor vorher wegen weiter wenn werden wieder wird zum zur zweite zweiten zweiter zwischen heute morgen gestern abend abends mittag mittags morgens vormittag vormittags nachmittag nachmittags früh spät später nacht uhr beginn ende termin termine woche wochen monat monate jahr jahre tag tage stunde stunden minuten ganztägig montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag januar februar märz april juni juli august september oktober november dezember wichtig ggf evtl eventuell circa online erledigt offen machen holen bringen abholen anrufen kaufen".split(" "));
+  /** Wörter eines Titels: ab vier Buchstaben, dazu kurze Abkürzungen in Großbuchstaben */
+  const words = t => [...new Set((String(t || "").match(/\p{L}+/gu) || []).filter(w => w.length > 3 || w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()).map(w => w.toLowerCase()))];
+  /** Ort ohne Straße; Links und Leeres zählen nicht. Der Klammeraffe unterscheidet Orte von Wörtern. */
+  const place = o => { o = String(o || ""); const f = flat(o.split(/[,\n]/)[0]).slice(0, 60); return /:\/\//.test(o) || f.length < 3 ? "" : "@" + f; };
+  /** Lange Wörter zählen am Wortanfang („konferenz“ findet „Konferenzraum“), kurze nur ganz */
+  const has = (f, W, P) => f[0] === "@" ? f === P : W.some(w => w === f || f.length > 4 && w.startsWith(f));
+  const seen = (F, title, loc) => { if (!F.length) return false; const W = words(title), P = place(loc); return F.some(f => has(f, W, P)); };
+  /** ex: Beispiele { t, o, g }, tags: Tags mit id, w, t, c, x, names: Namen, die nie als Stichwort gelten.
+      Liefert je Tag { on: gilt von selbst, sug: nur Vorschlag }. Von selbst gilt ein Stichwort ab zwei Beispielen und höchstens einem Gegenbeispiel auf vier. Unter gleichwertigen Wörtern bleibt nur das längste. */
+  function learn(ex, tags, names) {
+    const ids = new Set(tags.map(t => t.id)), no = new Set((names || []).flatMap(words)), E = ex.map(e => ({ t: e.t, o: e.o, g: (e.g || []).filter(i => ids.has(i)), n: (e.g || []).length })).filter(e => e.g.length || !e.n), byT = new Map(E.map(e => [flat(e.t), e]));
+    const T = {}; tags.forEach(t => (t.t || []).forEach(z => { const k = flat(z), e = byT.get(k); if (e) return; (T[k] = T[k] || { t: z, o: "", g: [] }).g.push(t.id); })); E.push(...Object.values(T));
+    E.forEach(e => { e.W = words(e.t); e.P = place(e.o); }); const out = {}, cnt = new Map(), used = f => { let a = cnt.get(f); if (!a) cnt.set(f, a = E.filter(e => has(f, e.W, e.P))); return a; };
+    tags.forEach(t => {
+      const r = rule({ w: t.w }), off = new Set(t.x || []), mine = E.filter(e => e.g.includes(t.id) && !hits(r, e.t)), F = new Set(mine.flatMap(e => e.W.filter(w => !STOP.has(w) && !no.has(w)).concat(e.P || []))), on = [], sug = [], left = new Set(mine), C1 = [];
+      F.forEach(f => { if (off.has(f)) return; const A = used(f), p = A.filter(e => e.g.includes(t.id)).length, q = A.length - p; if (p >= 2 && p >= 4 * q) C1.push({ f, p, A }); else if (p > q) sug.push(f); });
+      C1.sort((a, b) => b.p - a.p || (a.f[0] === "@") - (b.f[0] === "@") || b.f.length - a.f.length || (a.f < b.f ? -1 : 1)).forEach(c => { const N = c.A.filter(e => left.has(e)); if (on.length < 20 && N.length) { on.push(c.f); N.forEach(e => left.delete(e)); } else sug.push(c.f); }); out[t.id] = { on, sug };
+    }); return out;
+  }
+  /** Beispiele aller Personen zusammenführen, je Eintrag zählt das neueste; ohne g: zurückgenommen */
+  const merge = L1 => { const by = {}; L1.forEach(x => (x.ex || []).forEach(e => { if (!by[e.k] || (e.at || 0) >= (by[e.k].at || 0)) by[e.k] = e; })); return by; };
   /** Titel zusammenzählen: [{ t, n, last }], häufige zuerst */
   function groups(A) { const by = {}; A.forEach(x => { const k = flat(x.t); if (!k) return; const g = by[k] = by[k] || { k, t: x.t, n: 0, last: "" }; g.n++; if (x.d > g.last) { g.last = x.d; g.t = x.t; } }); return Object.values(by).sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1)); }
 
@@ -44,7 +69,7 @@ const TG = (() => {
     ops.push({ op: "evPut", id, cal: g.c, toCal: g.c !== cal ? cal : undefined, ev }); return { ops, gc: { c: cal, s, n: g.n } };
   }
   const own = e => MARK.test(e.id || "") || !e.id && (String(e.t).startsWith(OPEN) || String(e.t).startsWith(DONE));
-  return { HUES, INK, hex, contrast, tone, list, flat, rule, hits, groups, gid, sig, mirror, own, MARK, OPEN, DONE };
+  return { HUES, INK, hex, contrast, tone, list, flat, rule, hits, groups, words, place, seen, learn, merge, gid, sig, mirror, own, MARK, OPEN, DONE };
 })();
 if (typeof module !== "undefined") module.exports = TG;
 
@@ -53,9 +78,29 @@ if (typeof PAGES !== "undefined") var TAGS = (() => {
   let C = null; const KEY = "familie-tags-aus";
   /** Tags nach Rang, mit vorbereiteten Regeln; gilt für einen Durchlauf der Anzeige */
   const list = () => { if (!C) { C = all("cfg").filter(x => x.tg === 1).sort((a, b) => (a.pos || 0) - (b.pos || 0)).map(t => Object.assign(t, { R: TG.rule(t) })); queueMicrotask(() => { C = null; }); } return C; };
-  const auto = (title, cal) => list().filter(t => TG.hits(t.R, title, cal));
+  let memo = null; const examples = () => TG.merge(all("cfg").filter(x => x.tl));
+  /** Gelerntes je Tag; neu gerechnet wird nur, wenn sich Beispiele, Tags oder Namen geändert haben */
+  function learned() { const T = list(); if (T.L1) return T.L1; const X = Object.values(examples()).filter(e => e.g), N = persons().map(p => p.name), k = JSON.stringify([X, T.map(t => [t.id, t.w, t.t, t.x]), N]); if (!memo || memo.k !== k) memo = { k, L: TG.learn(X, T, N) }; return T.L1 = memo.L; }
+  /** Feste Regeln gehen vor. Gelerntes hilft nur, wo keine greift. */
+  const auto = (title, cal, loc) => { const A = list().filter(t => TG.hits(t.R, title, cal)); if (A.length || !list().length) return A; const M = learned(); return list().filter(t => TG.seen(M[t.id].on, title, loc)); };
+  const maybe = (title, loc) => { const M = learned(); return list().filter(t => TG.seen(M[t.id].sug, title, loc)); };
+  const feat = f => f[0] === "@" ? "Ort: " + f.slice(1) : f;
+  /** Beispiele ändern: [{ k, t, o, g }], g null nimmt eines zurück. Jede Person schreibt nur in den eigenen Eintrag. */
+  function record(A) {
+    if (!A.length) return; const id = "tl" + (S.me || "x"), now = Date.now(), ks = new Set(A.map(a => a.k)), old = (S.items[id] || { data: {} }).data.ex || []; let ex = old.filter(e => !ks.has(e.k)).concat(A.map(a => ({ k: a.k, t: String(a.t || "").slice(0, 80), o: String(a.o || "").slice(0, 60) || undefined, g: a.g, at: now })));
+    ex = ex.slice(-400); while (JSON.stringify(ex).length > 4e4) ex = ex.slice(20); C = null; put("cfg", { tl: 1, ex }, id);
+  }
+  /** Führt fn aus und meldet, welche Stichwörter dadurch neu gelten */
+  function noting(fn) { const a = learned(), was = {}; Object.keys(a).forEach(i => { was[i] = new Set(a[i].on); }); fn(); C = null; const b = learned(), N = list().map(t => [t, b[t.id].on.filter(f => !(was[t.id] || new Set()).has(f))]).filter(x => x[1].length); if (N.length) toast("Gelernt für „" + N[0][0].n + "“: " + N[0][1].slice(0, 3).map(feat).join(", "), 5000); }
+  /** Nach dem Speichern aus der Maske. tg: von Hand gewählte Tags, undefined: es gelten die Regeln */
+  function learn(k, title, loc, tg, cal) {
+    const e = examples()[k]; if (!tg) { if (!e || !e.g) return; const a = auto(title, cal, loc).map(t => t.id); if (a.length === e.g.length && a.every(i => e.g.includes(i))) return; }
+    noting(() => record([{ k, t: title, o: loc, g: tg || null }]));
+  }
+  /** Schon früher von Hand Getaggtes nachholen */
+  function seed() { if (DEMO || !list().length) return; const X = examples(), N = {}; calEvents().forEach(e => { const k = evKey(e), o = evMore(k); if (o && o.tg && !X[k]) N[k] = { k, t: e.t, o: e.loc, g: o.tg }; }); all("todo").forEach(x => { if (x.tg && !X[x.id]) N[x.id] = { k: x.id, t: x.title, g: x.tg }; }); record(Object.values(N).slice(-200)); }
   const isTodo = x => x.title !== undefined, own = x => isTodo(x) ? x : evMore(evKey(x)) || {};
-  const of = x => { const o = own(x); return o.tg ? list().filter(t => o.tg.includes(t.id)) : auto(isTodo(x) ? x.title : x.t, x.cal); };
+  const of = x => { const o = own(x); return o.tg ? list().filter(t => o.tg.includes(t.id)) : auto(isTodo(x) ? x.title : x.t, x.cal, x.loc); };
   const whoOf = x => isTodo(x) ? (person(x.who) ? x.who : "") : evWho(x);
   /** Wer bekommt den dunklen Ton? Sonst die erste Person. */
   const dark = () => { const A = adults(), d = cfg().tone; return A.some(p => p.id === d) ? d : (A[0] || {}).id; };
@@ -85,13 +130,14 @@ if (typeof PAGES !== "undefined") var TAGS = (() => {
   const colOpts = v => opts([["", "Wie der Tag"]].concat(TG.HUES, v != null && !TG.HUES.some(h => h[0] === v) ? [[v, "Wie bisher"]] : []), v == null ? "" : v);
   const field = o => `<div class="f"><span>Tags</span><div class="chips wrap tgs" id="tgs"></div><label class="f hidden" id="tgn">Name des neuen Tags<input type="text" id="tgi" maxlength="30" autocomplete="off" enterkeyhint="done"></label></div><label class="f">Farbe<select name="col">${colOpts(o.col)}</select></label>`;
   /** title(), cal(): aktuelle Eingaben. read() liefert tg (undefined: nach den Regeln) und col */
-  function bind(F, o, title, cal) {
-    let sel = o.tg ? o.tg.filter(id => list().some(t => t.id === id)) : null; const cur = () => sel || auto(title(), cal()).map(t => t.id);
-    const paint = () => { const a = cur(); $("tgs").innerHTML = list().map(t => `<button type="button" class="chip" data-tt="${esc(t.id)}" aria-pressed="${a.includes(t.id)}"><i ${css(t.h, "k")}></i>${esc(t.n)}</button>`).join("") + '<button type="button" class="chip edit" id="tga">Neuer Tag</button>';
+  function bind(F, o, title, cal, loc) {
+    loc = loc || (() => "");
+    let sel = o.tg ? o.tg.filter(id => list().some(t => t.id === id)) : null; const cur = () => sel || auto(title(), cal(), loc()).map(t => t.id);
+    const paint = () => { const a = cur(), sg = sel || a.length ? [] : maybe(title(), loc()).map(t => t.id); $("tgs").innerHTML = list().map(t => `<button type="button" class="chip${sg.includes(t.id) ? " sug" : ""}" data-tt="${esc(t.id)}" aria-pressed="${a.includes(t.id)}"><i ${css(t.h, "k")}></i>${esc(t.n)}${sg.includes(t.id) ? "<small>Vorschlag</small>" : ""}</button>`).join("") + '<button type="button" class="chip edit" id="tga">Neuer Tag</button>';
       $("tgs").querySelectorAll("[data-tt]").forEach(b => { b.onclick = () => { const k = b.dataset.tt, a1 = cur(); sel = a1.includes(k) ? a1.filter(x => x !== k) : a1.concat(k); paint(); }; }); $("tga").onclick = () => { $("tgn").classList.remove("hidden"); $("tgi").focus(); }; };
     const add = () => { const n = $("tgi").value.trim(); if (!n) return; $("tgi").value = ""; $("tgn").classList.add("hidden"); const have = list().find(t => TG.flat(t.n) === TG.flat(n)), a = cur(), id = have ? have.id : create({ n }); sel = a.includes(id) ? a : a.concat(id); C = null; paint(); };
     $("tgi").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } }; $("tgi").onblur = add; paint();
-    return { again: () => { if (!sel) paint(); }, read: () => { add(); const a = auto(title(), cal()).map(t => t.id); return { tg: sel && (sel.length !== a.length || sel.some(k => !a.includes(k))) ? sel : undefined, col: F.col.value === "" ? undefined : +F.col.value }; } };
+    return { again: () => { if (!sel) paint(); }, read: () => { add(); const a = auto(title(), cal(), loc()).map(t => t.id); return { tg: sel && (sel.length !== a.length || sel.some(k => !a.includes(k))) ? sel : undefined, col: F.col.value === "" ? undefined : +F.col.value }; } };
   }
   const nextHue = () => { const u = list().map(t => t.h); return ([145, 255, 55, 300, 25, 195, 350, 95].find(h => !u.includes(h)) || 145); };
   function create(t) { const id = "tg" + uid(); S.items[id] = { type: "cfg", data: Object.assign({ tg: 1, h: nextHue(), w: "", t: [], c: [], pos: list().reduce((m, x) => Math.max(m, x.pos || 0), 0) + 1 }, t) }; C = null; const d = S.items[id].data; S.out.push({ op: "put", id, type: "cfg", data: d }); save(); syncSoon(); return id; }
@@ -102,28 +148,30 @@ if (typeof PAGES !== "undefined") var TAGS = (() => {
   const START = () => [["Arbeit", 145, cfg().workWords != null ? cfg().workWords : L.WORK_WORDS, Object.keys(cfg().cals || {}).filter(k => cfg().cals[k].work)], ["Arzt", 25, "arzt, zahnarzt, kinderarzt, hausarzt, frauenarzt, augenarzt, hautarzt, ärztin, physio, impfung, praxis"], ["Sport", 55, "sport, training, yoga, fitness, laufen, schwimm, joggen, fußball, turnen"], ["Geburtstage", 350, "geburtstag, kindergeburtstag"], ["Schule und Kita", 255, "schule, kita, kindergarten, klassenfahrt, schulfest, einschulung"], ["Freunde", 300, "treffen, besuch, grillen, kino, kochen mit"], ["Haushalt", 195, "müll, papiertonne, biotonne, restmüll, gelbe tonne, abfall, sperrmüll, handwerker, einkauf, wocheneinkauf"], ["Reisen", 95, "urlaub, reise, flug, hotel, ferien, zug nach"]].map(a => ({ n: a[0], h: a[1], w: a[2], c: a[3] || [] }));
   let older = null;
   const every = () => { const seen = {}, out = []; const add = (t, d, cal, e) => { const k = d + "|" + cal + "|" + t; if (!seen[k]) { seen[k] = 1; out.push({ t, d, cal, e }); } }; calEvents().concat(older || []).forEach(e => add(e.t, L.evFrom(e), e.cal, e)); S.hist.forEach(e => add(e.t, e.s, e.cal, null)); return out; };
-  const tagged = x => x.e ? of(x.e).length > 0 : auto(x.t, x.cal).length > 0;
+  const tagged = x => x.e ? of(x.e).length > 0 : auto(x.t, x.cal).length > 0, chips = (A, off) => A.map(f => `<button type="button" class="chip" data-lf="${esc(f)}" aria-pressed="${!off.has(f)}">${esc(feat(f))}</button>`).join("");
   function startSheet() {
     const E = every(), X = START().filter(t => !list().some(x => TG.flat(x.n) === TG.flat(t.n))).map(t => { const r = TG.rule(t); return Object.assign(t, { k: E.filter(x => TG.hits(r, x.t, x.cal)).length }); });
     form("Tags vorschlagen", `<p class="mute">Diese Tags ordnen Termine nach Wörtern im Titel zu, auch künftige. Alles lässt sich später ändern.</p>${X.map((t, i) => `<label class="c"><input type="checkbox" name="s${i}"${t.k || t.n === "Arbeit" ? " checked" : ""}> <i ${css(t.h, "k").replace('class="', 'class="sw ')}></i><span>${esc(t.n)}<small>${t.k ? "passt zu " + (t.k === 1 ? "einem Termin" : t.k + " Terminen") : "noch kein passender Termin"}</small></span></label>`).join("")}`,
       d => { const L1 = X.filter((_, i) => d["s" + i]); let p = list().reduce((m, x) => Math.max(m, x.pos || 0), 0); putMany(L1.map(t => ({ id: "tg" + uid(), type: "cfg", data: { tg: 1, n: t.n, h: t.h, w: t.w, t: [], c: t.c, pos: ++p } }))); if (L1.length) toast("Tags angelegt"); });
   }
   function tagSheet(t) {
-    const x = t || { n: "", h: nextHue(), w: "", t: [], c: [] }; let h = x.h;
+    const x = t || { n: "", h: nextHue(), w: "", t: [], c: [] }, off = new Set(x.x || []), LF = t ? [...new Set(learned()[t.id].on.concat(x.x || []))] : []; let h = x.h;
     form(t ? "Tag ändern" : "Neuer Tag", `<label class="f">Name<input type="text" name="n" required maxlength="30" autocomplete="off" value="${esc(x.n)}"></label><div class="chips wrap hues" id="hu" role="group" aria-label="Farbe">${TG.HUES.map(a => `<button type="button" class="chip" data-h="${a[0]}"><i ${css(a[0], "k")}></i>${a[1]}</button>`).join("")}</div>
       <label class="f">Farbton fein einstellen<input type="range" id="hr" min="0" max="359" value="${h < 0 ? 0 : h}"></label><div class="key" id="hp"></div>
       <h3>Von selbst zuordnen</h3><label class="f">Wörter im Titel, durch Kommas getrennt<textarea name="w" placeholder="konferenz, besprechung">${esc(x.w)}</textarea><small>Jedes Wort zählt am Wortanfang.</small></label>
+      ${LF.length ? `<div class="f"><span>Selbst gelernt</span><div class="chips wrap" id="lf" role="group" aria-label="Selbst gelernte Stichwörter">${chips(LF, off)}</div><small>Aus Einträgen, die ihr von Hand getaggt habt. Antippen schaltet ein Stichwort aus oder wieder ein.</small></div>` : ""}
       ${S.cals.length ? `<fieldset class="f"><legend>Alles aus diesen Kalendern</legend>${S.cals.filter(c => calIds().includes(c.id)).map((c, i) => `<label class="c"><input type="checkbox" name="k${i}" value="${esc(c.id)}"${(x.c || []).includes(c.id) ? " checked" : ""}> ${esc(c.name)}</label>`).join("")}</fieldset>` : ""}
       ${(x.t || []).length ? `<details><summary><span>Genaue Titel<small>${x.t.length}</small></span></summary><label class="f">Ein Titel pro Zeile<textarea name="t" rows="8">${esc(x.t.join("\n"))}</textarea></label></details>` : ""}`,
-      d => { const c = Object.keys(d).filter(k => /^k\d+$/.test(k)).map(k => d[k]), y = { n: d.n.trim(), h, w: d.w.trim(), c: c.concat((x.c || []).filter(k => !calIds().includes(k))), t: d.t != null ? [...new Set(d.t.split("\n").map(z => z.trim()).filter(Boolean))] : x.t || [] }; if (!y.n) return false; if (t) store(t, y); else { create(y); render(); } },
+      d => { const c = Object.keys(d).filter(k => /^k\d+$/.test(k)).map(k => d[k]), y = { n: d.n.trim(), h, w: d.w.trim(), c: c.concat((x.c || []).filter(k => !calIds().includes(k))), t: d.t != null ? [...new Set(d.t.split("\n").map(z => z.trim()).filter(Boolean))] : x.t || [], x: off.size ? [...off] : undefined }; if (!y.n) return false; if (t) store(t, y); else { create(y); render(); } },
       t ? () => { if (!confirm("„" + t.n + "“ löschen? Die Termine und To-dos bleiben.")) return; C = null; del(t.id); } : null);
     const up = () => { $("hu").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.h === h)); $("hp").innerHTML = adults().map(p => `<span>${sample(h, p.id)}nur ${esc(p.name)}</span>`).join("") + `<span>${sample(h, "")}gemeinsam</span>`; };
+    if ($("lf")) $("lf").querySelectorAll("[data-lf]").forEach(b => { b.onclick = () => { const f = b.dataset.lf; if (off.has(f)) off.delete(f); else off.add(f); b.setAttribute("aria-pressed", !off.has(f)); }; });
     $("hu").querySelectorAll("button").forEach(b => { b.onclick = () => { h = +b.dataset.h; if (h >= 0) $("hr").value = h; up(); }; }); $("hr").oninput = () => { h = +$("hr").value; up(); }; up();
   }
   /** Vorhandene Termine nach Titel gesammelt taggen. Gemerkt wird der Titel, deshalb gilt es auch für frühere und künftige gleichnamige Termine. */
   function bulkSheet(to) {
     let q = "", pick = new Set(), n = 60, wait = ""; if (!list().length) return tagSheet(null); let tag = to && list().find(t => t.id === to) || list()[0];
-    const nearTo = t => { const st = START().find(s => TG.flat(s.n) === TG.flat(t.n)), r = st && TG.rule(st), W = [...new Set([...t.R.T].flatMap(z => z.split(" ")).filter(w => w.length > 4))]; return k => !!r && TG.hits(r, k) || W.some(w => k.includes(w)); };
+    const nearTo = t => { const st = START().find(s => TG.flat(s.n) === TG.flat(t.n)), r = st && TG.rule(st), W = [...new Set([...t.R.T].flatMap(z => z.split(" ")).filter(w => w.length > 4))]; const M = learned()[t.id].sug; return k => !!r && TG.hits(r, k) || TG.seen(M, k) || W.some(w => k.includes(w)); };
     const draw = () => {
       C = null; tag = list().find(t => t.id === tag.id) || list()[0]; const near = nearTo(tag), G = TG.groups(every().filter(x => !tagged(x))).filter(g => !q || g.k.includes(q)).map(g => Object.assign(g, { s: near(g.k) })).sort((a, b) => b.s - a.s);
       $("bg").innerHTML = `<div class="chips wrap" role="group" aria-label="Tag">${list().map(t => `<button type="button" class="chip" data-bt="${esc(t.id)}" aria-pressed="${t.id === tag.id}"><i ${css(t.h, "k")}></i>${esc(t.n)}</button>`).join("")}</div>
@@ -133,7 +181,7 @@ if (typeof PAGES !== "undefined") var TAGS = (() => {
       $("bg").querySelectorAll("[data-bt]").forEach(b => { b.onclick = () => { tag = list().find(t => t.id === b.dataset.bt); draw(); }; }); $("bg").querySelectorAll("[data-bk]").forEach(b => { b.onchange = () => { if (b.checked) pick.add(b.dataset.bk); else pick.delete(b.dataset.bk); draw(); const f = [...$("bg").querySelectorAll("[data-bk]")].find(z => z.dataset.bk === b.dataset.bk); if (f) f.focus({ preventScroll: true }); }; });
       if ($("ba")) $("ba").onclick = () => { if (pick.size) pick.clear(); else G.slice(0, n).forEach(g => pick.add(g.k)); draw(); }; if ($("bm")) $("bm").onclick = () => { n += 100; draw(); };
       if ($("bo")) $("bo").onclick = async () => { const out = []; let y = +today().slice(0, 4), empty = 0; try { for (let i = 0; i < 10 && empty < 2; i++, y--) { wait = "Termine aus " + y + " werden geladen …"; if ($("bg")) draw(); const E = await fetchEvents(y + "-01-01", y + "-12-31"); out.push(...E); empty = E.length ? 0 : empty + 1; } older = out; } catch (e) { toast(e instanceof TypeError ? "Keine Verbindung" : e.message, 5000); } wait = ""; if ($("bg")) draw(); };
-      $("bs").onclick = () => { const by = {}; every().forEach(x => { by[TG.flat(x.t)] = x.t; }); const T = [...new Set((tag.t || []).concat([...pick].map(k => by[k] || k)))]; if (JSON.stringify(T).length > 4e4) return toast("So viele Titel passen nicht in einen Tag. Trag unter „Wörter im Titel“ ein gemeinsames Wort ein.", 6000); store(tag, { t: T }); toast(pick.size === 1 ? "Ein Titel getaggt" : pick.size + " Titel getaggt"); pick.clear(); draw(); };
+      $("bs").onclick = () => { const by = {}; every().forEach(x => { by[TG.flat(x.t)] = x.t; }); const T = [...new Set((tag.t || []).concat([...pick].map(k => by[k] || k)))]; if (JSON.stringify(T).length > 4e4) return toast("So viele Titel passen nicht in einen Tag. Trag unter „Wörter im Titel“ ein gemeinsames Wort ein.", 6000); toast(pick.size === 1 ? "Ein Titel getaggt" : pick.size + " Titel getaggt"); noting(() => store(tag, { t: T })); pick.clear(); draw(); };
     };
     sheet(`<h2>Vorhandene Termine taggen</h2><p class="mute">Gleichnamige Termine werden zusammen getaggt, auch frühere und künftige. Wähle erst den Tag, dann die Titel.</p><label class="f">Suchen<input type="text" id="bq" enterkeyhint="search" autocomplete="off"></label><div id="bg"></div><div class="row stick"><button type="button" class="btn" data-x>Fertig</button><button type="button" class="btn main" id="bs"></button></div>`, () => { $("bq").oninput = () => { q = TG.flat($("bq").value); n = 60; draw(); }; draw(); });
   }
@@ -146,7 +194,7 @@ if (typeof PAGES !== "undefined") var TAGS = (() => {
     v.querySelectorAll("[data-te]").forEach(b => { b.onclick = () => tagSheet(list().find(t => t.id === b.dataset.te)); }); v.querySelectorAll("[data-up]").forEach(b => { b.onclick = () => { const O = T.slice(), i = +b.dataset.up; O.splice(i - 1, 0, O.splice(i, 1)[0]); C = null; putMany(O.map((t, j) => [t, j]).filter(a => a[0].pos !== a[1]).map(([t, j]) => { const d = Object.assign({}, t, { pos: j }); delete d.R; delete d.id; return { id: t.id, type: "cfg", data: d }; })); }; });
     $("tg1").onclick = startSheet; $("tg2").onclick = () => tagSheet(null); if ($("tg3")) $("tg3").onclick = () => bulkSheet(); if ($("tg4")) $("tg4").onchange = e => { const c = cfg(); c.tone = e.target.value; put("cfg", c, "cfg"); }; if ($("tg5")) $("tg5").onchange = e => { const c = cfg(); c.tdCal = e.target.value || undefined; put("cfg", c, "cfg"); TODOCAL.step(); };
   } };
-  return { fresh: () => { C = null; }, list, of, attr, mark, swatch, shown, bar, bindBar, key, field, bind, names: x => of(x).map(t => t.n), any: () => list().length > 0, hidden: a => a.filter(x => !shown(x)).length };
+  return { fresh: () => { C = null; }, learn, seed, learned, list, of, attr, mark, swatch, shown, bar, bindBar, key, field, bind, names: x => of(x).map(t => t.n), any: () => list().length > 0, hidden: a => a.filter(x => !shown(x)).length };
 })();
 
 // ---------------------------------------------------------------- To-dos im Google Kalender

@@ -138,6 +138,8 @@ Ein Tag ist ein Etikett für Termine und To-dos, zum Beispiel „Arbeit“ in Gr
 2. **Vorhandene Termine taggen** zeigt alles ohne Tag, nach Titel gesammelt. Gleichnamige Termine werden zusammen getaggt. Aus Cozi übernommene Termine gehören dazu.
 3. Unter **Dunkel für** legst du fest, wessen Termine dunkel erscheinen.
 
+**Die App lernt mit:** Taggst du einen Termin oder ein To-do von Hand, merkt sie sich die Wörter im Titel und den Ort. Nach dem ersten Mal schlägt sie den Tag bei ähnlichen Einträgen in der Maske vor (gestrichelt, einmal antippen genügt). Ab dem zweiten Mal vergibt sie ihn selbst, auch für schon vorhandene Termine ohne Tag. Nimmst du einen Tag bei einem Eintrag weg, zählt das als Gegenbeispiel. Von Hand gesetzte Tags und deine eigenen Wörter gehen immer vor. Namen aus eurer Familie, Wochentage und Allerweltswörter lernt sie nicht. Was sie gelernt hat, steht beim jeweiligen Tag unter **Selbst gelernt** und lässt sich dort ausschalten. Das Gelernte liegt in eurer Google-Tabelle und gilt auf allen Geräten.
+
 **Der Ton zeigt, wen es betrifft:** dunkel für die eine Person, hell für die andere, schraffiert in mittlerem Ton für gemeinsam. Der Buchstabe steht zusätzlich dabei. Termine eines Kindes haben den mittleren Ton ohne Schraffur. Solange es keine Tags gibt, bleiben die Farben der Personen. Danach ist alles ohne Tag grau.
 
 **Mehrere Tags:** Der oberste in der Liste bestimmt die Farbe. Mit dem Pfeil änderst du die Reihenfolge. Im Termin oder To-do kannst du Tags ändern und eine eigene Farbe wählen, die dann vorgeht. Bei Serien gilt das für alle Termine der Serie.

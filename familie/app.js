@@ -72,7 +72,7 @@ async function sync(manual) {
     if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
     followPeople(); S.err = r.calError || ""; S.synced = Date.now();
-    const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step();
+    const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step(); TAGS.seed();
     if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); }
     if (manual) toast("Alles auf dem neuesten Stand");
   } catch (e) {
@@ -334,12 +334,12 @@ function eventSheet(e, pre) {
     ${e && e.rec && can ? '<label class="c"><input type="checkbox" name="all"> <span>Für die ganze Serie<small>Titel, Ort, Notiz und Uhrzeit ändern sich überall, die Tage bleiben.</small></span></label>' : ""}
     ${can ? "" : '<p class="mute">Dieser Kalender ist für euch nur lesbar. Erinnerung, Person, Tags und Farbe kannst du trotzdem festlegen.</p>'}
     <div class="row">${e && can ? '<button type="button" class="btn bad" id="ed">Löschen</button>' : ""}<button type="button" class="btn" data-x>${can ? "Abbrechen" : "Schließen"}</button><button class="btn main">Speichern</button></div></form>`, s => {
-    const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); const rf = bindRem(f, e ? more ? more.m : [] : v.m || remDef(ad), () => f.ad.checked); f.ad.onchange = () => { tm(); rf(); }; let wOwn = !!e; f.who.onchange = () => { wOwn = true; }; const TB1 = TAGS.bind(f, more || {}, () => f.t.value, () => f.cal.value); f.t.oninput = TB1.again; f.cal.onchange = () => { if (!wOwn) f.who.value = calWho(f.cal.value); TB1.again(); };
+    const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); const rf = bindRem(f, e ? more ? more.m : [] : v.m || remDef(ad), () => f.ad.checked); f.ad.onchange = () => { tm(); rf(); }; let wOwn = !!e; f.who.onchange = () => { wOwn = true; }; const TB1 = TAGS.bind(f, more || {}, () => f.t.value, () => f.cal.value, () => f.loc.value); f.t.oninput = f.loc.oninput = TB1.again; f.cal.onchange = () => { if (!wOwn) f.who.value = calWho(f.cal.value); TB1.again(); };
     if (pre && pre.why != null && !/\S$/.test(v.t)) { f.t.focus(); f.t.setSelectionRange(v.t.length, v.t.length); }
     f.d1.onchange = () => { if (f.d2.value < f.d1.value) f.d2.value = f.d1.value; };
     f.t1.onchange = () => { if (f.d1.value === f.d2.value && f.t2.value <= f.t1.value) { const H = +f.t1.value.slice(0, 2) + 1; f.t2.value = H > 23 ? "23:59" : String(H).padStart(2, "0") + f.t1.value.slice(2); } };
     f.onsubmit = x => {
-      x.preventDefault(); const d = fd(f), M = readRem(d), look = TB1.read(), done = (k, cal, st) => { setEvMore(k, cal, M, d.who, look); if (M.length) REMIND.need(); closeSheet(); toast(st && M.length && M.every(m => remAt(st, m) < Date.now()) && remAt(st, 0) > Date.now() ? "Gespeichert, aber der Zeitpunkt der Erinnerung ist schon vorbei" : "Termin gespeichert", 4000); render(); }; if (!can) return done(evKey(e), e.cal);
+      x.preventDefault(); const d = fd(f), M = readRem(d), look = TB1.read(), done = (k, cal, st) => { setEvMore(k, cal, M, d.who, look); if (M.length) REMIND.need(); closeSheet(); toast(st && M.length && M.every(m => remAt(st, m) < Date.now()) && remAt(st, 0) > Date.now() ? "Gespeichert, aber der Zeitpunkt der Erinnerung ist schon vorbei" : "Termin gespeichert", 4000); TAGS.learn(k, d.t != null ? d.t.trim() : e.t, d.loc != null ? d.loc.trim() : e.loc, look.tg, cal); render(); }; if (!can) return done(evKey(e), e.cal);
       const ev = { t: d.t.trim(), d1: d.d1, d2: d.d2, loc: d.loc.trim(), desc: d.desc.trim() };
       if (!d.ad) { ev.t1 = d.t1; ev.t2 = d.t2; if (!ev.t1 || !ev.t2) return toast("Bitte eine Uhrzeit wählen"); }
       if (ev.d2 < ev.d1 || (ev.t1 && ev.d1 === ev.d2 && ev.t2 < ev.t1)) return toast("Das Ende liegt vor dem Anfang");
@@ -411,7 +411,7 @@ function shopSheet(x) {
 }
 function todoSheet(x) {
   form(x.id ? "To-do ändern" : "Neues To-do", `<label class="f">Was<input type="text" name="title" required maxlength="200" value="${esc(x.title)}"></label><div class="chips wrap" id="tt2" role="group" aria-label="Frist">${termBtns("tm", x.due || "-")}</div><div class="two"><label class="f">Bis wann<input type="date" name="due" value="${esc(x.due)}"></label><label class="f">Wer<select name="who">${whoOpts(x.who)}</select></label></div>${TAGS.field(x)}<label class="c"><input type="checkbox" name="rm"${x.mute ? "" : " checked"}> <span>Automatisch erinnern<small>Nur mit Frist. Nach dem Abhaken kommt nichts mehr.</small></span></label>`,
-    d => { const due = d.due || null; put("todo", Object.assign({}, x, TB1.read(), { title: d.title.trim(), due, who: d.who || null, mute: d.rm ? undefined : 1, at: due !== x.due || !x.id ? Date.now() : x.at })); if (due && d.rm) REMIND.need(); }, x.id ? () => del(x.id) : null);
+    d => { const due = d.due || null; const look = TB1.read(), id = put("todo", Object.assign({}, x, look, { title: d.title.trim(), due, who: d.who || null, mute: d.rm ? undefined : 1, at: due !== x.due || !x.id ? Date.now() : x.at })); if (due && d.rm) REMIND.need(); TAGS.learn(x.id || id, d.title.trim(), "", look.tg, ""); }, x.id ? () => del(x.id) : null);
   const TB1 = TAGS.bind($("ff").elements, x, () => $("ff").elements.title.value, () => ""); $("ff").elements.title.oninput = TB1.again;
   const F = $("ff").elements, B = [...$("tt2").querySelectorAll("button")], up = () => B.forEach(b => b.setAttribute("aria-pressed", F.due.value === termDay(b.dataset.tm))); B.forEach(b => { b.onclick = () => { F.due.value = termDay(b.dataset.tm); up(); }; }); F.due.onchange = up;
 }
