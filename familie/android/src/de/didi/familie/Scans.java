@@ -56,7 +56,7 @@ final class Scans {
             for (int n = 0; n < 4; n++) {
                 if (!"https".equals(u.getProtocol()) || !HOSTS.contains(u.getHost()) || (u.getPort() != -1 && u.getPort() != 443)) throw new IOException();
                 HttpsURLConnection c = (HttpsURLConnection) u.openConnection(); c.setInstanceFollowRedirects(false); c.setConnectTimeout(8000); c.setReadTimeout(12000);
-                c.setRequestProperty("User-Agent", "FamilienApp/1.25 (Android; private use)"); c.setRequestProperty("Accept", "application/json, application/xml, text/xml");
+                c.setRequestProperty("User-Agent", "FamilienApp/1.26 (Android; private use)"); c.setRequestProperty("Accept", "application/json, application/xml, text/xml");
                 try {
                     int r = c.getResponseCode(); String to = c.getHeaderField("Location");
                     if (r >= 300 && r < 400 && to != null) { u = new URL(u, to); continue; }
@@ -72,7 +72,7 @@ final class Scans {
         run(x -> { try { x.put("id", id); } catch (Exception ignored) { } d.done(x); }, o -> {
             if (!key.matches("[A-Za-z0-9]{10,80}")) throw new IOException(); String b = "familie" + System.nanoTime();
             HttpsURLConnection c = (HttpsURLConnection) new URL("https://my-api.plantnet.org/v2/identify/all?include-related-images=true&nb-results=4&lang=de&api-key=" + key).openConnection();
-            c.setInstanceFollowRedirects(false); c.setConnectTimeout(10000); c.setReadTimeout(45000); c.setDoOutput(true); c.setRequestMethod("POST"); c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + b); c.setRequestProperty("User-Agent", "FamilienApp/1.25 (Android; private use)");
+            c.setInstanceFollowRedirects(false); c.setConnectTimeout(10000); c.setReadTimeout(45000); c.setDoOutput(true); c.setRequestMethod("POST"); c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + b); c.setRequestProperty("User-Agent", "FamilienApp/1.26 (Android; private use)");
             try {
                 try (java.io.OutputStream w = c.getOutputStream()) {
                     w.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"organs\"\r\n\r\nauto\r\n--" + b + "\r\nContent-Disposition: form-data; name=\"images\"; filename=\"foto.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").getBytes(StandardCharsets.US_ASCII));

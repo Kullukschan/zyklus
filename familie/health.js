@@ -211,7 +211,7 @@ window.HEALTH = (function () {
     a.push('<button class="btn" data-day>Tag eintragen</button>'); const Q = NACHT.ask(); return NATIVE || DEMO || a.length > 1 || Q || Object.keys(G.days || {}).length ? `${sec("schritte", "Du")}<div class="row" style="margin-top:0">${a.join("")}</div>${Q}` : "";
   }
   window.__onNative = (what, d) => {
-    if (what === "speech") return SPEAK.native(d);
+    if (what === "speech") return SPEAK.native(d); if (what === "voice") return VOICE.native(d || {});
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = Math.max(G.steps[k] || 0, d.days[k]); }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
     if (what === "hc") { SPORT.hc(d || {}); return; }
     if (what === "clips") { BACKUP.clipsDone(d); return; }

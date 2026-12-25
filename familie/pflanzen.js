@@ -223,6 +223,6 @@ window.PFLANZEN = (() => {
     bind(v); $("p0").onclick = () => edit(null); if ($("pe")) $("pe").onclick = () => ETIKETT.print(null, "pl"); $("pk").onclick = keySheet; $("ps1").onclick = () => openUrl("https://pmc.ncbi.nlm.nih.gov/articles/PMC11856292/");
     $("pf1").onsubmit = e => { e.preventDefault(); const n = +fd(e.target).v, c = cfg(); c.luft = n ? { v: n, d: today() } : null; put("cfg", c, "cfg"); toast("Gespeichert"); }; $("pw").onchange = () => { REMIND.save({ pl: $("pw").checked }); if ($("pw") && $("pw").checked) REMIND.need(); }; if ($("pt")) $("pt").onchange = () => { if ($("pt").value) REMIND.save({ plAt: $("pt").value }); };
   } };
-  return { view, card, bind, rem, status, native: d => { const f = wait[d.id]; delete wait[d.id]; if (f) f(d); } };
+  return { view, water, card, bind, rem, status, native: d => { const f = wait[d.id]; delete wait[d.id]; if (f) f(d); } };
 })();
 }

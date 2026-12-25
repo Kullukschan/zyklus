@@ -37,7 +37,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12, REQ_RIDE = 13, REQ_HC = 14;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12, REQ_RIDE = 13, REQ_HC = 14, REQ_VOICE = 15;
     private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv, clips; private android.webkit.PermissionRequest cam; private String ride;
 
     @Override protected void onCreate(Bundle b) {
@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
                 h.put("Content-Length", String.valueOf(len - from));
                 return new WebResourceResponse("audio/wav", null, range == null ? 200 : 206, range == null ? "OK" : "Partial Content", h, in);
             }
+            if (p.startsWith("/native/shared/")) { File f = Shared.file(c, p.substring(15)); return f == null ? miss() : new WebResourceResponse("application/octet-stream", null, new FileInputStream(f)); }
             String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".png") ? "image/png" : p.endsWith(".wasm") ? "application/wasm" : "application/json";
             return new WebResourceResponse(m, "utf-8", c.getAssets().open("web" + p));
         } catch (Exception e) { return miss(); }
@@ -110,16 +111,16 @@ public class MainActivity extends Activity {
     private void msg(String what, String t) { try { js(what, new JSONObject().put("msg", t)); } catch (Exception ignored) { } }
 
     /** Laufende Oberfläche; liegt sie im Hintergrund, holt sie Neues selbst, statt dass eine zweite startet */
-    static MainActivity live; private String go = ""; private Speaker speaker;
+    static MainActivity live; private String go = ""; private Speaker speaker; private Listener ears; private String how;
     boolean background() { if (web == null || visible) return false; web.evaluateJavascript("window.__bg&&window.__bg()", null); return true; }
     boolean shown() { return visible; }
-    private void take(Intent i) { String g = i == null ? null : i.getStringExtra("go"); if (g != null) { go = g; i.removeExtra("go"); } }
+    private void take(Intent i) { String g = i == null ? null : i.getStringExtra("go"); if (g != null) { go = g; i.removeExtra("go"); } if (Shared.take(this, i)) go = "mehr:bons"; }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
     private boolean visible; private static long gone = -10000;
     private void drop() { WebView w = web; web = null; if (w == null) return; ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); }
     @Override protected void onResume() { super.onResume(); visible = true; if (web == null) return; web.onResume(); web.evaluateJavascript("window.__onResume&&window.__onResume()", null); }
-    @Override protected void onPause() { visible = false; if (web != null) web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { if (live == this) live = null; if (speaker != null) speaker.close(); drop(); super.onDestroy(); }
+    @Override protected void onPause() { visible = false; if (ears != null) ears.stop(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { if (live == this) live = null; if (speaker != null) speaker.close(); if (ears != null) ears.stop(); drop(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
     @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_SAVE) { store(r == RESULT_OK && d != null ? d.getData() : null); return; } if (q == REQ_ZIP) { zip(r == RESULT_OK && d != null ? d.getData() : null); return; } if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
         Uri[] u = null;
@@ -134,7 +135,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, ps, g);
         if (code == REQ_SLEEP) begin(); else if (code == REQ_STEPS) steps2();
         else if (code == REQ_CAM) { android.webkit.PermissionRequest r = cam; cam = null; if (r != null) { if (Steps.has(this, Manifest.permission.CAMERA)) r.grant(r.getResources()); else r.deny(); } }
-        else if (code == REQ_SHOT) shot(); else if (code == REQ_RIDE) ride(); else if (code == REQ_HC) workouts(true);
+        else if (code == REQ_SHOT) shot(); else if (code == REQ_RIDE) ride(); else if (code == REQ_HC) workouts(true); else if (code == REQ_VOICE) hear();
         else if (code == REQ_LOC) { if (geo != null) geo.invoke(geoFrom, Steps.has(this, Manifest.permission.ACCESS_COARSE_LOCATION), false); geo = null; }
         else if (code == REQ_GEO) geo2(true); else if (code == REQ_BG) geo2(false); else js("sleep", null);
     }
@@ -178,6 +179,14 @@ public class MainActivity extends Activity {
             try { js("clips", new JSONObject().put("ok", ok).put("n", n).put("last", last)); } catch (Exception ignored) { }
         }).start();
     }
+    /** Spracheingabe: zuhören, nachdem die Erlaubnis geklärt ist. Während der Schlafmessung gehört das Mikrofon der Messung. */
+    private void hear() {
+        String h = how; how = null; if (h == null) return;
+        if (SleepService.running != null) { voice("sleep"); return; } if (!Steps.has(this, Manifest.permission.RECORD_AUDIO)) { voice("mic"); return; }
+        if (speaker != null) speaker.stop(); ears().start(h);
+    }
+    private Listener ears() { if (ears == null) ears = new Listener(this, o -> js("voice", o)); return ears; }
+    private void voice(String e) { try { js("voice", new JSONObject().put("err", e)); } catch (Exception ignored) { } }
     private void begin() {
         JSONObject o = pending; pending = null; if (o == null) return;
         long wake = o.optLong("wake"); boolean ok = Alarms.set(this, wake > System.currentTimeMillis() ? wake : 0);
@@ -233,6 +242,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String takeGo() { String g = go; go = ""; return g; }
         @JavascriptInterface public void speak(String list) { runOnUiThread(() -> { if (speaker == null) speaker = new Speaker(MainActivity.this, (e) -> { if (e == null) js("speech", null); else msg("speech", e); }); speaker.say(list); }); }
         @JavascriptInterface public void speakStop() { runOnUiThread(() -> { if (speaker != null) speaker.stop(); }); }
+        @JavascriptInterface public String sharedList() { return Shared.list(MainActivity.this); }
+        @JavascriptInterface public void sharedClear() { Shared.clear(MainActivity.this); }
+        @JavascriptInterface public String listenInfo() { return Listener.info(MainActivity.this); }
+        @JavascriptInterface public void listen(String h) { runOnUiThread(() -> { how = h; if (!ask(REQ_VOICE, Manifest.permission.RECORD_AUDIO)) hear(); }); }
+        @JavascriptInterface public void listenStop() { runOnUiThread(() -> { how = null; if (ears != null) ears.stop(); }); }
+        @JavascriptInterface public void listenLoad() { runOnUiThread(() -> ears().load()); }
         @JavascriptInterface public String geoState() { return Places.state(MainActivity.this); }
         @JavascriptInterface public void geoSet(String list) { Places.set(MainActivity.this, list); }
         @JavascriptInterface public String geoEvents() { return Places.events(MainActivity.this).toString(); }
