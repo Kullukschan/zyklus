@@ -88,7 +88,7 @@ final class Reminders {
     private static JobInfo.Builder job(Context c, int id) { return new JobInfo.Builder(id, new ComponentName(c, SyncJob.class)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY); }
     static void schedule(Context c) {
         if (!prefs(c).contains("list")) return; JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (js.getPendingJob(JOB) == null) js.schedule(job(c, JOB).setPeriodic(3 * 3600000L).setPersisted(true).build());
+        JobInfo old = js.getPendingJob(JOB); if (old == null || old.getIntervalMillis() != 3600000L) js.schedule(job(c, JOB).setPeriodic(3600000L).setPersisted(true).build());
     }
     private static void now(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class); if (js.getPendingJob(JOB_NOW) != null) return;

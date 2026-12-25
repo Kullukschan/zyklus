@@ -13,12 +13,15 @@ import android.webkit.WebViewClient;
 
 /** Gleicht im Hintergrund mit dem Google-Teil ab, mit derselben Oberfläche wie sonst, nur unsichtbar. So kennt das Handy auch Erinnerungen, die ein anderes Gerät eingetragen hat. */
 public class SyncJob extends JobService {
-    private final Handler h = new Handler(Looper.getMainLooper()); private WebView web; private JobParameters job;
+    private final Handler h = new Handler(Looper.getMainLooper()); private WebView web; private JobParameters job; private static SyncJob live;
+    /** Die App wird geöffnet: Sonst schrieben zwei Oberflächen in denselben Speicher */
+    static void quit() { if (live != null) live.end(); }
 
     @Override public boolean onStartJob(JobParameters p) {
         if (job != null) return false; // der andere Abgleich läuft noch
         job = p; MainActivity a = MainActivity.live;
         if (a != null) { if (!a.background()) { job = null; Reminders.tick(this, true); return false; } h.postDelayed(this::end, 25000); return true; }
+        live = this;
         try {
             web = new WebView(getApplicationContext()); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(false);
             web.setWebViewClient(new WebViewClient() {
@@ -31,12 +34,17 @@ public class SyncJob extends JobService {
         h.postDelayed(this::end, 60000); return true;
     }
     @Override public boolean onStopJob(JobParameters p) { if (p.getJobId() == (job == null ? -1 : job.getJobId())) { job = null; close(); } return false; }
-    private void close() { h.removeCallbacksAndMessages(null); WebView w = web; web = null; if (w != null) w.destroy(); }
+    private void close() { if (live == this) live = null; h.removeCallbacksAndMessages(null); WebView w = web; web = null; if (w != null) w.destroy(); }
     /** Danach steht fest, was noch offen ist */
     private void end() { JobParameters p = job; job = null; close(); if (p == null) return; Reminders.tick(this, true); jobFinished(p, false); }
 
     final class Bridge {
         @JavascriptInterface public void remind(String list) { Reminders.set(SyncJob.this, list, false); }
+        @JavascriptInterface public String nights() { return Nights.list(SyncJob.this, SleepService.running).toString(); }
+        @JavascriptInterface public String night(String id) { return Nights.epochs(Nights.dir(SyncJob.this, id)).toString(); }
+        @JavascriptInterface public String watchState() { return Watch.state(SyncJob.this); }
+        @JavascriptInterface public String watchData() { return Watch.data(SyncJob.this); }
+        @JavascriptInterface public void steps(int days) { if (Steps.has(SyncJob.this, Steps.AR) || Steps.has(SyncJob.this, Steps.HC)) Steps.read(SyncJob.this, Math.min(30, days), o -> h.post(() -> { if (web != null) web.evaluateJavascript("window.__onNative&&window.__onNative(\"steps\"," + o + ")", null); })); }
         @JavascriptInterface public void bgDone() { h.post(SyncJob.this::end); }
     }
 }

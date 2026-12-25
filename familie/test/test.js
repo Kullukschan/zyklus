@@ -440,7 +440,7 @@ const OW = require("../geraete.js");
 test("Meine Geräte: Angaben zerlegen und wieder zusammensetzen", () => {
   const D1 = Date.parse("2026-05-04T08:00:00Z"), G = { steps: { "2026-05-04": 5000 }, days: { "2026-05-04": { f: { alk: 1 } } }, sp: { a: { a: D1, b: D1 + 36e5, k: "rad", tr: [1, 2] } }, stats: { n1: { n: 3, s: { on: D1, off: D1 + 3e7, asleep: 400 } }, leer: { n: 1, s: null } }, nt: { n1: { note: "x" } }, body: { h: 180, w: { "2026-05-04": 80 } }, rt: [{ at: 5, ms: 1 }], jub: [{ id: "j", t: "x" }], sf: { since: 1 }, cyc: { pd: [1] }, fimp: [{ b: "1", ids: ["a"], st: {}, w: [] }] };
   const alle = OW.PARTS.map(p => p[0]), B = OW.flat(G, alle), N = { steps: {}, stats: {} }; const X1 = Object.assign({}, ...Object.values(B)); Object.keys(X1).sort((a, c) => a.startsWith("tr/") - c.startsWith("tr/")).forEach(k => OW.put(N, k, X1[k])); A.deepEqual(OW.flat(N, alle), B); A.ok(B["schlaf-2026q2"]["st/n1"] && !JSON.stringify(B).includes("leer"));
-  const std = alle.filter(p => !OW.OFF.includes(p)); A.ok(!JSON.stringify(OW.flat(G, std)).match(/tr\/|cyc/)); OW.put(G, "sp/a", JSON.stringify({ a: D1, b: D1 + 36e5, k: "lauf" })); A.deepEqual(G.sp.a.tr, [1, 2]); // Strecke bleibt, wenn sie nicht abgeglichen wird
+  const std = alle.filter(p => !OW.OFF.includes(p) && p !== "wege"); A.ok(!JSON.stringify(OW.flat(G, std)).match(/tr\/|cyc/)); OW.put(G, "sp/a", JSON.stringify({ a: D1, b: D1 + 36e5, k: "lauf" })); A.deepEqual(G.sp.a.tr, [1, 2]); // Strecke bleibt, wenn sie nicht abgeglichen wird
   OW.put(G, "st/n1", null, true); A.deepEqual(G.stats.n1, { n: 3, s: null }); OW.put(G, "s/2026-05-04", null); A.deepEqual(G.steps, {});
 });
 test("Meine Geräte: Reihenfolge ist egal, Gelöschtes bleibt gelöscht", () => {
@@ -556,4 +556,27 @@ test("Fahrplan: Standort und Ausflüge", () => {
   A.equal(th([]), null); A.equal(th(M(["08:20", { x: 1 }], ["08:40", { x: 1 }])), null); A.equal(th(M(["08:20", { lat: 1, lon: 1 }])), null); A.equal(th(M(["08:20", { lat: 1, lon: 1 }], ["08:40", { p: "b" }])), false); A.equal(th(M(["08:20", { lat: 1, lon: 1 }], ["08:40", { lat: 1, lon: 1 }], ["09:00", { p: "a" }])), true); A.equal(th(M(["08:20", { p: "b" }], ["08:40", { p: "b" }]), [{ p: "a", from: at("09:00"), to: at("10:00") }]), true); A.equal(th(M(["08:20", { acc: 900, lat: 1, lon: 1 }], ["08:40", { acc: 900, lat: 1, lon: 1 }])), null);
   A.equal(FPL.stays(M(["08:20", { lat: 51, lon: 7 }], ["08:40", { lat: 51.0005, lon: 7 }], ["09:00", { lat: 51.0004, lon: 7 }], ["09:20", { p: "a" }], ["09:40", { lat: 51.2, lon: 7 }])).length, 1); A.equal(FPL.stays(M(["08:20", { lat: 51, lon: 7 }], ["08:40", { lat: 51.1, lon: 7 }])).length, 0);
   const O = [{ n: "Schule Nord", kind: "erste" }]; A.deepEqual([{ t: "Ausflug Klasse 6" }, { t: "Konferenz" }, { t: "Konferenz", loc: "Rathaus" }, { t: "Wandertag", loc: "Schule Nord, Weg 1" }, { t: "Elternabend", loc: "https://x.example" }, { t: "Museumsbesuch" }].map(e => FPL.trip(e, O)), [true, false, true, false, false, true]);
+});
+
+test("Meine Geräte: Schritte ergänzen sich, gleichzeitige zählen einmal", () => {
+  const T = [[480, 495, 1200], [495, 510, 900]], H = [[840, 855, 1500], [855, 870, 1000]];
+  A.equal(OW.walk([]), 0); A.equal(OW.walk([T]), 2100); A.equal(OW.walk([T, H]), 4600); A.equal(OW.walk([T, T.map(x => x.slice())]), 2100); A.equal(OW.walk([T, T, T]), 2100);
+  A.equal(OW.walk([T, [[480, 495, 1150], [495, 510, 930]]]), 2130); A.equal(OW.walk([T, H.concat(T)]), 4600); A.equal(OW.walk([H.concat(T), T]), 4600);
+  // direkt nacheinander gewechselt
+  A.equal(OW.walk([[[480, 495, 1000]], [[495, 510, 1000]]]), 2000);
+  // dieselben Schritte, aber zu anderen Zeiten abgelesen
+  A.ok(OW.walk([[[480, 500, 2000]], [[485, 505, 2000]]]) <= 2500);
+  // nur Tageszahl bekannt, zum Beispiel vom iPhone: es zählt die höhere
+  A.equal(OW.walk([[[0, 1440, 5000]], T]), 5000); A.equal(OW.walk([T, H, [[0, 1440, 5000]]]), 5000);
+  const G = { dev: "a", steps: { "2026-12-24": 9000 }, sd: { b: { "2026-12-25": { n: "Tablet", s: T }, "2026-12-24": { n: "Tablet", s: T }, "2026-10-01": { n: "Tablet", s: T } } } };
+  OW.count(G, { days: { "2026-12-25": 2500, "2026-12-24": 100, "2026-09-01": 50 }, seg: { "2026-12-25": H } }, "Handy", "2026-12-25", 900);
+  A.deepEqual(G.steps, { "2026-12-24": 9000, "2026-12-25": 4600, "2026-09-01": 50 }); A.equal(G.sd.b["2026-10-01"], undefined); A.equal(OW.steps(G), false);
+  OW.count(G, { days: { "2026-12-25": 1000 } }, "Handy", "2026-12-25", 900); A.equal(G.steps["2026-12-25"], 4600); A.equal(G.sd.a["2026-12-25"].s.length, 2);
+});
+test("Meine Geräte: Abschnitte und Orte wandern in eigenen Bereichen", () => {
+  A.deepEqual(OW.full(["schlaf", "tage"]), ["schlaf", "tage", "gang"]); A.deepEqual(OW.full(["schlaf", "gang"]), ["schlaf"]);
+  const G = { sd: { a: { "2026-12-25": { n: "Handy", s: [[1, 2, 3]] } } }, geo: { x1: { lat: 1, lon: 2 } }, wa: { a: { "2026-12-25": [{ at: 1, p: "x1" }] } } };
+  A.deepEqual(OW.flat(G, ["tage"]), {}); const F = OW.flat(G, ["gang", "orte"]); A.deepEqual(Object.keys(F).sort(), ["gang-2026q4", "orte-x"]);
+  const N = {}; Object.values(F).forEach(o => Object.keys(o).forEach(k => OW.put(N, k, o[k]))); A.deepEqual(N, G);
+  Object.values(F).forEach(o => Object.keys(o).forEach(k => OW.put(N, k, null))); A.deepEqual(N, { sd: {}, geo: {}, wa: {} });
 });
