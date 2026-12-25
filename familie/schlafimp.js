@@ -34,7 +34,7 @@ const SIMP = (() => {
 if (typeof window !== "undefined") window.SLIMP = (() => {
   const G = () => HEALTH.data(), full = d => L.dm(d) + d.slice(0, 4), hm = x => { const m = Math.round(x); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
   /** Schlafdaten wandern nicht von Gerät zu Gerät, deshalb der deutliche Hinweis im Browser */
-  const here = () => NATIVE ? "<p>Die Daten bleiben auf diesem Gerät.</p>" : `<p class="late"><b>Du bist gerade im Browser.</b> Importierte Schlafdaten bleiben hier und erscheinen nicht auf deinem Handy. Möchtest du sie dort sehen, schick die Datei auf das Handy und importiere sie in der App.</p>`;
+  const here = () => window.OWN && OWN.on() ? "<p>Was du hier importierst, erscheint auch auf deinen anderen Geräten.</p>" : NATIVE ? "<p>Die Daten bleiben auf diesem Gerät.</p>" : `<p class="late"><b>Du bist gerade im Browser.</b> Importierte Schlafdaten bleiben erst einmal hier. Unter „Mehr“, „Meine Geräte“ schaltest du ein, dass sie auch auf deinen anderen Geräten erscheinen.</p>`;
   function open() {
     const B = (G().simp || []).slice().reverse();
     sheet(`<h2>Aus Sleep Cycle importieren</h2><ol class="steps"><li>Öffne Sleep Cycle und geh auf „Profil“, dann „Mehr“.</li><li>Tippe auf Android auf „Datenbank“, auf dem iPhone auf „Konto“, und dann auf „Export Database to CSV“. Der Name kann auf Deutsch etwas anders lauten.</li><li>Speichere die Datei und wähle sie hier aus.</li></ol>${here()}<div class="row"><label class="btn main">Datei auswählen<input type="file" id="u1" multiple accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel,application/octet-stream"></label></div><p id="u2" class="late" role="alert"></p>
