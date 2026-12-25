@@ -11,9 +11,10 @@ const evMore = k => { const x = S.items[evItem(k)]; return x && x.data.ev ? x.da
 const calWho = cal => ((cfg().cals || {})[cal] || {}).who || "";
 /** Für wen ist der Termin? "" heißt gemeinsam. Ohne eigene Angabe zählt, wem der Kalender gehört. */
 const evWho = e => { const x = evMore(evKey(e)), w = x && x.who != null ? x.who : calWho(e.cal); return w && person(w) ? w : ""; };
-function setEvMore(k, cal, m, who) {
-  const id = evItem(k), old = evMore(k), x = { ev: 1, k, cal, m }; if (who != null && who !== calWho(cal)) x.who = who;
-  if (!m.length && x.who == null) { if (old) del(id); } else if (JSON.stringify(old) !== JSON.stringify(x)) put("cfg", x, id);
+/** look: { tg, col } aus der Maske; ohne Angabe bleiben Tags und Farbe, wie sie sind */
+function setEvMore(k, cal, m, who, look) {
+  const id = evItem(k), old = evMore(k), x = { ev: 1, k, cal, m }; if (who != null && who !== calWho(cal)) x.who = who; const l = look || old || {}; if (l.tg) x.tg = l.tg; if (l.col != null) x.col = l.col;
+  if (!m.length && x.who == null && !x.tg && x.col == null) { if (old) del(id); } else if (JSON.stringify(old) !== JSON.stringify(x)) put("cfg", x, id);
   if (m.length || old && old.m.length) toGoogle({ k, cal, m });
 }
 /** Google Kalender soll nicht noch einmal melden, oder auf Wunsch genauso erinnern. Das kann erst das neue Code.gs. */

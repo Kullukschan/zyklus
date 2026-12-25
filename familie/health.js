@@ -6,7 +6,9 @@ window.HEALTH = (function () {
   const EMPTYH = { cyc: null, steps: {}, share: { cyc: "none", sleep: false, steps: false }, alarm: { time: "06:30", on: true, win: 30, snore: true }, stats: {} };
   let G = JSON.parse(JSON.stringify(EMPTYH)), OPEN = {}, sel = new Set(), cv = null;
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer beginnen */ }
-  const keep = () => { if (!DEMO) try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { toast("Der Speicher ist voll"); } };
+  const keep = () => { if (DEMO) return true; try { localStorage.setItem(KEY, JSON.stringify(G)); return true; } catch (e) { toast("Der Speicher ist voll"); return false; } };
+  // Sport und Strecken kamen später dazu: Wer vorher für die ganze Familie freigegeben hat, soll sie nicht ungefragt mit freigeben
+  if (!G.shv) { G.shv = 1; const c = G.share.save; if (c && c.who === "all") c.off = [...new Set((c.off || []).concat("sport", "wege"))]; }
   const KIND = { per: "Periode", perp: "Periode (erwartet)", fol: "Follikelphase", fer: "Fruchtbare Tage", ovu: "Eisprung", lut: "Lutealphase", pms: "Tage vor der Periode" };
 
   // ---------------------------------------------------------------- Verschlüsselte Freigaben
@@ -42,7 +44,7 @@ window.HEALTH = (function () {
   // ---------------------------------------------------------------- Freigabe für die Sicherung am Computer
   /* Alle Angaben dieses Geräts, nach Jahren geteilt, gepackt, verschlüsselt und in Stücke zerlegt, weil eine Zelle der Tabelle höchstens 45.000 Zeichen fasst.
      G.share.save: { who: "" nicht freigegeben, "me" nur für Geräte derselben Person, "all" für alle, off: [abgewählte Teile] } */
-  const PARTS = [["schlaf", "Schlaf"], ["tage", "Tagesprotokoll und Schritte"], ["frei", "Rauchfrei"], ["wach", "Reaktionstest"], ["jub", "Private Jubiläen"], ["zyklus", "Zyklus"], ["orte", "Arbeitsorte mit genauem Standort"]], MAXL = 40000;
+  const PARTS = [["schlaf", "Schlaf"], ["tage", "Tagesprotokoll und Schritte"], ["sport", "Sport und Körperdaten"], ["wege", "Sportstrecken mit genauem Standort"], ["frei", "Rauchfrei"], ["wach", "Reaktionstest"], ["jub", "Private Jubiläen"], ["zyklus", "Zyklus"], ["orte", "Arbeitsorte mit genauem Standort"]], MAXL = 40000;
   const mySave = () => all("share").filter(s => s.kind === "save" && s.dev === G.dev && G.dev), hex = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
   const zip = async (B, S1) => new Uint8Array(await new Response(new Blob([B]).stream().pipeThrough(S1)).arrayBuffer());
   /** Angaben nach Jahr, „x“ für alles ohne Datum. Schritte von heute fehlen, sonst würde bei jedem Öffnen neu übertragen. */
@@ -50,8 +52,9 @@ window.HEALTH = (function () {
     const has = k => !(off || []).includes(k), Y = {}, y = d => { const k = String(d).slice(0, 4); return Y[k] = Y[k] || {}; }, set = (o, k, i, v) => { (o[k] = o[k] || {})[i] = v; }, t = today();
     if (has("schlaf")) Object.keys(G.stats).filter(i => G.stats[i].s).sort().forEach(i => { const s = G.stats[i].s, o = y(s.day); set(o, "stats", i, G.stats[i]); if ((G.nt || {})[i]) set(o, "nt", i, G.nt[i]); Object.keys(G.clips || {}).filter(c => c.startsWith(i + "/")).forEach(c => set(o, "clips", c, G.clips[c])); const n = NACHT.catsOf(Object.assign({ id: i }, s)).map(NACHT.catName); if (n.length) set(o, "k", i, n); });
     if (has("tage")) { Object.keys(G.days || {}).sort().forEach(d => set(y(d), "days", d, G.days[d])); Object.keys(G.steps).sort().filter(d => d < t).forEach(d => set(y(d), "steps", d, G.steps[d])); }
+    if (has("sport")) Object.keys(G.sp || {}).sort().forEach(i => { const s = G.sp[i]; set(y(L.keyOf(new Date(s.a))), "sp", i, has("wege") || !s.tr ? s : Object.assign({}, s, { tr: undefined })); });
     if (has("wach")) (G.rt || []).forEach(x => { const o = y(L.keyOf(new Date(x.at))); (o.rt = o.rt || []).push(x); });
-    const x = {}; if ((has("schlaf") || has("tage")) && (G.own || []).length) x.own = G.own; if (has("frei") && G.sf) x.sf = G.sf; if (has("jub") && (G.jub || []).length) x.jub = G.jub; if (has("zyklus") && G.cyc) x.cyc = G.cyc; if (has("orte") && !DEMO && places().length) x.pl = places(); if (Object.keys(x).length) Y.x = x;
+    const x = {}; if ((has("schlaf") || has("tage")) && (G.own || []).length) x.own = G.own; if (has("frei") && G.sf) x.sf = G.sf; if (has("jub") && (G.jub || []).length) x.jub = G.jub; if (has("zyklus") && G.cyc) x.cyc = G.cyc; if (has("orte") && !DEMO && places().length) x.pl = places(); if (has("sport") && G.body && (G.body.h || Object.keys(G.body.w).length)) x.body = G.body; if (Object.keys(x).length) Y.x = x;
     return Y;
   }
   let sending = null; const publishSave = () => sending = (sending || Promise.resolve()).then(sendSave).catch(() => { });
@@ -67,8 +70,9 @@ window.HEALTH = (function () {
     Object.keys(P).forEach(y => { if (!Y[y]) delete P[y]; }); mySave().forEach(s => { if (!ids.has(s.id)) out.push({ id: s.id, del: true }); }); if (out.length) { keep(); putMany(out); }
   }
   const mix = (a, b) => {
-    ["stats", "nt", "clips", "k"].forEach(k => { a[k] = Object.assign(a[k] || {}, b[k]); }); a.days = a.days || {}; Object.keys(b.days || {}).forEach(d => { const o = a.days[d], n = b.days[d]; a.days[d] = o ? Object.assign({}, o, n, { f: Object.assign({}, o.f, n.f) }) : n; }); a.steps = a.steps || {}; Object.keys(b.steps || {}).forEach(d => { a.steps[d] = Math.max(a.steps[d] || 0, b.steps[d]); });
+    ["stats", "nt", "clips", "k", "sp"].forEach(k => { a[k] = Object.assign(a[k] || {}, b[k]); }); a.days = a.days || {}; Object.keys(b.days || {}).forEach(d => { const o = a.days[d], n = b.days[d]; a.days[d] = o ? Object.assign({}, o, n, { f: Object.assign({}, o.f, n.f) }) : n; }); a.steps = a.steps || {}; Object.keys(b.steps || {}).forEach(d => { a.steps[d] = Math.max(a.steps[d] || 0, b.steps[d]); });
     [["rt", "at"], ["jub", "id"], ["own", "id"], ["pl", "id"]].forEach(([k, i]) => { a[k] = (a[k] || []).concat((b[k] || []).filter(x => !(a[k] || []).some(y => y[i] === x[i]))); }); a.rt.sort((p, q) => p.at - q.at);
+    if (b.body) a.body = Object.assign({}, b.body, a.body, { w: Object.assign({}, b.body.w, (a.body || {}).w) });
     if (b.sf && (!a.sf || !!a.sf.off && !b.sf.off || !!a.sf.off === !!b.sf.off && b.sf.since > a.sf.since)) a.sf = b.sf; if (b.cyc && (!a.cyc || b.cyc.pd.length > a.cyc.pd.length)) a.cyc = b.cyc; return a;
   };
   /** Für die Sicherung: { person: { d: Daten, bad: unvollständig angekommen } }. Dabei sind die Angaben dieses Geräts und alles, was für es freigegeben ist. */
@@ -192,7 +196,7 @@ window.HEALTH = (function () {
   PAGES.schritte = { t: "Schritte", s: () => G.steps[today()] != null ? G.steps[today()].toLocaleString("de-DE") + " heute" : IOS ? "Aus Apple Health oder vom Schrittzähler" : NATIVE ? "Aus Health Connect oder vom Schrittzähler" : "Zählen geht nur in der installierten App", r: v => {
     const w = stepWeek(), have = w.some(x => x.n), src = G.stepSrc, sh = shared("steps");
     v.innerHTML = `${have ? `<div class="big" style="margin-top:16px">${(G.steps[today()] || 0).toLocaleString("de-DE")}<small> Schritte heute</small></div>${week(w, x => x.n, x => x.n ? (x.n / 1000).toFixed(1).replace(".", ",") + "k" : "")}<p class="mute">Im Schnitt ${Math.round(w.slice(0, 6).reduce((a, x) => a + x.n, 0) / Math.max(1, w.slice(0, 6).filter(x => x.n).length)).toLocaleString("de-DE")} an den Tagen davor.${src ? " Quelle: " + (src === "hk" ? "Apple Health" : src === "hc" ? "Health Connect" : "Schrittzähler des Handys") + "." : ""}</p>` : ""}
-      ${NATIVE ? `<div class="row"><button class="btn${have ? "" : " main"}" id="sr">${have ? "Zugriff prüfen" : "Schritte zählen"}</button></div><p class="mute">${IOS ? "Die Schritte kommen aus Apple Health. Dort zählen iPhone und Apple Watch zusammen, ohne doppelt zu zählen. Ist dort nichts vorhanden, zählt der Sensor im iPhone." : "Google Fit nimmt keine neuen Apps mehr an. Die Schritte kommen deshalb aus Health Connect, der Gesundheitsablage von Android. Auch andere Apps können dort hineinschreiben. Ist dort nichts vorhanden, zählt der Sensor im Handy."}</p>` : DEMO ? "" : "<p>Eine Web-App darf keine Schritte lesen. In der installierten App geht es.</p>"}
+      ${NATIVE ? `<div class="row"><button class="btn${have ? "" : " main"}" id="sr">${have ? "Zugriff prüfen" : "Schritte zählen"}</button></div><p class="mute">${IOS ? "Die Schritte kommen aus Apple Health. Dort zählen iPhone und Apple Watch zusammen, ohne doppelt zu zählen. Ist dort nichts vorhanden, zählt der Sensor im iPhone." : "Google Fit nimmt keine neuen Apps mehr an. Die Schritte kommen deshalb aus Health Connect, der Gesundheitsablage von Android. Auch andere Apps können dort hineinschreiben. Ist dort nichts vorhanden, zählt der Sensor im Handy. Frühere Schritte aus Google Fit holst du unter „Sport“ aus einer Datei."}</p>` : DEMO ? "" : "<p>Eine Web-App darf keine Schritte lesen. In der installierten App geht es.</p>"}
       ${sh.map(o => `<h2>${esc(pname(o.who))}</h2><p>${Object.keys(o.d.s).sort().reverse().slice(0, 3).map(k => esc(L.wdm(k)) + ": " + (+o.d.s[k]).toLocaleString("de-DE")).join("<br>")}</p>`).join("")}
       <h2>Freigabe</h2><label class="c"><input type="checkbox" id="ts"${G.share.steps ? " checked" : ""}> Schritte mit der Familie teilen</label>`;
     if ($("sr")) $("sr").onclick = () => NATIVE.stepsRequest(); $("ts").onchange = e => { G.share.steps = e.target.checked; keep(); later(); };
@@ -202,19 +206,21 @@ window.HEALTH = (function () {
   function todayCard() {
     const n = TB.perDay(nights()), l = n[n.length - 1], t = today(), s = G.steps[t], a = [];
     if (l && l.day === t) a.push(`<button class="btn" data-go="schlaf">${L.hm(l.asleep)} Schlaf</button>`); if (s != null) a.push(`<button class="btn" data-go="schritte">${s.toLocaleString("de-DE")} Schritte</button>`);
+    if (!DEMO && SPORT.active()) a.unshift('<button class="btn main" data-go="sport">Sport läuft</button>'); const sp = SPORT.did(t); if (sp) a.push(`<button class="btn" data-go="sport">${esc(sp)}</button>`);
     if (NATIVE && new Date().getHours() >= 20) a.push('<button class="btn main" data-go="schlaf">Schlafen gehen</button>');
     a.push('<button class="btn" data-day>Tag eintragen</button>'); const Q = NACHT.ask(); return NATIVE || DEMO || a.length > 1 || Q || Object.keys(G.days || {}).length ? `${sec("schritte", "Du")}<div class="row" style="margin-top:0">${a.join("")}</div>${Q}` : "";
   }
   window.__onNative = (what, d) => {
     if (what === "speech") return SPEAK.native(d);
-    if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = d.days[k]; }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
+    if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = Math.max(G.steps[k] || 0, d.days[k]); }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
+    if (what === "hc") { SPORT.hc(d || {}); return; }
     if (what === "clips") { BACKUP.clipsDone(d); return; }
     if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); render(); }
     if (what === "plant") PFLANZEN.native(d || {});
     if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
     if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); render(); }
   };
-  function resume() { if (DEMO) return; readNights(); if (NATIVE) NATIVE.steps(30); open(); later(); }
+  function resume() { if (DEMO) return; readNights(); if (NATIVE) NATIVE.steps(30); SPORT.resume(); open(); later(); }
   function demo() {
     G = JSON.parse(JSON.stringify(EMPTYH)); const t = today(); [6120, 8430, 11020, 4890, 9230, 7340, 5210].forEach((n, i) => { G.steps[L.addDays(t, i - 6)] = n; });
     G.days = {}; G.nt = {}; demoN = []; for (let d = 7; d < 45; d++) G.steps[L.addDays(t, -d)] = 4200 + (d * 2137) % 7600;
@@ -222,6 +228,7 @@ window.HEALTH = (function () {
     for (let d = 44; d >= 0; d--) { const E = [], a = new Date(L.addDays(t, -d - 1) + "T22:50").getTime() + d * 5e5, n = 830 + (d * 37) % 90 - (d % 5 === 4 ? 70 : 0); for (let i = 0; i < n; i++) { const c = (i % 190) / 190, wake = (d === 2 && i > 420 && i < 500) || i < 22 || i > n - 8 || i === 402 || i === 403 || i === 404; E.push([a + i * 3e4, wake ? 9 : c > 0.62 ? ((i * 7 + d) % 5 === 0 ? 2.2 : 0.3) : ((i * 13) % 41 === 0 ? 0.6 : 0), 30, i % 300 > 250 ? 1 : 0]); } const s = L.sleepStats(E); if (s) demoN.push(Object.assign({ id: "n" + d, day: L.keyOf(new Date(s.to)) }, s)); }
     demoN.push({ id: "m1", man: 1, on: new Date(L.addDays(t, -1) + "T14:10").getTime(), off: new Date(L.addDays(t, -1) + "T14:55").getTime(), asleep: 45 });
     G.sf = { since: Date.now() - 9.3 * 864e5, cost: 700, n: 20, won: 6, runs: [], slips: [], notes: [{ d: L.addDays(t, -6), t: "Gerüche fallen mir viel stärker auf" }] }; G.jub = [];
+    G.body = { w: {}, h: 172 }; G.body.w[L.addDays(t, -30)] = 72; G.sp = {}; [[1, "rad", 17, 64, 21400, 180, 9.8], [3, "lauf", 18, 33, 5200, 35, 3.6], [6, "wander", 11, 145, 9800, 260, 2.1], [9, "rad", 16, 48, 14900, 90, 9.1], [12, "schwimm", 19, 40, 1000], [16, "rad", 15, 82, 27300, 310, 11.2], [24, "lauf", 18, 30, 4700, 20, 3.4]].forEach(x => { const a = new Date(L.addDays(t, -x[0]) + "T" + x[2] + ":05").getTime(), s = { k: x[1], a, b: a + x[3] * 63e3, mv: x[3] * 60, km: x[4] }; if (x[5]) { const n = 120, tr = []; for (let i = 0; i <= n; i++) { const w = i / n * 6.283; tr.push([a + i / n * x[3] * 6e4, 50 + .03 * Math.sin(w) + .006 * Math.sin(3 * w), 10 + .05 * Math.cos(w) + .007 * Math.cos(4 * w), x[5] * .3 * (1 - Math.cos(w)) + x[5] * .08 * Math.sin(4 * w), x[4] * i / n]); } Object.assign(s, { gps: 1, up: x[5], dn: x[5], ba: 1, mx: x[6], tr: SP.pack(tr) }); } G.sp[a] = s; });
     G.rt = [520, 498, 540, 470, 455, 480, 462, 430, 447, 418, 436, 425].map((ms, i) => ({ at: new Date(L.addDays(t, i - 13) + "T07:20").getTime(), up: 25 + i, ms: ms + 260, v: 2, fast: ms + 90, hit: 8, wrong: 0, miss: 0, fa: i % 4 ? 0 : 1, right: i % 4 ? 10 : 9, early: 0 }));
   }
   // nach jedem Abgleich neue Freigaben entschlüsseln

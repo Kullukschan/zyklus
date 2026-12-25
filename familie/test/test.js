@@ -378,3 +378,64 @@ test("Sleep Cycle: neue und alte Fassung, Überschneidungen", () => {
   A.equal(h26.nights.length, 1); A.match(h26.bad[0].why, /Kein Schlaf/); const m = h26.nights[0]; A.deepEqual([m.asleep, m.q, m.latency, m.awake, m.snore, m.cough, m.breath, m.steps, m.est, m.note, m.f], [420, 80, 10, 50, 20, 1.3, .5, 5000, false, "Alkohol, Spät gegessen", ["alk", "spaet"]]);
   A.equal(SI.read("Datum;Betrag\n1;2"), null); const f = SI.fresh(neu.nights.concat(neu.nights, alt.nights), [{ on: alt.nights[0].on, off: alt.nights[0].on + 1 }]); A.equal(f.take.length, 1); A.equal(f.dup, 2);
 });
+
+// ---------------------------------------------------------------- Sport und Google Fit (erfundene Daten)
+const SPT = require("../sport.js"), FI = require("../fitimp.js");
+/** Tour mit Rauschen: secs Sekunden mit v m/s nach Norden, Höhe aus h(s). Der Zufall ist fest, damit der Test immer gleich ausfällt. */
+function tour(k, secs, v, h, o) {
+  o = o || {}; let seed = 7; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; }, g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(6.283 * rnd()), E = SPT.engine(k), t0 = 1.78e12; let la = 50, nx = 0, ny = 0, nz = 0;
+  for (let s = 0; s < secs; s++) { const sp = typeof v === "function" ? v(s) : v; la += sp / 111195; nx = nx * .97 + g() * .5; ny = ny * .97 + g() * .5; nz = nz * .98 + g() * .8; E.add(SPT.parse([t0 + s * 1e3, (la + ny / 111195).toFixed(6), (10 + nx / 71476).toFixed(6), 5, (300 + h(s) + nz).toFixed(1), o.noSpd ? "" : Math.max(0, sp + g() * .15).toFixed(2), o.baro ? (300 + h(s) + g() * .3).toFixed(2) : "", 4].join(","))); if (o.each) o.each(s, E, t0 + s * 1e3); } return E;
+}
+const near = (x, y, p, t) => A.ok(Math.abs(x - y) <= y * p, (t || "") + " " + x + " statt " + y);
+test("Sport: Strecke, Tempo und Höhenmeter trotz Rauschen", () => {
+  const hill = s => 60 * (1 - Math.cos(s / 3600 * 2 * Math.PI * 3)) / 2, a = tour("rad", 3600, 6, hill, { baro: true }); near(a.dist, 21600, .02, "Strecke"); near(a.move, 3600, .01, "Zeit"); near(a.max, 6.2, .06, "Höchstwert"); near(a.up, 180, .1, "bergauf"); near(a.dn, 180, .1, "bergab"); A.ok(a.baro);
+  const b = tour("rad", 3600, 6, hill); near(b.up, 180, .3, "GPS bergauf"); const flat = tour("rad", 3600, 6, () => 0); A.ok(flat.up < 40, "eben " + flat.up); A.ok(tour("rad", 3600, 6, () => 0, { baro: true }).up < 4);
+  const w = tour("geh", 1800, 1.3, () => 0); near(w.dist, 2340, .06, "Gehen"); near(tour("lauf", 1200, 3, () => 0, { noSpd: true }).dist, 3600, .06, "ohne Tempoangabe"); const still = tour("geh", 1800, 0, () => 0); A.ok(still.dist < 60, "Stehen " + still.dist); A.ok(still.move < 60);
+  const st = tour("rad", 1200, s => s % 300 < 60 ? 0 : 5, () => 0); near(st.move, 960, .04, "Ampeln"); near(st.dist, 4800, .03);
+});
+test("Sport: Ausreißer, Lücken, Pause", () => {
+  const j = SPT.engine("rad"), P = (s, m, acc) => j.add({ t: 1.78e12 + s * 1e3, lat: 50 + m / 111195, lon: 10, acc: acc || 5, spd: 5 }); for (let s = 0; s < 100; s++) P(s, s === 50 ? 5000 : s * 5, s > 70 && s < 75 ? 80 : 5); near(j.dist, 495, .02); A.ok(j.max < 5.5); P(160, 800); near(j.dist, 800, .02, "Tunnel"); near(j.move, 160, .04);
+  const e = SPT.engine("rad"), Q = (s, m) => e.add({ t: 1.78e12 + s * 1e3, lat: 50 + m / 111195, lon: 10, acc: 5, spd: 5 }); for (let s = 0; s <= 60; s++) Q(s, s * 5); e.add(SPT.parse("P," + (1.78e12 + 61e3))); A.equal(e.paused, true); Q(100, 3000); e.add(SPT.parse("R," + (1.78e12 + 361e3))); for (let s = 362; s <= 422; s++) Q(s, 5000 + s * 5); near(e.dist, 600, .02); A.equal(e.pause, 300); near(e.move, 120, .03);
+  const tr = tour("rad", 900, 6, s => s / 20, { baro: true }).tr, u = SPT.unpack(SPT.pack(tr, 100)); A.equal(u.length, 100); near(u[99].d, 5400, .03); near(u[99].h, 45, .06); A.ok(Math.abs(u[99].lat - tr[tr.length - 1][1]) < 1e-5); A.ok(JSON.stringify(SPT.pack(tr)).length < 6000);
+});
+test("Sport: Kalorien und Gewicht", () => {
+  A.equal(SPT.met("rad", 5), 3.5); A.equal(SPT.met("rad", 20.8), 8); A.equal(SPT.met("rad", 50), 16.8); A.ok(SPT.met("lauf", 10.3) > 9.3 && SPT.met("lauf", 10.3) < 10.5); A.equal(SPT.met("schwimm", 0), 6);
+  A.equal(SPT.kcal({ k: "schwimm", mv: 3600 }, {}, 70, 2026), 420); A.equal(SPT.kcal({ k: "schwimm", mv: 3600 }, {}, null, 2026), null); near(SPT.kcal({ k: "rad", mv: 3600, km: 20800 }, {}, 80, 2026), 640, .01); near(SPT.kcal({ k: "rad", mv: 3600, km: 20800, up: 200 }, {}, 80, 2026), 790, .01); A.ok(SPT.kcal({ k: "rad", mv: 3600, km: 20800 }, { h: 180, y: 1981, s: "m" }, 80, 2026) < 640);
+  A.equal(SPT.weightAt({ "2026-01-01": 80, "2026-03-01": 78 }, "2026-02-01"), 80); A.equal(SPT.weightAt({ "2026-01-01": 80 }, "2025-02-01"), 80); A.equal(SPT.weightAt({}, "2025-02-01"), null);
+  const X = (a, b, o) => Object.assign({ a: a * 6e4, b: b * 6e4, k: "rad" }, o), f = SPT.fresh([X(0, 60), X(2, 58, { km: 9 }), X(100, 130), X(200, 210)], [X(105, 128)]); A.equal(f.dup, 2); A.deepEqual(f.take.map(x => x.a / 6e4), [2, 200]);
+});
+test("Google Fit: Tagesübersicht, Sitzungen, TCX und Rohdaten", () => {
+  const en = FI.daily("Date,Move Minutes count,Calories (kcal),Distance (m),Heart Points,Average weight (kg),Max weight (kg),Step count\n2025-03-01,55,2100.5,4200.1,20,71.25,72,6123\n2025-03-02,,1700.2,,,,,\n", "Daily activity metrics.csv"); A.deepEqual(en, { days: { "2025-03-01": { st: 6123, kg: 71.3 }, "2025-03-02": {} }, quarter: false });
+  A.equal(FI.daily("Datum;Schrittzahl;Durchschnittsgewicht (kg)\n01.03.2025;6123;71,2\n", "x.csv").days["2025-03-01"].kg, 71.2); A.equal(FI.daily("Start time,End time,Step count\n00:00:00.000+01:00,00:15:00.000+01:00,10\n00:15:00.000+01:00,00:30:00.000+01:00,5\n", "2025-03-04.csv").days["2025-03-04"].st, 15); A.equal(FI.daily("Datum;Betrag\n1;2", "x.csv"), null);
+  const S1 = o => JSON.stringify(Object.assign({ fitnessActivity: "biking", startTime: "2025-03-01T10:00:00Z", endTime: "2025-03-01T11:00:00Z", duration: "3300s", aggregate: [{ metricName: "com.google.calories.expended", floatValue: 512.4 }, { metricName: "com.google.distance.delta", floatValue: 15012.7 }] }, o));
+  A.deepEqual(FI.session(S1()), [{ a: Date.parse("2025-03-01T10:00:00Z"), b: Date.parse("2025-03-01T11:00:00Z"), k: "rad", km: 15013, kc: 512, mv: 3300 }]); A.deepEqual(FI.session(S1({ fitnessActivity: "sleep" })), [{ skip: "sleep" }]); A.deepEqual(FI.session("{kaputt"), []);
+  A.deepEqual(["running.treadmill", "walking.fitness", "hiking", "swimming.pool", "strength_training", "in_vehicle", "biking.stationary", "yoga", "football.soccer", "stair_climbing", "rock_climbing", "Biking", "etwas"].map(FI.kindOf), ["lauf", "geh", "wander", "schwimm", "kraft", null, "heimrad", "yoga", "ball", "sonst", "kletter", "rad", "sonst"]);
+  const pt = (s, h) => `<Trackpoint><Time>${new Date(Date.parse("2025-03-01T10:00:00Z") + s * 1e3).toISOString()}</Time><Position><LatitudeDegrees>50</LatitudeDegrees></Position><AltitudeMeters>${h}</AltitudeMeters><DistanceMeters>${s * 4}</DistanceMeters></Trackpoint>`, x = FI.tcx(`<?xml version="1.0"?><TrainingCenterDatabase><Activities><Activity Sport="Biking"><Id>2025-03-01T10:00:00.000Z</Id><Lap StartTime="2025-03-01T10:00:00.000Z"><TotalTimeSeconds>3600.0</TotalTimeSeconds><DistanceMeters>14400.0</DistanceMeters><Calories>500</Calories><Track>${Array.from({ length: 121 }, (_, i) => pt(i * 30, i <= 60 ? i : 120 - i)).join("")}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`);
+  A.equal(x.length, 1); A.deepEqual([x[0].k, x[0].km, x[0].kc, x[0].mv], ["rad", 14400, 500, 3600]); near(x[0].up, 60, .15); near(x[0].dn, 60, .15);
+  const P1 = v => JSON.stringify({ "Data Source": "x", "Data Points": [{ dataTypeName: "y", startTimeNanos: 1740823200000000000, endTimeNanos: 1740823200000000000, fitValue: [{ value: { fpVal: v } }] }] }), C = FI.collect(); C.add("c", "Daily activity metrics.csv", "Date,Average weight (kg),Step count\n2025-03-01,70,6123\n2025-03-02,,4000"); C.add("s", "a.json", S1()); C.add("s", "b.json", S1({ fitnessActivity: "sleep" })); C.add("s", "c.json", S1({ fitnessActivity: "walking", startTime: "2025-03-01T12:00:00Z", endTime: "2025-03-01T12:07:00Z", duration: "420s" })); C.add("t", "a.tcx", `<Activity Sport="Biking"><Id>2025-03-01T10:01:00Z</Id><Lap><TotalTimeSeconds>3000</TotalTimeSeconds><DistanceMeters>1</DistanceMeters></Lap></Activity>`); C.add("p", "derived_com.google.weight.json", P1(71.04)); C.add("p", "derived_com.google.height.json", P1(1.75));
+  const r = C.done(); A.deepEqual([r.st, r.w, r.h, r.s.length, r.short, r.skip.sleep], [{ "2025-03-01": 6123, "2025-03-02": 4000 }, { "2025-03-01": 71 }, 175, 1, 1, 1]); A.equal(r.s[0].km, 15013);
+  A.deepEqual(["Takeout/Fit/All Data/raw_com.google.step.json", "Takeout/Google Fit/Alle Daten/derived_com.google.weight_x.json", "Takeout/Fit/Alle Sitzungen/2025_WALKING.json", "Takeout/Fit/Daily activity metrics/2025-03-01.csv", "Takeout/Fit/x.csv", "Takeout/archive_browser.html", "a.TCX"].map(FI.want), ["", "p", "s", "q", "c", "", "t"]);
+});
+const TGT = require("../tags.js");
+test("Tags: Farbtöne sind lesbar und je Person klar verschieden", () => {
+  for (const h of [...Array(36)].map((_, i) => i * 10).concat(-1)) {
+    const d = TGT.tone(h, "d"), l = TGT.tone(h, "l"), g = TGT.tone(h, "g"), k = TGT.tone(h, "k");
+    [[d.k, d.c], [l.k, l.c], [g.k, g.c], [g.k, g.c2], [k.k, k.c]].forEach((x, i) => A.ok(TGT.contrast(...x) >= 4.5, h + " " + i + " " + TGT.contrast(...x)));
+    A.ok(TGT.contrast(d.c, l.c) > 5, "hell und dunkel " + h); A.ok(TGT.contrast(d.c, g.c) > 2.2 && TGT.contrast(l.c, g.c) > 1.7, "Mitte " + h); A.ok(TGT.contrast(l.r, "#ffffff") > 2.5 && TGT.contrast(d.r, "#0c1615") > 3, "Rand " + h);
+  }
+});
+test("Tags: Zuordnung nach Wort, Titel und Kalender", () => {
+  const r = TGT.rule({ w: "Konferenz, arzt", t: ["Zahnarzt  Mika"], c: ["k1"] }), h = (t, c) => TGT.hits(r, t, c);
+  A.deepEqual([h("Gesamtkonferenz"), h("Konferenz 8a"), h("Arzttermin"), h("Zahnarzt"), h("zahnarzt mika"), h("Kino", "k1"), h("Kino", "k2")], [false, true, true, false, true, true, false]);
+  A.equal(TGT.hits(TGT.rule({ w: "", t: [], c: [] }), "x", "y"), false); A.equal(TGT.hits(TGT.rule({ w: "c++ (kurs" }), "C++ (Kurs)"), true);
+  A.deepEqual(TGT.groups([{ t: "Yoga", d: "2026-01-01" }, { t: "yoga ", d: "2026-02-01" }, { t: "Kino", d: "2026-03-01" }]).map(g => [g.k, g.n, g.last]), [["yoga", 2, "2026-02-01"], ["kino", 1, "2026-03-01"]]);
+});
+test("To-dos in Google Kalender: anlegen, ändern, abhaken, löschen, ohne Doppelte", () => {
+  const G = gas(); G.ctx.einrichten && 0; const P = "ich@example.org", W = "arbeit@example.org"; G.call; G.props.token = "t"; const td = { id: "0123456789abcdef0123456789abcdef", title: "Paket", due: "2027-01-10", who: null, done: false };
+  const run = (cal, gone) => { const r = TGT.mirror(td, cal, "", true, gone); if (!r) return 0; td.gc = r.gc; r.ops.forEach(o => G.ctx[{ evPut: "evPut_", evRem: "evRem_", evDel: "evDel_" }[o.op]](JSON.parse(JSON.stringify(o)))); return r.ops.length; }, L1 = c => Object.values(G.cal[c]).filter(e => /^famtd/.test(e.id)).map(e => [e.summary, e.start.date, e.end.date]);
+  A.equal(run(P), 2); A.deepEqual(L1(P), [["☐ Paket", "2027-01-10", "2027-01-11"]]); const e = Object.values(G.cal[P]).find(x => /^famtd/.test(x.id)); A.equal(e.transparency, "transparent"); A.equal(JSON.stringify(e.reminders), '{"useDefault":false,"overrides":[]}');
+  A.equal(run(P), 0); td.due = "2027-01-12"; run(P); td.done = true; run(P); A.deepEqual(L1(P), [["✓ Paket", "2027-01-12", "2027-01-13"]]); td.done = false; run(W); A.deepEqual([L1(P).length, L1(W)], [0, [["☐ Paket", "2027-01-12", "2027-01-13"]]]);
+  const old = TGT.gid(td.id, td.gc.n); td.due = null; run(W); A.equal(L1(W).length, 0); td.due = "2027-02-01"; run(W); A.equal(L1(W).length, 1); A.notEqual(TGT.gid(td.id, td.gc.n), old); // Google nimmt gelöschte Kennungen nicht wieder an
+  A.equal(TGT.mirror({ id: "a1", title: "x", due: "2027-01-01", done: true }, P, "", true), null); A.match(TGT.gid("Zufall_ä-1", 3), /^famtd3v[a-v0-9]{8,64}$/);
+  A.ok(TGT.own({ id: "famtd0v123", t: "x" })); A.ok(TGT.own({ t: "☐ Paket" })); A.ok(!TGT.own({ id: "abc", t: "☐ Paket" }));
+});

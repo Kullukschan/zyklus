@@ -188,6 +188,8 @@ function events_(cals, from, to) {
   if (!ok && last) throw last;
   return out;
 }
+/** To-dos, die die App als Termin einträgt. Morgenmail und Claude kennen sie schon als To-do. */
+var TODO_ = /^famtd/;
 /** nur Titel und Tag der letzten 13 Monate, um Treffen mit Freunden zu finden */
 function hist_(cals) {
   var t = FL.keyOf(new Date()), out = [];
@@ -199,7 +201,9 @@ function hist_(cals) {
         if (e.start.dateTime && e.end && e.end.dateTime) { x.at = e.start.dateTime.slice(11, 16); x.min = Math.round((new Date(e.end.dateTime) - new Date(e.start.dateTime)) / 6e4); }
         if (e.location) x.loc = String(e.location).slice(0, 200);
         if (e.recurringEventId) x.rec = 1;
+        if (TODO_.test(e.id)) x.skip = 1;
         return x; })
+        .filter(function (x) { return !x.skip; })
         .forEach(function (x) { out.push(x); });
     } catch (x) { /* nicht mehr freigegebener Kalender */ }
   });
@@ -215,6 +219,7 @@ function evPut_(o, tz) {
   if (!FL.isDay(v.d1) || !FL.isDay(v.d2) || v.d2 < v.d1) throw new Error('Datum fehlt oder das Ende liegt vor dem Anfang');
   if (v.t1 && (!time.test(v.t1) || !time.test(v.t2) || (v.d1 === v.d2 && v.t2 < v.t1))) throw new Error('Uhrzeit fehlt oder das Ende liegt vor dem Anfang');
   var r = { summary: String(v.t || '').slice(0, 300), location: String(v.loc || '').slice(0, 300), description: String(v.desc || '').slice(0, 4000) };
+  if (TODO_.test(o.id)) r.transparency = 'transparent'; // gilt nicht als belegte Zeit
   if (o.isNew) {
     if (!/^[a-v0-9]{8,64}$/.test(o.id)) throw new Error('Ungültige Terminkennung');
     r.id = o.id; r.start = clean_(when_(v.d1, v.t1, tz), true); r.end = clean_(when_(v.t1 ? v.d2 : FL.addDays(v.d2, 1), v.t2, tz), true);
@@ -256,7 +261,7 @@ function all_() {
 }
 function ctx_(by, me) {
   var t = FL.keyOf(new Date()), cfg = by.cfg.filter(function (c) { return c.id === 'cfg'; })[0] || {}, cals = cals_(null);
-  return { today: t, events: events_(cals, FL.addDays(t, -30), FL.addDays(t, 45)), hist: hist_(cals), cfg: cfg, persons: by.person, todos: by.todo, chores: by.chore, meals: by.meal, friends: by.friend, stock: by.stock, dishes: by.dish, hard: [], me: me };
+  return { today: t, events: events_(cals, FL.addDays(t, -30), FL.addDays(t, 45)).filter(function (e) { return !TODO_.test(e.id); }), hist: hist_(cals), cfg: cfg, persons: by.person, todos: by.todo, chores: by.chore, meals: by.meal, friends: by.friend, stock: by.stock, dishes: by.dish, hard: [], me: me };
 }
 function morgens() {
   var by = all_(), who = by.person.filter(function (p) { return p.mailOn && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.mail || ''); });

@@ -4,7 +4,7 @@ Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweit
 
 ## Wegweiser: Farben und Symbole
 
-Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen.
+Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).
 
 **Heute:** Ganz oben trägst du Termin, To-do, Erinnerung und Ausgabe ein. Etwas Dringendes steht direkt darunter, die übrigen Hinweise stehen am Ende. **Mehr** ist in fünf Gruppen geordnet.
 
@@ -71,6 +71,31 @@ Unter **Mehr**, **Rückblick** blätterst du durch Wochen, Monate, Quartale, Hal
 
 Übernommen werden Zeiten, Schlafdauer, Schlafwert, Einschlafdauer, Schnarchen, Husten und Notizen, dazu Phasen, falls die Datei sie enthält, auf Wunsch auch Schritte. Einträge ohne gemessenen Schlaf bleiben weg. Was sich mit vorhandenem Schlaf überschneidet, lässt die App aus. Den Verlauf einer Nacht und die Tonaufnahmen enthält die Datei nicht. Im selben Fenster machst du einen Import **rückgängig**. **Importiere auf dem Handy, nicht am Computer:** Die Daten bleiben auf dem Gerät, auf dem du importierst.
 
+### Sport aufzeichnen
+
+1. **Mehr**, **Sport**: wähle Radfahren, E-Bike, Laufen, Gehen oder Wandern.
+2. Arbeite beim ersten Mal die Liste **Damit es bei ausgeschaltetem Bildschirm läuft** ab: genauer Standort, Benachrichtigungen, Akku ohne Einschränkungen, Autostart.
+3. **Starten**. Du siehst Tempo, Strecke, Zeit, Durchschnitt, Höchstwert, Höhenmeter bergauf und bergab und geschätzte Kalorien. Das Handy kann in die Tasche. Pause und Beenden gehen auch über die Benachrichtigung.
+
+Mach vor der ersten langen Tour eine kurze Probe mit ausgeschaltetem Bildschirm. Wird eine Aufzeichnung unterbrochen, kannst du sie fortsetzen oder speichern. Danach siehst du Strecke und Höhenprofil, noch ohne Karte. **Als GPX speichern** gibt dir eine Datei für Karten-Apps. Sie enthält deinen genauen Weg, oft auch deine Wohnadresse.
+
+Sport ohne Aufzeichnung trägst du mit **Sport nachtragen** ein. Im Rückblick stehen Sportzeit und Strecke, und im Tagesprotokoll zählt der Tag als Sporttag. Gehen zählt dort nicht von selbst.
+
+**Kalorien:** Trage unter **Körperdaten** dein Gewicht ein. Größe, Geburtsjahr und Geschlecht sind freiwillig.
+
+Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und der Bildschirm an ist. Die installierbare iPhone-App kann noch keine Strecken aufzeichnen, Sport nachtragen geht dort.
+
+### Daten aus Google Fit
+
+1. Öffne <https://takeout.google.com>, tippe auf **Auswahl aufheben** und hake nur **Google Fit** an (heißt eventuell nur „Fit“).
+2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacken musst du ihn nicht.
+3. In der Familien-App: **Mehr**, **Sport**, **Aus Google Fit importieren** und die ZIP-Datei auswählen. Besteht der Export aus mehreren Dateien, wähle alle zusammen.
+4. Vorschau prüfen und eintragen. Im selben Fenster machst du einen Import **rückgängig**.
+
+Übernommen werden Schritte je Tag, Aktivitäten und Gewicht. Tage, an denen schon Schritte stehen, bleiben unverändert. Aktivitäten, die sich mit vorhandenen überschneiden, lässt die App aus. Schlaf, Puls, Kardiopunkte und genaue Strecken übernimmt sie nicht. Bewahre die ZIP-Datei deshalb auf.
+
+**Neue Daten** kommen über Health Connect: Schalte in Google Fit „Mit Health Connect synchronisieren“ ein und tippe unter **Sport** auf **Aus Health Connect übernehmen** (ab Android 14). Google will Fit durch „Google Health“ ersetzen. Hol den Export deshalb lieber bald.
+
 ### Reaktionstest
 
 Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Nacht auch auf **Heute**. Zuerst siehst du, welches Bild in welcher Farbe zählt. Danach erscheinen auf dem ganzen Bildschirm drei bis fünf Bilder in wechselnder Größe und Lage, darunter dasselbe Bild in der falschen Farbe. Tippe nur das richtige an. In einem Teil der zehn Runden fehlt es, dann tippst du nichts an. Die App merkt sich Tempo und Fehler. Ergebnisse der früheren, einfacheren Fassung zählen nicht in den neuen Verlauf.
@@ -104,6 +129,30 @@ Unter **Steuer** wählst du oben, ob du alles, eine Person oder nur Gemeinsames 
 **Ältere Termine:** Blättere mit den Pfeilen zurück, so weit du möchtest. Was länger als 45 Tage her ist oder mehr als 200 Tage voraus liegt, lädt die App dabei aus Google Kalender nach. Die zuletzt angesehenen 18 Monate merkt sie sich, sie erscheinen auch ohne Internet.
 
 Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
+
+### Tags und Farben
+
+Ein Tag ist ein Etikett für Termine und To-dos, zum Beispiel „Arbeit“ in Grün. Du findest alles unter **Mehr**, **Tags und Farben**.
+
+1. **Tags vorschlagen** legt übliche Tags an, die Termine nach Wörtern im Titel erkennen, auch künftige. Mit **Neuer Tag** legst du eigene an.
+2. **Vorhandene Termine taggen** zeigt alles ohne Tag, nach Titel gesammelt. Gleichnamige Termine werden zusammen getaggt. Aus Cozi übernommene Termine gehören dazu.
+3. Unter **Dunkel für** legst du fest, wessen Termine dunkel erscheinen.
+
+**Der Ton zeigt, wen es betrifft:** dunkel für die eine Person, hell für die andere, schraffiert in mittlerem Ton für gemeinsam. Der Buchstabe steht zusätzlich dabei. Termine eines Kindes haben den mittleren Ton ohne Schraffur. Solange es keine Tags gibt, bleiben die Farben der Personen. Danach ist alles ohne Tag grau.
+
+**Mehrere Tags:** Der oberste in der Liste bestimmt die Farbe. Mit dem Pfeil änderst du die Reihenfolge. Im Termin oder To-do kannst du Tags ändern und eine eigene Farbe wählen, die dann vorgeht. Bei Serien gilt das für alle Termine der Serie.
+
+**Ein- und Ausblenden:** Tippe über dem Monat auf einen Tag. Hat ein Termin mehrere Tags, verschwindet er, sobald einer davon ausgeblendet ist. Die Auswahl gilt nur auf diesem Gerät und nur im Kalender. „Heute“, Überblick und Erinnerungen bleiben vollständig.
+
+Tags und Farben gelten in der App auf allen euren Geräten. Google Kalender zeigt sie nicht.
+
+### To-dos im Kalender
+
+To-dos mit Frist stehen am letzten Tag im Kalender der App und lassen sich dort abhaken. To-dos ohne Frist findest du darunter gesammelt.
+
+Sie erscheinen auch in **Google Kalender**, ganztägig und mit ☐ vor dem Titel, passend zur Person oder im gemeinsamen Kalender. Wohin sie kommen, wählst du unter **Tags und Farben**. Geänderte Fristen und Löschen kommen dort an. Abgehakte bleiben mit ✓ stehen. Google erinnert daran nicht zusätzlich. Ändere To-dos immer in der App: Was du in Google Kalender änderst, kommt nicht zurück.
+
+Spiel die neue App auf allen Geräten ein. Ältere Fassungen zeigen diese To-dos sonst doppelt. Mit dem neuen `Code.gs` (Abschnitt 1, „Neue Fassung einspielen“) stehen sie auch in der Morgenmail und bei Claude nicht doppelt und gelten in Google nicht als belegte Zeit.
 
 ### Termine aus Cozi oder einem anderen Kalender
 
@@ -251,7 +300,7 @@ Das geht am Computer mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
 
 Die App legt Unterordner an, zum Beispiel Geld, Steuer, Arbeit, Auto, Inventar, Gesundheit, Kalender und Listen. Darin liegen Tabellen (`.csv`, öffnen sich in Excel) und lesbare Textdateien, getrennt nach dir, der anderen Person und gemeinsam. Im Ordner **Sicherung** liegen die Dateien, aus denen du Verlorenes zurückholen kannst.
 
-**Private Angaben freigeben:** Schlaf, Tagesprotokoll, Rauchfrei, Reaktionstest, Zyklus, private Jubiläen und genaue Arbeitsorte liegen nur auf dem Handy. Damit sie am Computer ankommen, tippst du einmal **auf deinem Handy** unter **Mehr**, **Sicherung** auf **Für meinen Computer**. Sie werden verschlüsselt übertragen. Jede Person entscheidet das auf ihrem eigenen Gerät.
+**Private Angaben freigeben:** Schlaf, Tagesprotokoll, Sport, Körperdaten, Rauchfrei, Reaktionstest, Zyklus, private Jubiläen und genaue Arbeitsorte liegen nur auf dem Handy. Damit sie am Computer ankommen, tippst du einmal **auf deinem Handy** unter **Mehr**, **Sicherung** auf **Für meinen Computer**. Sie werden verschlüsselt übertragen. Jede Person entscheidet das auf ihrem eigenen Gerät. Hattest du schon vor Version 1.21 für die ganze Familie freigegeben, sind **Sport und Körperdaten** und **Sportstrecken** dort zunächst aus.
 
 **Tonaufnahmen:** auf dem Handy unter **Mehr**, **Sicherung**, **Tonaufnahmen sichern**. Alle Aufnahmen kommen in eine ZIP-Datei, nach Nächten geordnet und überall abspielbar. Wähle als Ort OneDrive, falls dein Handy es anbietet. Sonst speichere sie unter Downloads und lade sie in der OneDrive-App hoch. Beim nächsten Mal genügt **Nur neue sichern**.
 
@@ -291,9 +340,10 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 
 | Daten | Ort |
 |---|---|
-| Termine | euer Google Kalender |
+| Termine und To-dos mit Frist | euer Google Kalender |
+| Tags und Farben | Google-Tabelle „Familie – Daten“. Was ausgeblendet ist, merkt sich jedes Gerät selbst |
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
-| Zyklus, Schlaf, Schritte, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
+| Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
@@ -316,4 +366,5 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 - **Zyklus-Hinweise** sind Rechnungen aus früheren Zyklen, keine Diagnose und keine Verhütung.
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
 - **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
+- **Sport:** Strecke und Tempo kommen vom GPS und schwanken zwischen Häusern und im Wald. Höhenmeter misst die App über den Luftdruck, wenn das Handy einen Sensor dafür hat, sonst grob über GPS. Kleine Wellen zählen nicht mit. Kalorien sind aus Sportart, Tempo, Dauer und Gewicht geschätzt und enthalten den Ruheumsatz. Sie können leicht um ein Viertel danebenliegen. Grundlage ist das [Compendium of Physical Activities 2024](https://pacompendium.com/).
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.
