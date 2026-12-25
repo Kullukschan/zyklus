@@ -45,7 +45,7 @@ import XCTest
             return { setup: Object.keys(p(FamNative.setup)).sort().join(), sleep: p(FamNative.sleepState).running, nights: Array.isArray(p(FamNative.nights)),
                      night: p(() => FamNative.night("12345678")).length, geo: p(FamNative.geoState).on, events: p(FamNative.geoEvents).length, off: FamNative.alarm(0, 0), leer: FamNative.night("../../x") };
             """) as? [String: Any] ?? [:]
-        XCTAssertEqual(r["setup"] as? String, "alarm,mic,notif")
+        XCTAssertEqual(r["setup"] as? String, "alarm,loc,mic,notif")
         XCTAssertEqual(r["sleep"] as? Bool, false)
         XCTAssertEqual(r["nights"] as? Bool, true)
         XCTAssertEqual(r["night"] as? Int, 0)
@@ -223,6 +223,54 @@ import XCTest
         XCTAssertNil(d.range(of: Data("..".utf8)))
         XCTAssertTrue(fm.fileExists(atPath: Nights.clip(id, "1700000001000.wav")!.path), "Die Aufnahme selbst bleibt")
         XCTAssertNil(Clips.pack("Leer.zip", "[]"))
+    }
+
+    /// Sport über die Schnittstelle der Oberfläche aufzeichnen: Der Simulator fährt dabei eine Strecke ab
+    func testSport() async throws {
+        try XCTSkipUnless(Ride.shared.precise, "Der Simulator hat den Standort nicht erlaubt")
+        let r = try await js("""
+            const p = f => JSON.parse(f()), st = () => p(FamNative.sportState), rest = ms => new Promise(r => setTimeout(r, ms)), out = {};
+            FamNative.sportStop(); FamNative.sportClear(); out.leer = JSON.stringify(st());
+            FamNative.sportStart("rad"); const id = st().id, L = i => p(() => FamNative.sportPoints(id, i));
+            for (let i = 0; i < 60 && L(0).length < 3; i++) await rest(500);
+            out.kind = st().kind; out.running = st().running; out.n = L(0).length; out.line = L(0)[0] || ""; out.teil = L(1).length < L(0).length || L(0).length === 0;
+            FamNative.sportPause(true); out.paused = st().paused; const n = L(0).length; await rest(2500); out.still = L(0).length === n; out.p = L(0).pop();
+            FamNative.sportPause(false); out.r = L(n)[0]; FamNative.sportStop(); out.ended = st().ended && !st().running;
+            FamNative.sportClear(); FamNative.sportDelete(id); out.weg = L(0).length; return out;
+            """) as? [String: Any] ?? [:]
+        print("GEPRÜFT: Sport, \(r["n"] ?? 0) Punkte, der erste: \(r["line"] ?? "")")
+        XCTAssertEqual(r["leer"] as? String, "{}")
+        XCTAssertEqual(r["kind"] as? String, "rad")
+        for k in ["running", "teil", "paused", "still", "ended"] { XCTAssertEqual(r[k] as? Bool, true, k) }
+        XCTAssertGreaterThanOrEqual(r["n"] as? Int ?? 0, 3)
+        XCTAssertEqual((r["p"] as? String)?.hasPrefix("P,"), true)
+        XCTAssertEqual((r["r"] as? String)?.hasPrefix("R,"), true)
+        XCTAssertEqual(r["weg"] as? Int, 0)
+    }
+
+    /// Geteilte Dateien: annehmen, über die Oberfläche lesen, wegräumen
+    func testGeteilt() async throws {
+        Shared.clear()
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("Bon.txt")
+        try Data("Milch 1,29".utf8).write(to: u)
+        defer { try? FileManager.default.removeItem(at: u); Shared.clear() }
+        let l = try await js("return JSON.parse(FamNative.sharedList()).length") as? Int
+        XCTAssertEqual(l, 0)
+        Shared.take(u)
+        // Hat die Oberfläche die Datei schon selbst abgeholt, ist die Liste wieder leer
+        let r = try await js("""
+            const a = JSON.parse(FamNative.sharedList()); if (!a.length) return "abgeholt";
+            const t = await (await fetch("/native/shared/" + a[0].i)).text(); FamNative.sharedClear(); return [a[0].n, a[0].t, t, JSON.parse(FamNative.sharedList()).length].join("|");
+            """) as? String ?? ""
+        print("GEPRÜFT: Geteilte Datei: \(r)")
+        XCTAssertTrue(["abgeholt", "Bon.txt|text/plain|Milch 1,29|0"].contains(r), r)
+        XCTAssertNil(Shared.file("../x"))
+    }
+
+    /// Der Simulator kann nicht sprechen. Geprüft wird, was die Oberfläche zur Auswahl braucht.
+    func testZuhoeren() async throws {
+        let r = try await js("const i = JSON.parse(FamNative.listenInfo()); FamNative.listenStop(); return [i.who, typeof i.local, typeof i.net, i.load].join()") as? String
+        XCTAssertEqual(r, "Apple,boolean,boolean,false")
     }
 
     func testAufnahmeAbspielen() async throws {

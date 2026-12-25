@@ -38,7 +38,11 @@ import SwiftUI
     }
     func test() async -> Bool {
         guard await authorize() else { return false }
-        return await add(Date().addingTimeInterval(10), title: "Probewecker", snooze: "1 Minute schlummern") != nil
+        var s = 10.0
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-spaet") { s = 45 } // nur für den Test auf langsamen Macs
+        #endif
+        return await add(Date().addingTimeInterval(s), title: "Probewecker", snooze: "1 Minute schlummern") != nil
     }
     func snooze(_ id: UUID) async {
         if store.string(forKey: "wakeId") == id.uuidString { _ = await set((Date().timeIntervalSince1970 + 9 * 60) * 1000) }

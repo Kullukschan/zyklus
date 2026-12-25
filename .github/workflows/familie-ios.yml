@@ -1,6 +1,8 @@
 name: Familie iPhone, Test
 on:
   push:
+    # Nur hier, sonst läuft derselbe lange Test für jede Änderung doppelt. Von Hand geht er auf jedem Branch
+    branches: [main, "claude/project-thread-pqpz3q"]
     paths: ["familie/**", "!familie/android/**", "!familie/server/**", "!**.md", "model.js", "qrcode.js", ".github/workflows/familie-ios.yml"]
   workflow_dispatch:
 permissions:
@@ -35,9 +37,15 @@ jobs:
           set -o pipefail
           testen() { xcodebuild test-without-building -project Familie.xcodeproj -scheme Familie -destination "id=$SIM" -derivedDataPath build -testLanguage de -testRegion DE "$@" 2>&1 | tee -a test.log | grep -E 'error:|passed|failed|TEST|GEPRÜFT'; }
           ok=0
+          # Standort erlauben und eine Strecke abfahren, damit sich das Aufzeichnen von Sport prüfen lässt
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Familie.app
+          xcrun simctl privacy "$SIM" grant location de.didi.familie || true
+          xcrun simctl location "$SIM" start --speed=6 --interval=1 52.5163,13.3777 52.5145,13.3501 52.5125,13.3218 || true
           testen -only-testing:FamilieTests -resultBundlePath build/Logik.xcresult || ok=1
           # Neu installieren, damit die Bedienung wie beim ersten Start ohne Erlaubnisse beginnt
           xcrun simctl uninstall "$SIM" de.didi.familie || true
+          # Die Fahrt beenden, sie bremst sonst den Simulator
+          xcrun simctl location "$SIM" clear || true
           testen -only-testing:FamilieUITests -resultBundlePath build/Ergebnis.xcresult || ok=1
           exit $ok
       - name: Fassung für echte iPhones bauen
