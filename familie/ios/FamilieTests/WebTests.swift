@@ -10,8 +10,13 @@ import XCTest
     private func js(_ s: String, _ a: [String: Any] = [:]) async throws -> Any? { try await web.callAsyncJavaScript(s, arguments: a, in: nil, contentWorld: .page) }
 
     override func setUp() async throws {
+        // Auf langsamen Macs startet iOS den Grafikprozess manchmal neu. Bis er wieder da ist, bleiben Zeichenflächen leer.
+        let ready = """
+            if (document.readyState !== "complete" || !window.HEALTH) return false;
+            const c = document.createElement("canvas"); c.width = c.height = 8; c.getContext("2d").fillRect(0, 0, 8, 8); return await new Promise(r => c.toBlob(b => r(!!b)));
+            """
         for _ in 0..<450 {
-            if WebScreen.shared.isViewLoaded, let ok = try? await js("return document.readyState === 'complete' && !!window.HEALTH") as? Bool, ok { return }
+            if WebScreen.shared.isViewLoaded, let ok = try? await js(ready) as? Bool, ok { return }
             try await Task.sleep(for: .milliseconds(200))
         }
         XCTFail("Die Oberfläche wurde nicht geladen")
@@ -189,14 +194,14 @@ import XCTest
         XCTAssertEqual(r["k"] as? String, "wecker")
     }
 
-    /// Vorlesen: Die Oberfläche braucht eine deutsche Stimme und muss das Ende erfahren
+    /// Vorlesen mit der Stimme des iPhones: Die Oberfläche erfährt das Ende
     func testVorlesen() async throws {
         let r = try await js("""
-            speechSynthesis.getVoices(); await new Promise(r => setTimeout(r, 1000)); const de = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)).length;
-            const end = await new Promise(ok => { const u = new SpeechSynthesisUtterance("Hallo"); u.lang = "de-DE"; u.onend = () => ok("Ende"); u.onerror = e => ok("Fehler " + e.error); window.__u = u; speechSynthesis.speak(u); setTimeout(() => ok("keine Antwort"), 20000); });
-            return de + " deutsche Stimmen, " + end;
+            const f = window.__onNative; const ende = new Promise(ok => { window.__onNative = (w, d) => { if (w !== "speech") return f(w, d); ok(d && d.msg || "Ende"); }; setTimeout(() => ok("keine Antwort"), 40000); });
+            FamNative.speak(JSON.stringify(["Hallo.", "Tschüss."])); const r = await ende; window.__onNative = f; FamNative.speakStop(); return r;
             """) as? String ?? "Fehler"
         print("GEPRÜFT: Vorlesen im Simulator: \(r)")
+        XCTAssertEqual(r, "Ende")
     }
 
     func testAufnahmeAbspielen() async throws {

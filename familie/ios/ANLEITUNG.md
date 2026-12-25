@@ -36,7 +36,7 @@ Der Schlüssel gibt Zugriff auf dein Entwicklerkonto. Trag ihn nur bei GitHub ei
 
 ## 3. Erste Nacht
 
-Unter **Mehr**, **Schlaf und Wecker** Wecker und Mikrofon erlauben. Dann **Probewecker in 10 Sekunden** antippen und den Bildschirm sperren.
+Unter **Mehr**, **Schlaf und Wecker** Wecker und Mikrofon erlauben. Dann **Probewecker in 10 Sekunden** antippen und den Bildschirm sperren. Tippe beim ersten Klingeln auf **1 Minute schlummern**. Klingelt es nach einer Minute nicht wieder, benutz das Schlummern nachts nicht und gib Bescheid: Im Simulator ließen sich die Knöpfe am Wecker nicht prüfen.
 
 - Der Wecker läuft über das iPhone selbst. Er klingelt auch bei Stummschaltung, bei Fokus „Schlafen“ und wenn die App beendet wurde.
 - Lass die Mitteilungen der App normal erlaubt. Im Simulator klingelte der Probewecker nicht, solange sie auf „leise zustellen“ standen. Ob das auch gilt, wenn sie ganz aus sind, ist nicht geprüft.

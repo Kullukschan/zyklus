@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -60,6 +60,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "scan": scan()
         case "lens": return share(photo: text)
         case "print": printOut(a)
+        case "speak": Speaker.shared.say(text)
+        case "speakStop": Speaker.shared.stop()
         case "plant":
             if a.count > 2, let key = a[1] as? String, let jpg = (a[2] as? String).flatMap({ Data(base64Encoded: $0) }) { Task { screen.send("plant", await PlantNet.ask(text, key, jpg)) } }
             else { screen.send("plant", ["id": text, "err": true]) }

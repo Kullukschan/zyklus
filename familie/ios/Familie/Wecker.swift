@@ -29,7 +29,7 @@ import SwiftUI
             store.removeObject(forKey: "wake")
             return true
         }
-        guard await authorize(), let id = await add(Date(timeIntervalSince1970: at / 1000), title: "Guten Morgen", snooze: true) else { return false }
+        guard await authorize(), let id = await add(Date(timeIntervalSince1970: at / 1000), title: "Guten Morgen", snooze: "9 Minuten schlummern") else { return false }
         // Erst wenn der neue sicher steht, verschwindet der alte
         store.set(id.uuidString, forKey: "wakeId")
         store.set(at, forKey: "wake")
@@ -38,10 +38,11 @@ import SwiftUI
     }
     func test() async -> Bool {
         guard await authorize() else { return false }
-        return await add(Date().addingTimeInterval(10), title: "Probewecker", snooze: false) != nil
+        return await add(Date().addingTimeInterval(10), title: "Probewecker", snooze: "1 Minute schlummern") != nil
     }
     func snooze(_ id: UUID) async {
-        _ = await set((Date().timeIntervalSince1970 + 9 * 60) * 1000)
+        if store.string(forKey: "wakeId") == id.uuidString { _ = await set((Date().timeIntervalSince1970 + 9 * 60) * 1000) }
+        else { _ = await add(Date().addingTimeInterval(60), title: "Probewecker", snooze: "1 Minute schlummern") } // der gestellte Wecker bleibt
         remove(id)
     }
     func remove(_ id: UUID) {
@@ -49,15 +50,15 @@ import SwiftUI
         try? m.cancel(id: id)
     }
 
-    private func add(_ date: Date, title: LocalizedStringResource, snooze: Bool) async -> UUID? {
+    private func add(_ date: Date, title: LocalizedStringResource, snooze: LocalizedStringResource) async -> UUID? {
         let id = UUID()
         let alert = AlarmPresentation.Alert(title: title,
             stopButton: AlarmButton(text: "Ausschalten", textColor: .white, systemImageName: "stop.fill"),
-            secondaryButton: snooze ? AlarmButton(text: "9 Minuten schlummern", textColor: .white, systemImageName: "zzz") : nil,
-            secondaryButtonBehavior: snooze ? .custom : nil)
+            secondaryButton: AlarmButton(text: snooze, textColor: .white, systemImageName: "zzz"),
+            secondaryButtonBehavior: .custom)
         let look = AlarmAttributes<Info>(presentation: AlarmPresentation(alert: alert), metadata: Info(), tintColor: Color(red: 1, green: 0.416, blue: 0.239))
         let conf = AlarmManager.AlarmConfiguration<Info>.alarm(schedule: .fixed(date), attributes: look,
-            stopIntent: WeckerAus(id: id.uuidString), secondaryIntent: snooze ? Schlummern(id: id.uuidString) : nil, sound: .default)
+            stopIntent: WeckerAus(id: id.uuidString), secondaryIntent: Schlummern(id: id.uuidString), sound: .default)
         do { _ = try await m.schedule(id: id, configuration: conf); return id } catch { return nil }
     }
 }
@@ -79,7 +80,7 @@ struct WeckerAus: LiveActivityIntent {
     }
 }
 struct Schlummern: LiveActivityIntent {
-    static let title: LocalizedStringResource = "9 Minuten schlummern"
+    static let title: LocalizedStringResource = "Schlummern"
     static let isDiscoverable = false
     @Parameter(title: "Wecker") var id: String
     init() { }
