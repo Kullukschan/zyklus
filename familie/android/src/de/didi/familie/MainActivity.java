@@ -37,8 +37,8 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11;
-    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv; private android.webkit.PermissionRequest cam;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12;
+    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv, clips; private android.webkit.PermissionRequest cam;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { visible = false; if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { if (live == this) live = null; if (speaker != null) speaker.close(); drop(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
-    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_SAVE) { store(r == RESULT_OK && d != null ? d.getData() : null); return; } if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
+    @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_SAVE) { store(r == RESULT_OK && d != null ? d.getData() : null); return; } if (q == REQ_ZIP) { zip(r == RESULT_OK && d != null ? d.getData() : null); return; } if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
         Uri[] u = null;
         if (r == RESULT_OK && q == REQ_PHOTO) { if (PhotoProvider.file(this).length() > 0) u = new Uri[]{PhotoProvider.URI}; }
         else if (r == RESULT_OK && d != null && d.getClipData() != null) { android.content.ClipData c = d.getClipData(); u = new Uri[c.getItemCount()]; for (int i = 0; i < u.length; i++) u[i] = c.getItemAt(i).getUri(); }
@@ -147,6 +147,25 @@ public class MainActivity extends Activity {
     private void store(Uri u) {
         String t = csv; csv = null; if (u == null) return;
         try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { if (t == null) throw new java.io.IOException(); o.write(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)); msg("file", "Gespeichert"); } catch (Exception e) { msg("file", "Die Datei ließ sich nicht speichern. Versuch es bitte noch einmal."); }
+    }
+    /** Tonaufnahmen als ZIP an den gewählten Ort schreiben, damit sie sich zum Beispiel in OneDrive ablegen lassen. Im Hintergrund, weil es viele sein können. */
+    private void zip(Uri u) {
+        String t = clips; clips = null; if (u == null) return; if (t == null) { msg("file", "Das Speichern wurde unterbrochen. Versuch es bitte noch einmal."); return; }
+        js("clips", null); android.content.Context c = getApplicationContext();
+        new Thread(() -> {
+            int n = 0; long last = 0; boolean ok = false;
+            try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(c.getContentResolver().openOutputStream(u), 1 << 16))) {
+                z.setLevel(1); org.json.JSONArray a = new org.json.JSONArray(t); byte[] b = new byte[1 << 16]; java.util.Set<String> used = new java.util.HashSet<>();
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject x = a.getJSONObject(i); File d = Nights.dir(c, x.optString("id")); String f = x.optString("f"); if (d == null || !f.matches("\\d+\\.wav")) continue;
+                    File w = new File(d, f); if (!w.exists()) continue; String name = x.optString("n").replaceAll("[^\\p{L}\\p{N} ._()/-]", "").replace("..", ""); if (name.isEmpty() || !used.add(name)) name = d.getName() + "/" + f;
+                    z.putNextEntry(new java.util.zip.ZipEntry(name)); try (InputStream in = new FileInputStream(w)) { int k; while ((k = in.read(b)) > 0) z.write(b, 0, k); } z.closeEntry(); n++; last = Math.max(last, Long.parseLong(f.replace(".wav", "")));
+                }
+                ok = n > 0;
+            } catch (Exception e) { ok = false; }
+            if (!ok) try { android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), u); } catch (Exception ignored) { }
+            try { js("clips", new JSONObject().put("ok", ok).put("n", n).put("last", last)); } catch (Exception ignored) { }
+        }).start();
     }
     private void begin() {
         JSONObject o = pending; pending = null; if (o == null) return;
@@ -208,6 +227,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void geoOff() { Places.off(MainActivity.this); }
         @JavascriptInterface public void geoRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_GEO, l.toArray(new String[0]))) geo2(true); }); }
         @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(name.endsWith(".json") ? "application/json" : "text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
+        @JavascriptInterface public void saveClips(String name, String list) { runOnUiThread(() -> { clips = list; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), REQ_ZIP); } catch (Exception e) { clips = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
         @JavascriptInterface public boolean scanReady() { return Scans.installed(MainActivity.this); }
         @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
         @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }
