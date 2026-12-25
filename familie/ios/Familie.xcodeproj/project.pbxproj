@@ -1,0 +1,170 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		FA000000000000000000000A = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Familie.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA000000000000000000000B = {isa = PBXFileSystemSynchronizedRootGroup; path = Familie; sourceTree = "<group>"; };
+		FA000000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA000000000000000000000D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA000000000000000000000E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA000000000000000000000F = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Gemeinsame Oberfläche kopieren"; outputPaths = (); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "\"$SRCROOT/scripts/web.sh\"\n"; };
+		FA0000000000000000000010 /* Familie */ = {isa = PBXNativeTarget; buildConfigurationList = FA0000000000000000000012; buildPhases = (FA000000000000000000000C, FA000000000000000000000D, FA000000000000000000000E, FA000000000000000000000F); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (FA000000000000000000000B); name = Familie; productName = Familie; productReference = FA000000000000000000000A; productType = "com.apple.product-type.application"; };
+		FA0000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Familie.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = de.didi.familie;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		FA0000000000000000000064 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Familie.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = de.didi.familie;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		FA0000000000000000000012 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (FA0000000000000000000013, FA0000000000000000000064);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FA0000000000000000000014 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FamilieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA0000000000000000000015 = {isa = PBXFileSystemSynchronizedRootGroup; path = FamilieTests; sourceTree = "<group>"; };
+		FA0000000000000000000016 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA0000000000000000000017 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA0000000000000000000018 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA0000000000000000000019 = {isa = PBXContainerItemProxy; containerPortal = FA0000000000000000000001; proxyType = 1; remoteGlobalIDString = FA0000000000000000000010; remoteInfo = Familie; };
+		FA000000000000000000001B = {isa = PBXTargetDependency; target = FA0000000000000000000010; targetProxy = FA0000000000000000000019; };
+		FA000000000000000000001A /* FamilieTests */ = {isa = PBXNativeTarget; buildConfigurationList = FA000000000000000000001C; buildPhases = (FA0000000000000000000016, FA0000000000000000000017, FA0000000000000000000018); buildRules = (); dependencies = (FA000000000000000000001B); fileSystemSynchronizedGroups = (FA0000000000000000000015); name = FamilieTests; productName = FamilieTests; productReference = FA0000000000000000000014; productType = "com.apple.product-type.bundle.unit-test"; };
+		FA000000000000000000001D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = de.didi.familie.tests;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Familie.app/Familie";
+			};
+			name = Debug;
+		};
+		FA000000000000000000006E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = de.didi.familie.tests;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Familie.app/Familie";
+			};
+			name = Release;
+		};
+		FA000000000000000000001C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (FA000000000000000000001D, FA000000000000000000006E);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FA000000000000000000001E = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FamilieUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA000000000000000000001F = {isa = PBXFileSystemSynchronizedRootGroup; path = FamilieUITests; sourceTree = "<group>"; };
+		FA0000000000000000000020 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA0000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA0000000000000000000022 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FA0000000000000000000023 = {isa = PBXContainerItemProxy; containerPortal = FA0000000000000000000001; proxyType = 1; remoteGlobalIDString = FA0000000000000000000010; remoteInfo = Familie; };
+		FA0000000000000000000025 = {isa = PBXTargetDependency; target = FA0000000000000000000010; targetProxy = FA0000000000000000000023; };
+		FA0000000000000000000024 /* FamilieUITests */ = {isa = PBXNativeTarget; buildConfigurationList = FA0000000000000000000026; buildPhases = (FA0000000000000000000020, FA0000000000000000000021, FA0000000000000000000022); buildRules = (); dependencies = (FA0000000000000000000025); fileSystemSynchronizedGroups = (FA000000000000000000001F); name = FamilieUITests; productName = FamilieUITests; productReference = FA000000000000000000001E; productType = "com.apple.product-type.bundle.ui-testing"; };
+		FA0000000000000000000027 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = de.didi.familie.uitests;
+				TEST_TARGET_NAME = Familie;
+			};
+			name = Debug;
+		};
+		FA0000000000000000000078 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = de.didi.familie.uitests;
+				TEST_TARGET_NAME = Familie;
+			};
+			name = Release;
+		};
+		FA0000000000000000000026 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (FA0000000000000000000027, FA0000000000000000000078);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FA0000000000000000000002 = {isa = PBXGroup; children = (FA000000000000000000000B, FA0000000000000000000015, FA000000000000000000001F, FA0000000000000000000003); sourceTree = "<group>"; };
+		FA0000000000000000000003 = {isa = PBXGroup; children = (FA000000000000000000000A, FA0000000000000000000014, FA000000000000000000001E); name = Products; sourceTree = "<group>"; };
+		FA0000000000000000000004 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.19;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		FA0000000000000000000005 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.19;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FA0000000000000000000006 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (FA0000000000000000000004, FA0000000000000000000005);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FA0000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; TargetAttributes = {FA000000000000000000001A = {TestTargetID = FA0000000000000000000010; }; FA0000000000000000000024 = {TestTargetID = FA0000000000000000000010; }; }; }; buildConfigurationList = FA0000000000000000000006; developmentRegion = de; hasScannedForEncodings = 0; knownRegions = (de, Base); mainGroup = FA0000000000000000000002; preferredProjectObjectVersion = 77; productRefGroup = FA0000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (FA0000000000000000000010, FA000000000000000000001A, FA0000000000000000000024); };
+	};
+	rootObject = FA0000000000000000000001;
+}

@@ -132,6 +132,8 @@ textarea { min-height: 96px; resize: vertical; }
 .bars .now i { background: var(--acc); }
 .hyp { width: 100%; height: 110px; display: block; }
 .clock { font-size: 52px !important; font-weight: 700; text-align: center; min-height: 84px !important; font-variant-numeric: tabular-nums; }
+/* iPhone: Datums- und Zeitfelder halten sich sonst nicht an die Breite und ragen rechts hinaus */
+@supports (-webkit-touch-callout: none) { input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; } .clock::-webkit-date-and-time-value { text-align: center; } }
 .cyc { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .cyc button { border: 0; min-height: 44px; border-radius: 10px; background: var(--soft); }
 .cyc .out { opacity: .4; }

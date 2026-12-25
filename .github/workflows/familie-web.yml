@@ -1,0 +1,13 @@
+name: Familie, Test der Oberfläche
+on:
+  push:
+    paths: ["familie/*.js", "familie/server/**", "familie/test/**", "model.js", ".github/workflows/familie-web.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node familie/test/test.js
