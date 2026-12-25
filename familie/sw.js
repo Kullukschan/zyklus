@@ -1,9 +1,9 @@
 /* Offline-Fähigkeit: nur App-Dateien zwischenspeichern, keine Familiendaten. */
 // Die Modelle für Bild und Ton sind groß und ändern sich nur mit ihrem Dateinamen. Sie bleiben über neue Versionen der App hinweg liegen.
 var BIG = "bildmodell", MODEL = /\/(bild|ton)\/\1-\d+\.onnx$/;
-var CACHE = "familie-v19";
-var FILES = ["./", "index.html", "style.css", "logic.js", "demo.js", "zeichen.js", "app.js", "tags.js", "leute.js", "geld.js", "ocr.js", "vorrat.js", "beleg.js", "arbeit.js", "import.js", "kalimp.js", "produkt.js", "bild.js", "scan.js", "auto.js", "sicherung.js", "erinnern.js", "woche.js", "health.js", "nacht.js", "schlafimp.js", "sport.js", "fitimp.js", "wach.js", "frei.js", "geraete.js", "pflanzen.js", "etikett.js", "bons.js", "sprache.js", "start.js", "../model.js", "../qrcode.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
-self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
+var CACHE = "familie-1.27";
+var FILES = ["./", "index.html", "style.css", "logic.js", "demo.js", "zeichen.js", "app.js", "tags.js", "leute.js", "geld.js", "ocr.js", "vorrat.js", "beleg.js", "arbeit.js", "import.js", "kalimp.js", "produkt.js", "bild.js", "scan.js", "auto.js", "sicherung.js", "erinnern.js", "woche.js", "health.js", "nacht.js", "schlafimp.js", "sport.js", "fitimp.js", "wach.js", "frei.js", "geraete.js", "pflanzen.js", "etikett.js", "bons.js", "sprache.js", "version.js", "start.js", "../model.js", "../qrcode.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: "reload" }); })); })); self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^familie-/.test(k) && k !== CACHE; }).map(function (k) { return caches.delete(k); })); }));
   self.clients.claim();
@@ -22,8 +22,9 @@ self.addEventListener("fetch", function (e) {
     }));
     return;
   }
-  e.respondWith(fetch(e.request).then(function (r) {
-    if (r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
+  // „no-cache“ fragt immer beim Server nach. Sonst käme bis zu zehn Minuten lang noch die alte Version.
+  e.respondWith((/version\.js\?/.test(u.href) ? fetch(e.request) : fetch(e.request, { cache: e.request.cache === "reload" ? "reload" : "no-cache" })).then(function (r) {
+    if (r.ok && !u.search) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
     return r;
   }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match("index.html"); }); }));
 });

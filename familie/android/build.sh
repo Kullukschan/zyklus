@@ -5,10 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${SDK:?SDK fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-familie}; OUT=${OUT:-out}; WEB=../..; BT=$SDK/android-15; JAR=$SDK/android-35/android.jar
-CODE=${CODE:-27}; NAME=${NAME:-1.26}
+CODE=${CODE:-28}; NAME=${NAME:-$(sed -n 's/^const VERSION = { n: "\([0-9.]*\)".*/\1/p' ../version.js)}
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex,assets/web/familie}
 cp "$WEB"/{model.js,qrcode.js} "$OUT/assets/web/"
-cp ../{index.html,style.css,logic.js,demo.js,zeichen.js,app.js,leute.js,geld.js,ocr.js,vorrat.js,beleg.js,arbeit.js,import.js,kalimp.js,produkt.js,bild.js,scan.js,auto.js,sicherung.js,erinnern.js,woche.js,sport.js,fitimp.js,tags.js,health.js,nacht.js,schlafimp.js,wach.js,frei.js,geraete.js,pflanzen.js,etikett.js,bons.js,sprache.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
+cp ../{index.html,style.css,logic.js,demo.js,zeichen.js,app.js,leute.js,geld.js,ocr.js,vorrat.js,beleg.js,arbeit.js,import.js,kalimp.js,produkt.js,bild.js,scan.js,auto.js,sicherung.js,erinnern.js,woche.js,sport.js,fitimp.js,tags.js,health.js,nacht.js,schlafimp.js,wach.js,frei.js,geraete.js,pflanzen.js,etikett.js,bons.js,sprache.js,version.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
 cp -r ../ocr ../scan ../bild ../ton ../pdf "$OUT/assets/web/familie/"; rm "$OUT/assets/web/familie/bild/"{werkzeug.py,begriffe.txt,bild-1.onnx} # das Bildmodell lädt die App beim ersten Foto nach
 cp ../icon-512.png res/drawable/icon.png
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"

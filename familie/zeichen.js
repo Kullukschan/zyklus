@@ -28,6 +28,7 @@ const SYM = {
   claude: '<path d="M4 5h16v11.5h-8L7.5 20v-3.5H4zM8 9.5h8M8 12.5h5"/>',
   familie: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/>',
   google: '<rect x="3.5" y="5" width="11" height="14" rx="2"/><path d="M14.5 9H19a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 19 19h-4.5M8 16h2"/>',
+  version: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/>',
   sicherung: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM12 10.5v5M9.8 13.5l2.2 2.2 2.2-2.2"/>',
   hinweis: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
   arzt: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
@@ -55,7 +56,7 @@ const mini = k => `<span class="mi a-${areaOf(k)}">${svg(k)}</span>`;
 /** Überschrift eines Abschnitts */
 const sec = (k, t) => `<h2 class="sec">${badge(k)}${t}</h2>`;
 /** Reihenfolge und Gruppen auf „Mehr“ */
-const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["geld", "bons", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung"]]];
+const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["geld", "bons", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"]]];
 /** Symbol zu einem Hinweis oder einem Feld über dem Kalender */
 const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto" };
 const CHIPSYM = { shop: "einkauf", friend: "freunde", meal: "essen", todo: "todo", doc: "arzt", work: "arbeit", sport: "sport", bday: "geburtstag" };

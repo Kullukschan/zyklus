@@ -525,3 +525,10 @@ test("Digitale Bons: vorhandenen Ausgaben zuordnen, nichts doppelt", () => {
   A.equal(BEL.join([{ n: "Käse", c: 900 }], [{ n: "Käse", c: 900 }, { n: "Brot", c: 200 }]).length, 2);
   A.equal(BONT.plain("<style>x</style><table><tr><td>Milch</td><td>1,19&nbsp;&euro;</td></tr></table>").trim(), "Milch  1,19 €"); A.equal(BONT.lines([{ s: "1,19", x: 200, y: 50, w: 20 }, { s: "Milch", x: 10, y: 51, w: 30 }, { s: "LIDL", x: 90, y: 80, w: 30 }]), "LIDL\nMilch   1,19");
 });
+
+test("Version: überall dieselbe Nummer, Vergleich und Erkennen", () => {
+  const { VERSION, VER } = require("../version.js"), fs = require("fs"), f = p => fs.readFileSync(require("path").join(__dirname, "..", p), "utf8");
+  A.ok(f("sw.js").includes(`"familie-${VERSION.n}"`), "sw.js"); A.ok(f("android/src/de/didi/familie/Scans.java").includes("FamilienApp/" + VERSION.n + " "), "Scans.java"); A.deepEqual(VER.parse(f("version.js")), VERSION);
+  A.deepEqual([["1.10", "1.9"], ["1.27", "1.27"], ["1.27", "1.28"], ["2.0", "1.99"], ["1.27.1", "1.27"]].map(x => VER.newer(...x)), [true, false, false, true, true]); A.equal(VER.parse("<html>"), null);
+  const own = [...f("index.html").matchAll(/src="([^"]+\.js)\?v=([\d.]+)"/g)].map(m => { A.equal(m[2], VERSION.n); return m[1]; }); A.ok(own.length > 30); A.ok(f("index.html").includes(`style.css?v=${VERSION.n}"`)); own.forEach(x => { A.ok(f("sw.js").includes(`"${x}"`), "sw.js: " + x); if (!x.startsWith("../")) A.ok(f("android/build.sh").includes(x), "build.sh: " + x); });
+});

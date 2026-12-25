@@ -2,6 +2,14 @@
 
 Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweite Handy. Claude und die Schlafmessung kannst du später dazunehmen.
 
+## Welche Version läuft?
+
+Oben rechts steht auf jeder Seite die Version, zum Beispiel **Version 1.27**. Gibt es eine neuere, erscheint darunter ein farbiger Hinweis.
+
+- **Im Browser:** Tippe auf **Jetzt laden**. Eure Einträge bleiben erhalten.
+- **Android:** Installiere die neue `Familie.apk` über die vorhandene App. Lösch die alte vorher nicht.
+- **iPhone-App:** Sie zeigt ihre Version, einen Hinweis auf neuere gibt es dort nicht.
+
 ## Wegweiser: Farben und Symbole
 
 Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).

@@ -24,6 +24,8 @@ a { color: var(--link); }
 
 #top { background: var(--deep); color: var(--deepink); padding: calc(18px + env(safe-area-inset-top)) max(16px, calc(50vw - 340px)) 16px; }
 #top .sub { opacity: .85; font-size: 14px; margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#top #vn { margin-left: auto; text-decoration: none; }
+#top .newv { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--acc); color: var(--accink, #1c0d06); font-size: 15px; }
 #top .sub button { background: none; border: 0; text-decoration: underline; padding: 6px 0; font-size: 14px; }
 #top .seg { margin-top: 14px; }
 #view { max-width: 680px; margin: 0 auto; padding: 6px 16px 24px; }
