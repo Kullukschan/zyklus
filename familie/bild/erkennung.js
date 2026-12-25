@@ -4,10 +4,25 @@ importScripts("ort.js", "begriffe.js");
 (() => { // eigene Namen dürfen self.name und Ähnliches nicht überdecken, das liest ort.js
 const at = p => new URL(p, self.location.href).href, MEAN = [0.48145466, 0.4578275, 0.40821073], DEV = [0.26862954, 0.26130258, 0.27577711], DIM = 512;
 ort.env.wasm.numThreads = 1; ort.env.wasm.wasmPaths = { mjs: at("ort-wasm.js"), wasm: at("ort-wasm.wasm") };
+// In der Android-App fehlt das Modell, sonst wäre die Datei zu groß zum Herunterladen. Dort wird es beim ersten Mal geholt, geprüft und behalten.
+const FILE = "bild-1.onnx", SIZE = 27577914, HASH = "fd77298998ff951a724b1b078a4e6fa63c587f895f72f102e8c8b77ceff79890", SRC = ["https://kullukschan.github.io/zyklus/familie/bild/", "https://raw.githubusercontent.com/Kullukschan/zyklus/main/familie/bild/"].map(x => x + FILE);
+async function pull(url) {
+  const c = new AbortController(); let t = 0; const alive = () => { clearTimeout(t); t = setTimeout(() => c.abort(), 30000); }; alive();
+  try {
+    const r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" }); if (!r.ok) throw new Error("Netz"); const b = new Uint8Array(SIZE), rd = r.body.getReader(); let n = 0, last = -1;
+    for (; ;) { const { done, value } = await rd.read(); if (done) break; alive(); if (n + value.length > SIZE) throw new Error("Netz"); b.set(value, n); n += value.length; const p = Math.floor(n / SIZE * 100); if (p !== last) postMessage({ load: last = p }); }
+    if (n !== SIZE || [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map(x => x.toString(16).padStart(2, "0")).join("") !== HASH) throw new Error("Netz"); return b;
+  } finally { clearTimeout(t); }
+}
+async function fetchModel() {
+  const r = await fetch(at(FILE)).catch(() => null); if (r && r.ok) return new Uint8Array(await r.arrayBuffer());
+  const C = await caches.open("bildmodell"), old = await C.match(SRC[0]); if (old) return new Uint8Array(await old.arrayBuffer());
+  for (const u of SRC) try { const b = await pull(u); try { for (const k of await C.keys()) if (/\/bild-\d+\.onnx$/.test(k.url)) await C.delete(k); await C.put(SRC[0], new Response(b)); } catch (e) { /* kein Platz: nächstes Mal neu laden */ } return b; } catch (e) { /* nächste Quelle */ }
+  throw new Error("Netz");
+}
 let model = null;
 const load = () => model = model || (async () => {
-  const r = await fetch(at("bild-1.onnx")); if (!r.ok) throw new Error("Modell fehlt");
-  const s = await ort.InferenceSession.create(new Uint8Array(await r.arrayBuffer()), { executionProviders: ["wasm"] });
+  const s = await ort.InferenceSession.create(await fetchModel(), { executionProviders: ["wasm"] });
   const b = atob(BEGRIFFE.vec), v = new Float32Array(b.length);
   for (let i = 0; i < b.length; i += DIM) { let n = 0; for (let j = 0; j < DIM; j++) { const x = b.charCodeAt(i + j) << 24 >> 24; v[i + j] = x; n += x * x; } n = Math.sqrt(n); for (let j = 0; j < DIM; j++) v[i + j] /= n; }
   return { s, v };
