@@ -44,6 +44,8 @@ jobs:
           testen -only-testing:FamilieTests -resultBundlePath build/Logik.xcresult || ok=1
           # Neu installieren, damit die Bedienung wie beim ersten Start ohne Erlaubnisse beginnt
           xcrun simctl uninstall "$SIM" de.didi.familie || true
+          # Die Fahrt beenden, sie bremst sonst den Simulator
+          xcrun simctl location "$SIM" clear || true
           testen -only-testing:FamilieUITests -resultBundlePath build/Ergebnis.xcresult || ok=1
           exit $ok
       - name: Fassung für echte iPhones bauen
