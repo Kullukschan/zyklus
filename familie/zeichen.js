@@ -51,7 +51,7 @@ const mini = k => `<span class="mi a-${areaOf(k)}">${svg(k)}</span>`;
 /** Überschrift eines Abschnitts */
 const sec = (k, t) => `<h2 class="sec">${badge(k)}${t}</h2>`;
 /** Reihenfolge und Gruppen auf „Mehr“ */
-const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "jubel"]], ["Geld und Arbeit", ["geld", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "claude", "sicherung"]]];
+const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "jubel"]], ["Geld und Arbeit", ["geld", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "claude", "sicherung"]]];
 /** Symbol zu einem Hinweis oder einem Feld über dem Kalender */
 const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto" };
 const CHIPSYM = { shop: "einkauf", friend: "freunde", meal: "essen", todo: "todo", doc: "arzt", work: "arbeit", sport: "sport", bday: "geburtstag" };

@@ -71,6 +71,31 @@ Unter **Mehr**, **Rückblick** blätterst du durch Wochen, Monate, Quartale, Hal
 
 Übernommen werden Zeiten, Schlafdauer, Schlafwert, Einschlafdauer, Schnarchen, Husten und Notizen, dazu Phasen, falls die Datei sie enthält, auf Wunsch auch Schritte. Einträge ohne gemessenen Schlaf bleiben weg. Was sich mit vorhandenem Schlaf überschneidet, lässt die App aus. Den Verlauf einer Nacht und die Tonaufnahmen enthält die Datei nicht. Im selben Fenster machst du einen Import **rückgängig**. **Importiere auf dem Handy, nicht am Computer:** Die Daten bleiben auf dem Gerät, auf dem du importierst.
 
+### Sport aufzeichnen
+
+1. **Mehr**, **Sport**: wähle Radfahren, E-Bike, Laufen, Gehen oder Wandern.
+2. Arbeite beim ersten Mal die Liste **Damit es bei ausgeschaltetem Bildschirm läuft** ab: genauer Standort, Benachrichtigungen, Akku ohne Einschränkungen, Autostart.
+3. **Starten**. Du siehst Tempo, Strecke, Zeit, Durchschnitt, Höchstwert, Höhenmeter bergauf und bergab und geschätzte Kalorien. Das Handy kann in die Tasche. Pause und Beenden gehen auch über die Benachrichtigung.
+
+Mach vor der ersten langen Tour eine kurze Probe mit ausgeschaltetem Bildschirm. Wird eine Aufzeichnung unterbrochen, kannst du sie fortsetzen oder speichern. Danach siehst du Strecke und Höhenprofil, noch ohne Karte. **Als GPX speichern** gibt dir eine Datei für Karten-Apps. Sie enthält deinen genauen Weg, oft auch deine Wohnadresse.
+
+Sport ohne Aufzeichnung trägst du mit **Sport nachtragen** ein. Im Rückblick stehen Sportzeit und Strecke, und im Tagesprotokoll zählt der Tag als Sporttag. Gehen zählt dort nicht von selbst.
+
+**Kalorien:** Trage unter **Körperdaten** dein Gewicht ein. Größe, Geburtsjahr und Geschlecht sind freiwillig.
+
+Im Browser und auf dem iPhone misst die App nur, solange die Seite offen und der Bildschirm an ist.
+
+### Daten aus Google Fit
+
+1. Öffne <https://takeout.google.com>, tippe auf **Auswahl aufheben** und hake nur **Google Fit** an (heißt eventuell nur „Fit“).
+2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacken musst du ihn nicht.
+3. In der Familien-App: **Mehr**, **Sport**, **Aus Google Fit importieren** und die ZIP-Datei auswählen. Besteht der Export aus mehreren Dateien, wähle alle zusammen.
+4. Vorschau prüfen und eintragen. Im selben Fenster machst du einen Import **rückgängig**.
+
+Übernommen werden Schritte je Tag, Aktivitäten und Gewicht. Tage, an denen schon Schritte stehen, bleiben unverändert. Aktivitäten, die sich mit vorhandenen überschneiden, lässt die App aus. Schlaf, Puls, Kardiopunkte und genaue Strecken übernimmt sie nicht. Bewahre die ZIP-Datei deshalb auf.
+
+**Neue Daten** kommen über Health Connect: Schalte in Google Fit „Mit Health Connect synchronisieren“ ein und tippe unter **Sport** auf **Aus Health Connect übernehmen** (ab Android 14). Google will Fit durch „Google Health“ ersetzen. Hol den Export deshalb lieber bald.
+
 ### Reaktionstest
 
 Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Nacht auch auf **Heute**. Zuerst siehst du, welches Bild in welcher Farbe zählt. Danach erscheinen auf dem ganzen Bildschirm drei bis fünf Bilder in wechselnder Größe und Lage, darunter dasselbe Bild in der falschen Farbe. Tippe nur das richtige an. In einem Teil der zehn Runden fehlt es, dann tippst du nichts an. Die App merkt sich Tempo und Fehler. Ergebnisse der früheren, einfacheren Fassung zählen nicht in den neuen Verlauf.
@@ -251,7 +276,7 @@ Das geht am Computer mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
 
 Die App legt Unterordner an, zum Beispiel Geld, Steuer, Arbeit, Auto, Inventar, Gesundheit, Kalender und Listen. Darin liegen Tabellen (`.csv`, öffnen sich in Excel) und lesbare Textdateien, getrennt nach dir, der anderen Person und gemeinsam. Im Ordner **Sicherung** liegen die Dateien, aus denen du Verlorenes zurückholen kannst.
 
-**Private Angaben freigeben:** Schlaf, Tagesprotokoll, Rauchfrei, Reaktionstest, Zyklus, private Jubiläen und genaue Arbeitsorte liegen nur auf dem Handy. Damit sie am Computer ankommen, tippst du einmal **auf deinem Handy** unter **Mehr**, **Sicherung** auf **Für meinen Computer**. Sie werden verschlüsselt übertragen. Jede Person entscheidet das auf ihrem eigenen Gerät.
+**Private Angaben freigeben:** Schlaf, Tagesprotokoll, Sport, Körperdaten, Rauchfrei, Reaktionstest, Zyklus, private Jubiläen und genaue Arbeitsorte liegen nur auf dem Handy. Damit sie am Computer ankommen, tippst du einmal **auf deinem Handy** unter **Mehr**, **Sicherung** auf **Für meinen Computer**. Sie werden verschlüsselt übertragen. Jede Person entscheidet das auf ihrem eigenen Gerät. Hattest du schon vor Version 1.21 für die ganze Familie freigegeben, sind **Sport und Körperdaten** und **Sportstrecken** dort zunächst aus.
 
 **Tonaufnahmen:** auf dem Handy unter **Mehr**, **Sicherung**, **Tonaufnahmen sichern**. Alle Aufnahmen kommen in eine ZIP-Datei, nach Nächten geordnet und überall abspielbar. Wähle als Ort OneDrive, falls dein Handy es anbietet. Sonst speichere sie unter Downloads und lade sie in der OneDrive-App hoch. Beim nächsten Mal genügt **Nur neue sichern**.
 
@@ -293,7 +318,7 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 |---|---|
 | Termine | euer Google Kalender |
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
-| Zyklus, Schlaf, Schritte, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
+| Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
@@ -316,4 +341,5 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 - **Zyklus-Hinweise** sind Rechnungen aus früheren Zyklen, keine Diagnose und keine Verhütung.
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
 - **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
+- **Sport:** Strecke und Tempo kommen vom GPS und schwanken zwischen Häusern und im Wald. Höhenmeter misst die App über den Luftdruck, wenn das Handy einen Sensor dafür hat, sonst grob über GPS. Kleine Wellen zählen nicht mit. Kalorien sind aus Sportart, Tempo, Dauer und Gewicht geschätzt und enthalten den Ruheumsatz. Sie können leicht um ein Viertel danebenliegen. Grundlage ist das [Compendium of Physical Activities 2024](https://pacompendium.com/).
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.
