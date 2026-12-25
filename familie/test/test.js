@@ -490,3 +490,38 @@ test("To-dos in Google Kalender: anlegen, ändern, abhaken, löschen, ohne Doppe
   A.equal(TGT.mirror({ id: "a1", title: "x", due: "2027-01-01", done: true }, P, "", true), null); A.match(TGT.gid("Zufall_ä-1", 3), /^famtd3v[a-v0-9]{8,64}$/);
   A.ok(TGT.own({ id: "famtd0v123", t: "x" })); A.ok(TGT.own({ t: "☐ Paket" })); A.ok(!TGT.own({ id: "abc", t: "☐ Paket" }));
 });
+
+const SPR = require("../sprache.js");
+test("Sprachknopf: Zahlwörter und Uhrzeiten", () => {
+  A.deepEqual(["dreißig", "einundzwanzig", "dreihundertfünfundzwanzig", "tausendzweihundert", "zwei", "Schule", "Hund", "Wunder"].map(SPR.word), [30, 21, 325, 1200, 2, null, null, null]);
+  const o = { today: "2026-12-25" }, t = s => { const w = SPR.when(s, o); return [w.d || "", w.t1 || "", w.t2 || "", w.rest]; };
+  A.deepEqual(t("Arzt am Dienstag um halb vier"), ["2026-12-29", "15:30", "", "Arzt"]); A.deepEqual(t("Elternabend am dritten Februar von 19 bis 21 Uhr"), ["2027-02-03", "19:00", "21:00", "Elternabend"]); A.deepEqual(t("Kurs am ersten März 8.30 Uhr"), ["2027-03-01", "08:30", "", "Kurs"]);
+  A.deepEqual(t("Bus viertel vor acht morgen früh"), ["2026-12-26", "07:45", "", "Bus"]); A.deepEqual(t("Chor morgen Abend um acht"), ["2026-12-26", "20:00", "", "Chor"]); A.deepEqual(t("Flug 31.12. 6:15 Uhr"), ["2026-12-31", "06:15", "", "Flug"]); A.deepEqual(t("Drei Fragezeichen Kino in zwei Wochen"), ["2027-01-08", "", "", "Drei Fragezeichen Kino"]);
+  A.equal(SPR.when("x 31.2.", o).bad, true); A.equal(SPR.when("Montag", { today: "2026-12-25", past: true }).d, "2026-12-21"); A.equal(SPR.when("Freitag", { today: "2026-12-25", past: true }).d, "2026-12-25");
+});
+test("Sprachknopf: vom Satz zum Entwurf", () => {
+  const o = { today: "2026-12-25", now: "10:00", me: "p1", persons: [{ id: "p1", name: "Robin" }, { id: "p2", name: "Aylin", also: ["Eileen"] }], money: [{ t: "Tusche", tx: "Sonstiges", cat: "Freizeit", d: "2026-01-01", c: 1 }], plants: [{ id: "m", n: "Monstera" }], places: [{ id: "s", n: "Schule Nord", kind: "erste" }] }, r = (s, a) => SPR.read(s, Object.assign({ area: a }, o));
+  A.deepEqual(r("Steuer"), { k: "steuer", text: "", empty: true });
+  for (const s of ["Steuer Ausgabe Aylin 30€ Schule Zeichenmaterial", "Steuer, Ausgabe Ailin dreißig Euro Schule Zeichenmaterial.", "Steuer Ausgabe Eileen 30 Euro Schule Zeichenmaterial"]) { const x = r(s); A.deepEqual([x.k, x.who, x.c, x.t, x.tx, x.d, x.in, x.warn.length], ["steuer", "p2", 3000, "Schule Zeichenmaterial", "Arbeitsmittel", "2026-12-25", false, 1]); }
+  A.deepEqual((x => [x.k, x.who, x.c])(r("Ausgabe Aylin 30 Euro Papier", "steuer")), ["steuer", "p2", 3000]); A.deepEqual((x => [x.tx, x.cat, x.warn.length])(r("Steuer Tusche 5 Euro")), ["Sonstiges", "Freizeit", 0]); A.equal(r("Steuer gemeinsam Handwerker 80 Euro").who, null); A.equal(r("Steuer Papier 80 Euro").who, undefined);
+  A.deepEqual((x => [x.c, x.d, x.txp, x.bl, x.tx])(r("Steuer Fortbildung 120 Euro 50 vorgestern 50 Prozent mit Beleg")), [12050, "2026-12-23", 50, "ja", "Fortbildung"]); A.match(r("Steuer Papier").warn[0], /Betrag/); A.equal(r("Einnahme 1.200 € Gehalt").in, true); A.equal(r("Rewe 45,30 €").k, "ausgabe");
+  A.deepEqual((x => [x.k, x.who, x.t])(r("Termin Aylin Friseur morgen 15 Uhr 30")), ["termin", "p2", "Friseur"]); A.equal(r("Termin Geburtstag von Aylin am 3. Januar").t, "Geburtstag von Aylin"); A.equal(r("Todo Steuer machen").t, "Steuer machen"); A.deepEqual((x => [x.t, x.rep.wd[0], x.t1])(r("Erinnere mich an Müll jeden Montag um 19 Uhr")), ["Müll", 0, "19:00"]);
+  A.deepEqual(r("Einkauf zwei Liter Milch Brot und eine Packung Butter").items, ["2 l Milch", "Brot", "1 Packung Butter"]); A.deepEqual(r("rote Linsen auf die Einkaufsliste").items, ["rote Linsen"]); A.deepEqual((x => [x.place.id, x.t1, x.t2, x.t])(r("Arbeitszeit heute von 8 bis 4 Schule Nord Korrekturen")), ["s", "08:00", "16:00", "Korrekturen"]);
+  A.deepEqual(r("die Monstera gegossen").ids, ["m"]); A.equal(r("Schönes Wetter").k, ""); A.equal(SPR.near("robin", "aylin"), false);
+});
+
+const BONT = require("../bons.js"), BEL = require("../beleg.js");
+test("Digitale Bons: Bildschirmfotos zusammensetzen und trennen", () => {
+  const W = ["Milch", "Butter", "Gouda", "Tomaten", "Haferflocken", "Joghurt", "Spaghetti", "Zwiebeln", "Vollkornbrot", "Schokolade", "Kaffee", "Paprika"], it = W.map((n, i) => `${n} 1,${10 + i} A`), sum = W.reduce((a, _, i) => a + 110 + i, 0), eu = (sum / 100).toFixed(2).replace(".", ",");
+  const top = ["18:42 87%", "Kassenbon", "LIDL", "Musterstrasse 12", "12345 Musterstadt", "EUR"], end = [`zu zahlen ${eu}`, `Karte ${eu}`, "MWST% MWST + Netto = Brutto", "1234 567890/12 03.12.26 18:42"], bar = ["18:42 87%", "Kassenbon"];
+  const a = top.concat(it.slice(0, 7), ["Start Angebote Coupons"]).join("\n"), b = bar.concat(it.slice(4).map(l => l.replace("Joghurt", "Joghurf")), end).join("\n"), other = top.concat(it.slice(0, 2), ["zu zahlen 2,21", "1234 567890/13 05.12.26 09:10"]).join("\n");
+  const G = BONT.group([a, b, other, top.concat(it.slice(0, 3), ["zu zahlen 3,33", "06.12.26"]).join("\n")], "2026-12-25"); A.deepEqual(G.map(g => g.length), [2, 1, 1]);
+  const r = BEL.parse(BONT.whole(G[0]), "2026-12-25"); A.deepEqual([r.store, r.date, r.total, r.items.length, r.items.reduce((x, y) => x + y.c, 0)], ["Lidl", "2026-12-03", sum, 12, sum]);
+  A.deepEqual(BONT.group([top.concat(it.slice(0, 5)).join("\n"), it.slice(5).concat(end).join("\n")], "2026-12-25").map(g => g.length), [2]); // ohne Überlappung
+});
+test("Digitale Bons: vorhandenen Ausgaben zuordnen, nichts doppelt", () => {
+  const m = [{ id: "a", d: "2026-12-03", c: 500, t: "Lidl" }, { id: "b", d: "2026-12-03", c: 900, t: "Lidl", pos: [{ n: "Käse", c: 900 }] }], r = (c, n) => ({ store: "Lidl", date: "2026-12-03", total: c, items: [{ n, c }] });
+  const X = BONT.assign([r(500, "Brot"), r(500, "Brot"), r(900, "Käse"), r(123, "Milch")], m); A.deepEqual(X.map(x => [x.id, x.full]), [["a", false], ["", false], ["b", true], ["", false]]);
+  A.equal(BEL.join([{ n: "Käse", c: 900 }], [{ n: "Käse", c: 900 }, { n: "Brot", c: 200 }]).length, 2);
+  A.equal(BONT.plain("<style>x</style><table><tr><td>Milch</td><td>1,19&nbsp;&euro;</td></tr></table>").trim(), "Milch  1,19 €"); A.equal(BONT.lines([{ s: "1,19", x: 200, y: 50, w: 20 }, { s: "Milch", x: 10, y: 51, w: 30 }, { s: "LIDL", x: 90, y: 80, w: 30 }]), "LIDL\nMilch   1,19");
+});

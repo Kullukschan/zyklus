@@ -51,18 +51,23 @@ window.OCR = (() => {
     if (dim(top.x0 - 7, top.y0, top.x0 - 3, top.y1) || dim(top.x1 + 3, top.y0, top.x1 + 7, top.y1) || dim(top.x0, top.y0 - 7, top.x1, top.y0 - 3) || dim(top.x0, top.y1 + 3, top.x1, top.y1 + 7)) return all;
     const k = W / w, m = Math.round(w * .08), x = Math.max(0, (top.x0 - m) * k), y = Math.max(0, (top.y0 - m) * k); return [x, y, Math.min(W, (top.x1 + 1 + m) * k) - x, Math.min(H, (top.y1 + 1 + m) * k) - y];
   }
-  async function canvas(file) {
+  /** Bildschirmfoto im dunklen Design: umkehren, damit die Schrift dunkel auf hell steht */
+  function light(cv) {
+    const c = cv.getContext("2d"), im = c.getImageData(0, 0, cv.width, cv.height), d = im.data; let n = 0, dark = 0; for (let i = 0; i < d.length; i += 404) { n++; if (d[i] * 3 + d[i + 1] * 6 + d[i + 2] < 900) dark++; }
+    if (dark < n * .7) return; for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; } c.putImageData(im, 0, 0);
+  }
+  async function canvas(file, o) {
     const url = URL.createObjectURL(file);
     try {
       const im = new Image(); im.src = url; await im.decode().catch(() => { throw new Error("Dieses Bild lässt sich nicht öffnen."); });
-      const [x0, y0, iw, ih] = area(im), w = Math.round(Math.min(1500, Math.max(1000, iw), 3600 * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
-      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, x0, y0, iw, ih, 0, 0, cv.width, cv.height); clean(cv); return cv;
+      const long = o && o.inv, [x0, y0, iw, ih] = long ? [0, 0, im.naturalWidth, im.naturalHeight] : area(im), w = Math.round(Math.min(1500, Math.max(1000, iw), (long ? 12000 : 3600) * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
+      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, x0, y0, iw, ih, 0, 0, cv.width, cv.height); if (o && o.inv) light(cv); clean(cv); return cv;
     } finally { URL.revokeObjectURL(url); }
   }
   /** files: ein oder mehrere Fotos desselben Bons, von oben nach unten */
-  async function read(files, progress) {
+  async function read(files, progress, o) {
     const w = await start(), out = [];
-    try { for (let i = 0; i < files.length; i++) { onP = p => progress && progress((i + p) / files.length); const cv = await canvas(files[i]); out.push((await w.recognize(cv, { rotateAuto: true })).data.text); cv.width = 1; } } finally { onP = null; }
+    try { for (let i = 0; i < files.length; i++) { onP = p => progress && progress((i + p) / files.length); const cv = await canvas(files[i], o); out.push((await w.recognize(cv, { rotateAuto: true })).data.text); cv.width = 1; } } finally { onP = null; }
     return out.join("\n");
   }
   function stop() { if (worker) worker.terminate(); worker = null; }

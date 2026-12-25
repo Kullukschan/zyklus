@@ -206,9 +206,32 @@ Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen 
 
 **Du, die andere Person oder gemeinsam:** Bei jeder Ausgabe, jedem festen Posten, Budget und Sparziel wählst du, wem es gehört. Oben filterst du danach. Ein gemeinsames Budget zählt alle Ausgaben des Bereichs, ein persönliches nur die der Person. **Gemeinsam** teilt nichts auf: Bei der Steuer steht eine gemeinsame Ausgabe für sich, wer sie ansetzt, entscheidet ihr. Alte Einträge bleiben, wie sie sind, und lassen sich ändern.
 
+### Posten nachtragen
+
+Zu jeder Ausgabe kannst du später einzelne Posten ergänzen, auch zu importierten. Tippe auf die Ausgabe und dann auf **Posten und Kassenbon**. Dort schreibst du Posten von Hand dazu oder tippst auf **Kassenbon scannen**. Der Betrag der Ausgabe bleibt, wie er ist. Steht auf dem Bon ein anderer, sagt die App es, und du übernimmst ihn mit **Betrag vom Bon nehmen**.
+
+### Digitale Kassenbons
+
+Unter **Mehr**, **Kassenbons** liest die App bis zu 100 Dateien auf einmal: Bildschirmfotos, PDF, Bilder, Text und gespeicherte Mails (.eml).
+
+**Aus Lidl Plus:**
+
+1. Öffne in Lidl Plus den Kassenbon und mach ein Bildschirmfoto. Ist er länger als der Bildschirm, mach mehrere und lass jedes Mal zwei oder drei Zeilen vom vorigen Bild stehen. Kann dein Handy lange Bildschirmfotos, reicht eines.
+2. Wiederhole das für alle Bons, der Reihe nach.
+3. Tippe in der Familien-App auf **Dateien wählen** und nimm alle Bilder zusammen. Auf Android kannst du sie auch in der Galerie markieren, auf **Teilen** tippen und **Familie** wählen.
+
+Die App setzt zusammengehörende Bilder zu einem Bon zusammen und sucht zu jedem Bon die passende Ausgabe. Du prüfst die Liste:
+
+- **Gibt es die Ausgabe schon,** kommen nur die Posten dazu. Der Betrag zählt nicht doppelt.
+- **Gibt es sie nicht,** trägt die App den Bon als neue Ausgabe ein.
+- **Falsch zusammengesetzt?** Dafür gibt es **Bilder trennen** und **Gehört zum Bon darüber**.
+- Ergeben die Posten nicht die Summe, steht es dabei. Dann fehlt meist ein Bild, oder ein Preis ist falsch gelesen.
+
+Gespeichert wird erst, wenn du auf **übernehmen** tippst. Das lässt sich direkt danach zurücknehmen. Die Bilder selbst speichert die App nicht.
+
 ### Scannen und fotografieren
 
-Der Knopf **Scannen** steht oben auf jeder Seite, auf schmalen Handys nur als Kamera, und als Erstes unter **Mehr**. Dort wählst du, wohin es geht: Kassenbon für die Steuer (Abschnitt 8), Kassenbon vom Einkauf und Produkte für die Speisekammer (Abschnitt 7) oder Sachen fürs Inventar (Abschnitt 9).
+Der Knopf **Scannen** steht oben auf jeder Seite, auf schmalen Handys nur als Kamera, und als Erstes unter **Mehr**. Dort wählst du, wohin es geht: digitale Kassenbons (Abschnitt 6), Kassenbon für die Steuer (Abschnitt 8), Kassenbon vom Einkauf und Produkte für die Speisekammer (Abschnitt 7) oder Sachen fürs Inventar (Abschnitt 9).
 
 ## 7. Speisekammer
 
@@ -248,11 +271,11 @@ Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den übli
 
 Unter **Steuer** auf **Kassenbon fotografieren** tippen. Die App liest Geschäft, Datum, Posten und Summe auf dem Handy. Der ganze Bon zählt für die Steuer, in die Speisekammer kommt nichts davon.
 
-1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten**.
+1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten und Kassenbon**.
 2. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Posten nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
 3. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
 4. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
-5. **Schon eingetragen?** Steht in den Tagen danach eine Ausgabe mit demselben Betrag, schlägt die App vor, sie zu ergänzen, damit nichts doppelt zählt.
+5. **Schon eingetragen?** Gibt es eine passende Ausgabe, schlägt die App vor, die Posten dort zu ergänzen, damit nichts doppelt zählt. Du kannst auch eine andere wählen.
 
 Das Foto speichert die App nicht. Heb den Bon auf.
 
@@ -261,6 +284,7 @@ Das Foto speichert die App nicht. Heb den Bon auf.
 Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Termine und Schlafdaten gehen dort auch (Abschnitte 4 und 2). Die App liest nur, deine Dateien bleiben unverändert.
 
 - **Fertige Importdatei (.json):** Datei auswählen, Vorschau prüfen, eintragen.
+- **Importdatei für mehrere Personen:** Die Vorschau zeigt je Person Arbeitstage, Ausgaben, Einnahmen und Erstattungen. Du ordnest die Namen einmal euren Personen zu. Was schon da ist, überspringt die App.
 - **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu, auch direkt deinen Tätigkeitsstätten. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
 - **IT-Protokolle** (Text oder JSON): auch viele Dateien auf einmal.
 - **Andere Dokumentation in Claude:** **Auftrag kopieren**, im passenden Claude-Projekt einfügen, die Antwort in der App einfügen.
@@ -353,6 +377,19 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 
 **Jubiläen:** Unter **Mehr**, **Jubiläen** trägst du beliebige Anlässe mit Datum ein. Die App zählt mit und meldet sich an runden Tagen und Jahrestagen. Mit **Nur für mich** bleibt ein Jubiläum auf deinem Gerät.
 
+### Sprachknopf
+
+Auf jeder Seite liegt ein kleiner Mikrofonknopf. Du kannst ihn verschieben, er bleibt dort.
+
+1. Antippen und sprechen, entweder in einem Satz oder in zwei Schritten: erst „Steuer“, dann „Ausgabe, Name, 30 Euro, Schule, Zeichenmaterial“.
+2. Die App füllt den passenden Eintrag aus. **Gespeichert wird er erst, wenn du ihn bestätigst.**
+
+Es geht für Steuer, Ausgaben und Einnahmen, Termine, To-dos, Erinnerungen, Einkauf, Essen, Haushalt, Arbeitszeit und Pflanzen, zum Beispiel „Termin Zahnarzt am Dienstag um halb vier“ oder „Einkauf Milch, Brot und Butter“. Statt zu sprechen, kannst du auch tippen.
+
+**Wohin geht deine Stimme?** Kann das Gerät Deutsch selbst erkennen, bleibt alles darauf. Auf Android lädt es dafür einmal ein Sprachpaket. Geht das nicht, nennt dir die App vor der ersten Aufnahme den Dienst, der den Ton bekäme, und fragt nach. Den Text wertet immer die App auf dem Gerät aus.
+
+Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der Aufnahme und trägst ein, wie Namen beim Sprechen noch geschrieben werden, wenn einer oft falsch ankommt.
+
 ## 14. Was ist wo gespeichert?
 
 | Daten | Ort |
@@ -368,7 +405,8 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
-| Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
+| Fotos, Bildschirmfotos und PDF von Kassenbons | werden auf dem Gerät gelesen, die App speichert sie nicht dauerhaft |
+| Aufnahme beim Sprachknopf | wird nicht gespeichert. Bleibt auf dem Gerät oder geht, nur nach deiner Zustimmung, an den Dienst, den die App nennt, etwa Google, Microsoft oder Apple |
 
 Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
 
@@ -384,4 +422,5 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
 - **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
 - **Sport:** Strecke und Tempo kommen vom GPS und schwanken zwischen Häusern und im Wald. Höhenmeter misst die App über den Luftdruck, wenn das Handy einen Sensor dafür hat, sonst grob über GPS. Kleine Wellen zählen nicht mit. Kalorien sind aus Sportart, Tempo, Dauer und Gewicht geschätzt und enthalten den Ruheumsatz. Sie können leicht um ein Viertel danebenliegen. Grundlage ist das [Compendium of Physical Activities 2024](https://pacompendium.com/).
+- **Kassenbons:** Bei Bildschirmfotos liest die App meist sauber, bei zerknittertem Papier schlechter. Prüf vor dem Übernehmen Datum und Summe.
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.

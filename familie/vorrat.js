@@ -171,18 +171,20 @@ function addStock(z, st) {
   if (o) { o.q = L.r2(o.q + z.q); o.c = (o.c || 0) + (z.c || 0) || null; o.day = z.day; put("stock", o, o.id); } else { const id = uid(); put("stock", z, id); st.push(Object.assign({ id }, z)); }
 }
 function bonSheet(r) {
-  const X = r.items, day = r.date && r.date <= today() ? r.date : today(), label = "Einkauf" + (r.store ? " " + r.store : ""), sum = r.total || null, dup = sum && all("money").some(m => m.c === sum && m.d === day && !m.in);
+  const X = r.items, day = r.date && r.date <= today() ? r.date : today(), label = "Einkauf" + (r.store ? " " + r.store : ""), sum = r.total || null, M = BELEG.match(all("money"), sum, day, r.store), dup = M[0] && M[0].sure;
   const row = (x, i) => `<div class="bon${x.take ? "" : " off"}" data-i="${i}"><input type="checkbox" data-f="take"${x.take ? " checked" : ""} aria-label="${esc(x.n || "Zeile")} übernehmen"><input type="text" data-f="n" value="${esc(x.n)}" maxlength="80" aria-label="Produkt" autocomplete="off"><div class="b2"><input type="text" inputmode="decimal" data-f="q" value="${nq(x.q)}" aria-label="Menge"><select data-f="u" aria-label="Einheit">${unitOpts(x.u)}</select><select data-f="place" aria-label="Ort">${opts(L.PLACES.map(p => [p, p]), x.place)}</select></div>${x.src ? `<small class="${x.chk ? "late" : "mute"}">${x.chk ? "Bitte prüfen. " : ""}Auf dem Bon: ${esc(x.src)}</small>` : ""}</div>`;
   sheet(`<h2>Stimmt das so?</h2><p class="mute">${esc([r.store, L.wdm(day), X.length + (X.length === 1 ? " Zeile" : " Zeilen")].filter(Boolean).join(" · "))}. Berichtige, was falsch ist, und entferne den Haken bei allem, was nicht in die Speisekammer soll.</p><form id="bf"><div id="bl">${X.map(row).join("")}</div><div class="row"><button type="button" class="btn" id="bn">Zeile dazu</button></div>
-    <h3>Ausgabe</h3><label class="c"><input type="checkbox" id="be"${sum && !dup ? " checked" : ""}> <span>Als Ausgabe eintragen${dup ? '<small class="late">Ein gleicher Betrag steht an diesem Tag schon drin.</small>' : ""}</span></label><label class="f">Summe in Euro<input type="text" inputmode="decimal" id="bt" value="${sum ? amount(sum) : ""}"></label><label class="f">Für wen<select id="bw">${whoOpts(defWho())}</select></label>
+    <h3>Ausgabe</h3><label class="c"><input type="checkbox" id="be"${sum && !dup ? " checked" : ""}> <span>Als neue Ausgabe eintragen</span></label>${M.length ? `<label class="f">Oder zu einer Ausgabe, die schon eingetragen ist<select id="bz">${twinOpts(M, dup ? M[0].m.id : "").replace("Neue Ausgabe eintragen", "Nein")}</select><small>Die Posten kommen dann zu diesem Eintrag, der Betrag zählt nicht doppelt.</small></label>` : ""}<label class="f">Summe in Euro<input type="text" inputmode="decimal" id="bt" value="${sum ? amount(sum) : ""}"></label><label class="f">Für wen<select id="bw">${whoOpts(defWho())}</select></label>
     <div class="row"><button type="button" class="btn" data-x>Verwerfen</button><button class="btn main">Übernehmen</button></div></form>`, () => {
     sheetGuard = true; const orig = X.map(x => Object.assign({}, x));
     $("bl").oninput = e => { const b = e.target.closest("[data-i]"), x = b && X[b.dataset.i], k = e.target.dataset.f; if (!x) return; if (k === "take") { x.take = e.target.checked; b.classList.toggle("off", !x.take); } else x[k] = e.target.value;
       if (k === "n" && !x.placed) { const f = L.food(x.n); if (f) { x.place = f.place; b.querySelector("[data-f=place]").value = f.place; } } if (k === "place") x.placed = true; };
     $("bn").onclick = () => { X.push({ n: "", q: 1, u: "Stück", place: "Vorrat", take: true }); $("bl").insertAdjacentHTML("beforeend", row(X[X.length - 1], X.length - 1)); $("bl").lastElementChild.querySelector("[data-f=n]").focus(); };
+    if ($("bz")) { $("bz").onchange = () => { if ($("bz").value) $("be").checked = false; }; $("be").onchange = () => { if ($("be").checked) $("bz").value = ""; }; }
     $("bf").onsubmit = e => {
       e.preventDefault(); const for1 = $("bw").value || null, T = X.filter(x => x.take && String(x.n).trim()); const bad = T.find(x => !(L.num(x.q) > 0)); if (bad) return toast("Bei " + bad.n + " fehlt die Menge", 4000);
       let c = null; if ($("be").checked) { c = readAmount($("bt").value); if (c == null) return; }
+      const to = $("bz") && $("bz").value ? get($("bz").value) : null; if (to) put("money", Object.assign(to, { pos: BELEG.join(to.pos, posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c })))) }, to.tx ? { bl: "ja" } : {}));
       closeSheet(); const st = all("stock"), al = all("alias");
       T.forEach(x => { const same = L.fold(x.n) === L.fold((orig[X.indexOf(x)] || {}).n), u0 = (orig[X.indexOf(x)] || {}).u === x.u, z = L.stockItem({ n: x.n, q: L.num(x.q), u: x.u, g: same && u0 ? x.g : null, k: same ? x.k : null, place: x.place, d: same ? x.d : null, c: x.c, day });
         addStock(z, st); });
@@ -191,7 +193,7 @@ function bonSheet(r) {
       // Gekauftes auf der Einkaufsliste abhaken
       let n = 0; all("shop").filter(s => !s.done).forEach(s => { if (L.findStock(T.map(x => ({ n: x.n, q: 1 })), s.n)) { n++; put("shop", Object.assign(s, { done: true, doneAt: Date.now() })); } });
       if (c) put("money", { d: day, c, t: label, cat: /^(dm|Rossmann)$/i.test(r.store) ? "Drogerie & Haushalt" : "Lebensmittel", in: false, who: for1 }, uid());
-      V.tab = "essen"; V.food = "stock"; render(); toast([T.length + " Sachen in der Speisekammer", n ? n + " auf der Einkaufsliste abgehakt" : "", c ? L.euro(c) + " als Ausgabe eingetragen" : ""].filter(Boolean).join(", "), 5000);
+      V.tab = "essen"; V.food = "stock"; render(); toast([T.length + " Sachen in der Speisekammer", n ? n + " auf der Einkaufsliste abgehakt" : "", c ? L.euro(c) + " als Ausgabe eingetragen" : to ? "Posten bei „" + (to.t || to.cat) + "“ ergänzt" : ""].filter(Boolean).join(", "), 5000);
     };
   });
 }
