@@ -423,6 +423,26 @@ test("Google Fit: eine Datei mit vielen Abschnitten ist eine Aktivität", () => 
   let z = 5; const rnd = m => (z = z * 16807 % 2147483647) % m, mk = c => Array.from({ length: c }, () => { const s = rnd(9000) * 6e4; return { a: s, b: s + (5 + rnd(90)) * 6e4, k: "rad", km: rnd(9999) }; }), N = mk(150), O = mk(40), f = FI.fresh(N, O), g = SPT.fresh(N, O), sort = q => q.take.map(x => x.a + "/" + x.b + "/" + x.km).sort(); A.deepEqual(sort(f), sort(g)); A.equal(f.dup, g.dup);
 });
 const TGT = require("../tags.js");
+const OW = require("../geraete.js");
+test("Meine Geräte: Angaben zerlegen und wieder zusammensetzen", () => {
+  const D1 = Date.parse("2026-05-04T08:00:00Z"), G = { steps: { "2026-05-04": 5000 }, days: { "2026-05-04": { f: { alk: 1 } } }, sp: { a: { a: D1, b: D1 + 36e5, k: "rad", tr: [1, 2] } }, stats: { n1: { n: 3, s: { on: D1, off: D1 + 3e7, asleep: 400 } }, leer: { n: 1, s: null } }, nt: { n1: { note: "x" } }, body: { h: 180, w: { "2026-05-04": 80 } }, rt: [{ at: 5, ms: 1 }], jub: [{ id: "j", t: "x" }], sf: { since: 1 }, cyc: { pd: [1] }, fimp: [{ b: "1", ids: ["a"], st: {}, w: [] }] };
+  const alle = OW.PARTS.map(p => p[0]), B = OW.flat(G, alle), N = { steps: {}, stats: {} }; const X1 = Object.assign({}, ...Object.values(B)); Object.keys(X1).sort((a, c) => a.startsWith("tr/") - c.startsWith("tr/")).forEach(k => OW.put(N, k, X1[k])); A.deepEqual(OW.flat(N, alle), B); A.ok(B["schlaf-2026q2"]["st/n1"] && !JSON.stringify(B).includes("leer"));
+  const std = alle.filter(p => !OW.OFF.includes(p)); A.ok(!JSON.stringify(OW.flat(G, std)).match(/tr\/|cyc/)); OW.put(G, "sp/a", JSON.stringify({ a: D1, b: D1 + 36e5, k: "lauf" })); A.deepEqual(G.sp.a.tr, [1, 2]); // Strecke bleibt, wenn sie nicht abgeglichen wird
+  OW.put(G, "st/n1", null, true); A.deepEqual(G.stats.n1, { n: 3, s: null }); OW.put(G, "s/2026-05-04", null); A.deepEqual(G.steps, {});
+});
+test("Meine Geräte: Reihenfolge ist egal, Gelöschtes bleibt gelöscht", () => {
+  let z = 11; const rnd = m => (z = z * 16807 % 2147483647) % m, dev = [{}, {}, {}].map(() => ({ G: { steps: {}, stats: {}, days: {} }, e: {} })), mrg = (a, b) => { const o = Object.assign({}, a); Object.keys(b).forEach(k => { o[k] = OW.join(k, o[k], b[k]); }); return o; };
+  let t = 100; for (let r = 0; r < 300; r++) { const d = dev[rnd(3)], k = "2026-01-0" + (1 + rnd(5)); if (rnd(4) === 0) delete d.G.steps[k]; else d.G.steps[k] = rnd(999); OW.note(d.e, OW.flat(d.G, ["tage"])["tage-2026q1"] || {}, t += rnd(2), false, true); if (rnd(3) === 0) { const o = dev[rnd(3)]; d.e = mrg(d.e, o.e); Object.keys(d.e).forEach(x => OW.put(d.G, x, d.e[x][1])); } }
+  const x = mrg(mrg(dev[0].e, dev[1].e), dev[2].e), y = mrg(dev[2].e, mrg(dev[1].e, dev[0].e)); A.equal(OW.canon(x), OW.canon(y)); A.deepEqual(OW.parse(OW.canon(x)), Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])));
+  A.equal(OW.tie("s/x", "5", "10"), "10"); A.equal(OW.tie("s/x", "10", "5"), "10"); A.deepEqual(JSON.parse(OW.tie("dy/x", '{"f":{"a":1}}', '{"f":{"b":0}}')), { f: { a: 1, b: 0 } });
+  const e = { "s/1": [5, "1"], "s/2": [5, "2"] }; OW.note(e, { "s/1": "9" }, 50, false, false); A.deepEqual(e, { "s/1": [5, "1"], "s/2": [5, "2"] }); // passt der gemerkte Stand nicht zum Gerät, geht nichts verloren
+  A.ok(OW.note(e, { "s/1": "9" }, 50, false, true)); A.deepEqual(e, { "s/1": [50, "9"], "s/2": [50, null] });
+});
+test("Meine Geräte: Doppeltes entfällt, eigene Aufzeichnungen bleiben", () => {
+  const H = 36e5, G = { sp: { f1: { a: 0, b: H, src: "fit" }, r1: { a: 60e3, b: H }, h1: { a: 5 * H, b: 6 * H, src: "hc" }, f2: { a: 5 * H, b: 6 * H, src: "fit" }, f3: { a: 9 * H, b: 10 * H, src: "fit" }, m1: { a: 9 * H, b: 10 * H }, m2: { a: 9 * H, b: 10 * H } }, stats: { n: { n: 5, s: { on: 0, off: 8 * H } }, sc: { n: 0, s: { on: 0, off: 7 * H, src: "sc" } } }, nt: { sc: { note: "a" } }, fimp: [{ b: "2", ids: ["y", "x"], st: { "2026-01-01": [null, 5] }, w: [] }, { b: "1", ids: ["x", "y"], st: { "2026-01-01": [3, 5] }, w: [] }] };
+  A.equal(OW.tidy(G, SPT.same), true); A.deepEqual(Object.keys(G.sp).sort(), ["h1", "m1", "m2", "r1"]); A.deepEqual(Object.keys(G.stats), ["n"]); A.deepEqual(G.fimp.map(x => x.b), ["1"]); A.equal(OW.tidy(G, SPT.same), false);
+  A.equal(OW.whole([{ i: 0, n: 2, h: "a" }, { i: 1, n: 2, h: "b" }]), null); A.equal(OW.whole([{ i: 1, n: 2, h: "a" }, { i: 0, n: 2, h: "a" }, { i: 2, n: 3, h: "alt" }]).L.length, 2);
+});
 test("Tags: Stichwörter lernen", () => {
   const T = [{ id: "s", w: "zeugnis" }, { id: "f", w: "" }, { id: "k", w: "", t: ["Chorprobe Alt", "Chorprobe Sopran"] }], X = (t, g, o) => ({ t, g, o }), go = (E, tags) => TGT.learn(E, tags || T, ["Robin Muster"]);
   A.deepEqual(TGT.words("Elternabend 5b: AG mit Robin, am"), ["elternabend", "ag", "robin"]); A.equal(TGT.place("Turnhalle Nord, Weg 1"), "@turnhalle nord"); A.equal(TGT.place("https://zoom.example/j/1"), "");

@@ -87,7 +87,7 @@ if (typeof module === "object" && module.exports) module.exports.ZIPR = ZIPR;
 
 if (typeof document !== "undefined") window.FITUI = (() => {
   const G = () => HEALTH.data(), full = k => k.split("-").reverse().join("."), num = n => n.toLocaleString("de-DE"), one = (n, a, b) => n === 1 ? a : num(n) + " " + b; let run = 0;
-  const here = () => NATIVE ? "" : '<p class="late"><b>Du bist gerade im Browser.</b> Importierte Daten bleiben hier und erscheinen nicht auf deinem Handy. Möchtest du sie dort sehen, schick die Datei auf das Handy und importiere sie in der App.</p>';
+  const here = () => NATIVE ? "" : window.OWN && OWN.on() ? "<p>Was du hier importierst, erscheint auch auf deinen anderen Geräten.</p>" : '<p class="late"><b>Du bist gerade im Browser.</b> Importierte Daten bleiben erst einmal hier. Unter „Mehr“, „Meine Geräte“ schaltest du ein, dass sie auch auf deinen anderen Geräten erscheinen.</p>';
   function open() {
     const B = (G().fimp || []).slice().reverse();
     sheet(`<h2>Aus Google Fit importieren</h2><ol class="steps"><li>Öffne takeout.google.com, tippe auf „Auswahl aufheben“ und hake nur „Fit“ an.</li><li>Exportiere als ZIP. Google schickt dir einen Link, das kann einige Stunden dauern.</li><li>Wähle die ZIP-Datei hier aus. Du musst sie nicht entpacken. Bei mehreren Teilen wähle alle zusammen.</li></ol>${here()}<div class="row"><label class="btn main">Datei auswählen<input type="file" id="u1" multiple accept=".zip,.csv,.json,.tcx,application/zip,application/x-zip-compressed,text/csv,application/json,application/octet-stream"></label></div><p id="u3" role="status"></p><p id="u2" class="late" role="alert"></p>

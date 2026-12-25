@@ -66,7 +66,7 @@ async function sync(manual) {
     S.out = S.out.filter(o => ops.indexOf(o) < 0);
     const open = {}; S.out.forEach(o => { if (o.op === "put") open[o.id] = 1; });
     if (r.full) Object.keys(S.items).forEach(k => { if (!open[k]) delete S.items[k]; });
-    r.items.forEach(i => { if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
+    r.items.forEach(i => { if (window.OWN) OWN.take(i); if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
     S.rev = r.rev; S.tz = r.tz; S.types = r.types || null; const fresh = r.rem && !cfg().gv; S.srvRem = !!r.rem;
     if (ops.some(o => o.op !== "put")) Object.values(S.arch).forEach(x => { x.at = 0; });
     if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
@@ -80,6 +80,7 @@ async function sync(manual) {
     S.err = navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung. Änderungen werden später übertragen." : e.message;
     if (manual) toast(S.err, 5000);
   }
+  if (window.OWN && Date.now() - S.synced < 3000) { save(); await OWN.run(); }
   busy = false; save(); render(); if (Date.now() - S.synced < 9000) BACKUP.tick();
   if (again || (ready().length && !S.err)) { again = false; syncSoon(200); } // große Importe gehen in mehreren Paketen
 }
@@ -225,7 +226,7 @@ function vToday(v) {
   const ch = all("chore").filter(c => { const k = L.choreDue(c), w = L.choreWho(c); return k && k <= t && (!w || w === S.me); });
   // Das Dringendste steht vor den Terminen, die übrigen Hinweise am Ende
   const n1 = H.length && H[0].pr >= 6 ? 1 : 0, quick = `<div class="quick" role="group" aria-label="Neu eintragen">${[["nev", "kal", "Termin"], ["ntd", "todo", "To-do"], ["nrm", "erinnern", "Erinnerung"], ["nsp", "ausgabe", "Ausgabe"]].map(x => `<button id="${x[0]}" aria-label="${x[2]} eintragen">${badge(x[1])}${x[2]}</button>`).join("")}</div>`;
-  v.innerHTML = whoCard() + FREI.card() + WACH.card() + JUBEL.card() + BACKUP.card() + weekCard() + quick + hintCards(H.slice(0, n1)) +
+  v.innerHTML = whoCard() + (window.OWN ? OWN.cardHtml() : "") + FREI.card() + WACH.card() + JUBEL.card() + BACKUP.card() + weekCard() + quick + hintCards(H.slice(0, n1)) +
     `${sec("kal", "Termine")}${ev.map(e => evRow(e, t)).join("") || '<p class="empty">Heute steht nichts an.</p>'}` +
     (meals.length ? `${sec("essen", "Essen")}${meals.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}` : "") +
     (todo.length || ch.length ? `${sec("todo", "Zu tun")}<ul class="list">${todo.map(todoRow).join("")}${ch.map(choreRow).join("")}</ul>` : "") +
@@ -235,7 +236,7 @@ function vToday(v) {
     (H.length > n1 ? `${sec("hinweis", "Hinweise")}<div id="hrest">${hintCards(H.slice(n1, n1 + 3)).replaceAll(" top1", "")}</div>` : "") + (H.length > n1 + 3 ? `<button class="btn small" id="allh">Alle ${H.length} Hinweise</button>` : "");
   $("ntd").onclick = () => todoSheet({ title: "", who: null, due: termDay("m"), done: false });
   $("nsp").onclick = () => spendSheet(null); $("nrm").onclick = () => remSheet(null); bindRems(v); v.querySelectorAll("[data-open]").forEach(b => { b.onclick = () => REMIND.open(b.dataset.open); });
-  bindWho(v); v.querySelectorAll("[data-sb]").forEach(b => { b.onclick = () => BACKUP.run(true); }); bindHints(v, H.slice(0, n1)); if ($("hrest")) bindHints($("hrest"), H.slice(n1)); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); PFLANZEN.bind(v); FREI.bind(v); WACH.bind(v); if (window.HEALTH) HEALTH.bindToday(v);
+  bindWho(v); if (window.OWN) OWN.bindCard(v); v.querySelectorAll("[data-sb]").forEach(b => { b.onclick = () => BACKUP.run(true); }); bindHints(v, H.slice(0, n1)); if ($("hrest")) bindHints($("hrest"), H.slice(n1)); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); PFLANZEN.bind(v); FREI.bind(v); WACH.bind(v); if (window.HEALTH) HEALTH.bindToday(v);
   $("nev").onclick = () => eventSheet(null, { d1: t, d2: t });
   if ($("allh")) $("allh").onclick = () => { sheet(`<h2>Hinweise</h2>${hintCards(H)}<div class="row"><button class="btn" data-x>Fertig</button></div>`, s => bindHints(s, H)); };
 }

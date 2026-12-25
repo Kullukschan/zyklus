@@ -122,6 +122,21 @@ Sind durch verschiedene Namen zu viele Personen entstanden, erscheint auf **Heut
 
 Unter **Steuer** wählst du oben, ob du alles, eine Person oder nur Gemeinsames sehen möchtest. Beim Kassenbon steht dabei, für wen er zählt.
 
+### Private Angaben auf allen eigenen Geräten
+
+Schlaf, Schritte, Sport, Gewicht, Tagesprotokoll, Rauchfrei, Reaktionstest und private Jubiläen liegen zunächst nur auf dem Gerät, auf dem du sie einträgst. So siehst du sie überall, auch bei ausgeschaltetem PC:
+
+1. Fang mit dem Gerät an, auf dem das meiste liegt: **Mehr**, **Meine Geräte**, **Einschalten**.
+2. Wähle auf dem nächsten Gerät dich als Person und tippe dort auf **Mehr**, **Meine Geräte**, **Dieses Gerät dazunehmen**. Es zeigt eine Zahl.
+3. Dieselbe Zahl erscheint auf dem ersten Gerät. Tippe dort auf **Dieselbe Zahl, freigeben**.
+
+Kamera und Tastatur brauchst du dafür nicht. Übertragen wird verschlüsselt über eure Google-Tabelle. Den Schlüssel haben nur deine Geräte, die andere Person und Google können nichts davon lesen. Jede Person schaltet das für sich ein. Ein neues Code.gs ist nicht nötig.
+
+- Hast du auf zwei Geräten dieselbe Datei importiert, steht trotzdem alles nur einmal da. **Rückgängig** wirkt auf allen Geräten.
+- Änderst du etwas auf zwei Geräten, gilt die neuere Angabe. Was du löschst, verschwindet überall. Löschst du auf dem Tablet eine Nacht, die das Handy gemessen hat, bleiben ihre Tonaufnahmen auf dem Handy liegen.
+- **Sportstrecken** mit genauem Standort und **Zyklus** sind nur dabei, wenn du sie anhakst. Hake sie dann auf jedem Gerät an. Tonaufnahmen werden nicht übertragen.
+- Geht ein Gerät verloren: auf einem anderen **Auf allen Geräten** beenden und neu einschalten. Auf dem verlorenen Gerät kommt dann nichts Neues mehr an. Was schon darauf ist, bleibt dort. Erneuere dann auch den Familiencode.
+
 ## 4. Felder in den Kalender ziehen
 
 Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
@@ -345,7 +360,7 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 | Termine und To-dos mit Frist | euer Google Kalender |
 | Tags und Farben | Google-Tabelle „Familie – Daten“. Was ausgeblendet ist, merkt sich jedes Gerät selbst |
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
-| Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
+| Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Gerät. Mit **Meine Geräte** auch auf deinen anderen, verschlüsselt über die Google-Tabelle |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
