@@ -1,6 +1,6 @@
 "use strict";
 /* Jubiläen für beliebige Anlässe und der Rauchfrei-Zähler.
-   Gemeinsame Jubiläen liegen als „cfg“ mit jb:1 im Abgleich, private nur in HEALTH auf diesem Gerät. Rauchfrei liegt immer nur auf diesem Gerät. */
+   Gemeinsame Jubiläen liegen als „cfg“ mit jb:1 im Abgleich, private nur in HEALTH auf diesem Gerät. Rauchfrei liegt nur auf diesem Gerät, außer es ist für die Sicherung freigegeben. */
 const JB = (() => {
   const L = typeof require === "function" && typeof module === "object" ? require("./logic.js") : FL, N = n => n.toLocaleString("de-DE");
   /** Tag plus Monate; am Monatsende der letzte vorhandene Tag */
@@ -74,7 +74,7 @@ window.FREI = (() => {
   function edit() {
     const f = F() || {}, s = f.since || new Date(today() + "T00:00").getTime();
     form(on() ? "Zähler ändern" : "Rauchfrei begleiten", `<label class="f">Letzte Zigarette<input type="datetime-local" name="a" required max="${dt(Date.now())}" value="${dt(s)}"><small>Ungefähr reicht.</small></label><div class="two"><label class="f">Ausgaben pro Tag in €<input type="text" inputmode="decimal" name="c" required value="${esc(((f.cost == null ? 700 : f.cost) / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 }))}"></label><label class="f">Zigaretten pro Tag<input type="number" inputmode="numeric" name="n" min="0" max="100" value="${f.n == null ? 20 : f.n}"></label></div>
-      <label class="c"><input type="checkbox" name="card"${f.card === false ? "" : " checked"}> Auf „Heute“ anzeigen</label><label class="c"><input type="checkbox" name="rem"${f.rem === false ? "" : " checked"}> <span>An besonderen Tagen melden<small>Auf dem Sperrbildschirm steht nicht, worum es geht.</small></span></label><p class="mute">Bleibt nur auf diesem Gerät. Niemand sonst in der Familie sieht es.</p>`, d => {
+      <label class="c"><input type="checkbox" name="card"${f.card === false ? "" : " checked"}> Auf „Heute“ anzeigen</label><label class="c"><input type="checkbox" name="rem"${f.rem === false ? "" : " checked"}> <span>An besonderen Tagen melden<small>Auf dem Sperrbildschirm steht nicht, worum es geht.</small></span></label><p class="mute">Bleibt auf diesem Gerät, solange du es nicht unter „Sicherung“ freigibst.</p>`, d => {
       const a = new Date(d.a).getTime(), c = L.cents(d.c); if (!(a <= Date.now())) { toast("Der Zeitpunkt liegt noch in der Zukunft"); return false; } if (c == null || c < 0) { toast("Bitte einen Betrag eintragen"); return false; } const last = (f.runs || []).slice(-1)[0]; if (last && a < last.b) { toast("Das liegt vor deinem letzten Neustart"); return false; }
       G().sf = Object.assign({}, f, { since: a, cost: c, n: +d.n || 0, card: !!d.card, rem: !!d.rem }); keep(); if (d.rem) REMIND.need(); REMIND.soon(); render(); toast("Gespeichert");
     });
@@ -94,7 +94,7 @@ window.FREI = (() => {
   }
   const dayNo = d => L.diff(L.keyOf(new Date(F().since)), d);
   PAGES.rauchfrei = { t: "Rauchfrei", s: () => on() ? "Seit " + since() : "Beim Aufhören begleiten, nur für dich", r: v => {
-    if (!on()) { const old = F() && F().since; v.innerHTML = `<p>Der Zähler zeigt dir, wie lange du schon nicht mehr rauchst, was du gespart hast und was sich im Körper verändern kann.</p><button class="btn main wide" id="fe">${old ? "Wieder einschalten" : "Einschalten"}</button><p class="mute">Alles bleibt nur auf diesem Gerät.</p>`; $("fe").onclick = () => { if (!old) return edit(); F().off = false; keep(); REMIND.soon(); render(); toast("Der Zähler läuft weiter"); }; return; }
+    if (!on()) { const old = F() && F().since; v.innerHTML = `<p>Der Zähler zeigt dir, wie lange du schon nicht mehr rauchst, was du gespart hast und was sich im Körper verändern kann.</p><button class="btn main wide" id="fe">${old ? "Wieder einschalten" : "Einschalten"}</button><p class="mute">Alles bleibt auf diesem Gerät, solange du es nicht unter „Sicherung“ freigibst.</p>`; $("fe").onclick = () => { if (!old) return edit(); F().off = false; keep(); REMIND.soon(); render(); toast("Der Zähler läuft weiter"); }; return; }
     const f = F(), now = Date.now(), r = JB.run(f.since, now), H = (now - f.since) / 36e5, nx = JB.BODY.find(b => b.h > H), m = JB.next(L.keyOf(new Date(f.since)), today()), R = f.runs || [], N = f.notes || [], hm = time(f.since), best = Math.max(...runs().map(x => JB.run(x.a, x.b).d));
     v.innerHTML = `<div class="big" style="margin-top:16px">${r.d}<small> ${r.d === 1 ? "Tag" : "Tage"} </small>${r.h}<small> Std. rauchfrei</small></div><p>Seit ${esc(L.wdm(L.keyOf(new Date(f.since))))}, ${hm} Uhr. ${r.h || !r.d ? `Um ${hm} Uhr ${r.d === 0 ? "ist der erste Tag" : "sind es " + (r.d + 1) + " volle Tage"}${r.d === 0 ? " geschafft" : ""}.` : ""}</p>
       <div class="nums"><div><b>${L.euro(JB.saved(f.since, now, f.cost))}</b><small>gespart</small></div>${f.n ? `<div><b>${Math.floor((now - f.since) / 864e5 * f.n).toLocaleString("de-DE")}</b><small>Zigaretten nicht geraucht</small></div>` : ""}<div><b>${f.won || 0}-mal</b><small>Verlangen überstanden</small></div></div>

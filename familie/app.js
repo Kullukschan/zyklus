@@ -56,7 +56,8 @@ async function sync(manual) {
   if (DEMO || !S.conn) return;
   if (busy) { again = true; return; }
   busy = true; clearTimeout(timer); head();
-  const ops = ready().slice(0, 200); ops.forEach(o => { o.sent = true; });
+  const ops = []; let evs = 0; for (const o of ready()) { if (ops.length >= 200 || o.op !== "put" && ++evs > 40) break; ops.push(o); } // Kalenderänderungen dauern bei Google länger, deshalb höchstens 40 auf einmal
+  ops.forEach(o => { o.sent = true; });
   const wantCal = manual || ops.some(o => o.op !== "put" || o.id === "cfg") || Date.now() - lastCal > 18e4;
   try {
     const ids = calIds(), body = { a: "sync", since: S.rev, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ops: ops.map(o => { const x = Object.assign({}, o); delete x.sent; return x; }) };
@@ -122,7 +123,15 @@ async function copy(t, msg) {
   catch (e) { sheet(`<h2>Bitte selbst kopieren</h2><textarea id="cp" readonly rows="10">${esc(t)}</textarea><div class="row"><button class="btn" data-x>Fertig</button></div>`, () => { $("cp").select(); }); return false; }
 }
 const opts = (a, v) => a.map(x => `<option value="${esc(x[0])}"${String(x[0]) === String(v == null ? "" : v) ? " selected" : ""}>${esc(x[1])}</option>`).join("");
-const whoOpts = (v, none) => opts([["", none || "Alle"]].concat(persons().map(p => [p.id, p.name])), v);
+/** Wem etwas gehört: eine Person oder „Gemeinsam“. Gemeinsam heißt im Speicher: keine Person. Es ist eine Zuordnung, kein Konto und kein Gerät. */
+const wname = id => pname(id) || "Gemeinsam", whoOpts = v => opts(persons().map(p => [p.id, p.name]).concat([["", "Gemeinsam"]]), person(v) ? v : "");
+/** Filter w: "" alles, "g" gemeinsam (keiner der beiden Personen zugeordnet), sonst eine Person */
+const ofWho = (x, w) => !w || (w === "g" ? !adults().some(p => p.id === x.who) : x.who === w), whoKey = w => w === "g" || person(w) ? w : "";
+const whoChips = (w, key, rest) => `<div class="chips wrap" role="group" aria-label="Für wen?">${(rest ? [["", rest]] : []).concat(adults().map(p => [p.id, p.name]), [["g", "Gemeinsam"]]).map(p => `<button type="button" class="chip" data-${key}="${esc(p[0])}" aria-pressed="${p[0] === w}">${esc(p[1])}</button>`).join("")}</div>`;
+/** Zeichen am Zeilenende: die Person oder beide Farben für gemeinsam */
+const whoTag = id => bubble(id) || (adults().length > 1 ? `<span class="duo" role="img" aria-label="Gemeinsam" title="Gemeinsam">${adults().slice(0, 2).map(p => `<i style="--c:${esc(p.color)}"></i>`).join("")}</span>` : "");
+/** Vorgabe für neue Ausgaben, auf diesem Gerät gemerkt: Person oder null für gemeinsam */
+const defWho = () => { let k = ""; try { k = localStorage.getItem("familie-wer") || ""; } catch (e) { /* kein Speicher */ } return k === "g" ? null : person(k) ? k : S.me; }, setDefWho = k => { try { localStorage.setItem("familie-wer", k); } catch (e) { /* gilt dann nur jetzt */ } };
 const rel = k => { const d = L.diff(today(), k); return d === 0 ? "heute" : d === 1 ? "morgen" : d === -1 ? "gestern" : L.wdm(k); };
 const calColor = e => { const p = person(evWho(e)); return p ? p.color : (S.cals.find(x => x.id === e.cal) || {}).color || "#5d6d6a"; };
 
@@ -163,7 +172,7 @@ function render() {
 
 // ------------------------------------------------------------------ Hinweise
 function context() {
-  return { today: today(), work: all("work"), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget"), shop: all("shop"), stock: all("stock"), dishes: all("dish"), uses: all("use"),
+  return { today: today(), work: all("work"), events: S.events, hist: S.hist, cfg: cfg(), persons: persons(), todos: all("todo"), chores: all("chore"), meals: all("meal"), friends: all("friend"), money: all("money"), bills: all("bill"), budgets: all("budget").filter(b => !person(b.who)), shop: all("shop"), stock: all("stock"), dishes: all("dish"), uses: all("use"),
     hard: window.HEALTH ? HEALTH.hard() : [], sleep: window.HEALTH ? TB.perDay(HEALTH.nights()) : [], me: S.me };
 }
 function hintCards(H) {
@@ -183,7 +192,7 @@ function evRow(e, k) {
 }
 function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = S.events.find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
 function vToday(v) {
-  const t = today(), d = new Date(), H = L.hints(context()).concat(carHints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
+  const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
   head(L.WDL[L.wday(t)] + ", " + d.getDate() + ". " + MON[d.getMonth()]);
   const meals = all("meal").filter(m => m.date === t).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot));
   const todo = all("todo").filter(x => !x.done && x.due && x.due <= t && (!x.who || x.who === S.me));
@@ -291,7 +300,7 @@ function eventSheet(e, pre) {
     <label class="f">Bis<input type="date" name="d2" required value="${v.d2}"${dis}></label><label class="f tm">Uhrzeit<input type="time" name="t2" value="${v.t2 || h(nh + 1)}"${dis}></label></div>
     ${e ? "" : `<label class="f">Wiederholen<select name="r">${opts([["", "Nie"], ["DAILY", "Täglich"], ["WEEKLY", "Wöchentlich"], ["WEEKLY;INTERVAL=2", "Alle zwei Wochen"], ["MONTHLY", "Monatlich"], ["YEARLY", "Jährlich"]], v.r || "")}</select></label>`}
     <label class="f">Kalender<select name="cal"${dis}>${opts((can ? rw : S.cals.filter(c => c.id === v.cal)).map(c => [c.id, c.name]), v.cal)}</select></label>
-    ${remField()}<label class="f">Für wen<select name="who">${opts([["", "Beide gemeinsam"]].concat(persons().map(p => [p.id, p.name])), who0)}</select>${e && e.rec ? "<small>Erinnerung und Person gelten für die ganze Serie.</small>" : ""}</label>
+    ${remField()}<label class="f">Für wen<select name="who">${whoOpts(who0)}</select>${e && e.rec ? "<small>Erinnerung und Person gelten für die ganze Serie.</small>" : ""}</label>
     <label class="f">Ort<input type="text" name="loc" value="${esc(v.loc)}"${dis}></label><label class="f">Notiz<textarea name="desc"${dis}>${esc(v.desc)}</textarea></label>
     ${e && e.rec && can ? '<label class="c"><input type="checkbox" name="all"> <span>Für die ganze Serie<small>Titel, Ort, Notiz und Uhrzeit ändern sich überall, die Tage bleiben.</small></span></label>' : ""}
     ${can ? "" : '<p class="mute">Dieser Kalender ist für euch nur lesbar. Erinnerung und Person kannst du trotzdem festlegen.</p>'}
@@ -316,7 +325,7 @@ function eventSheet(e, pre) {
 }
 
 // ------------------------------------------------------------------ Listen
-function todoRow(x) { return `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.title)} abhaken"><i></i></button><button class="body" data-todo="${esc(x.id)}">${esc(x.title)}${x.due ? `<small class="${!x.done && x.due < today() ? "late" : ""}">${esc(rel(x.due))}</small>` : ""}</button>${bubble(x.who)}</li>`; }
+function todoRow(x) { return `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.title)} abhaken"><i></i></button><button class="body" data-todo="${esc(x.id)}">${esc(x.title)}${x.due ? `<small class="${!x.done && x.due < today() ? "late" : ""}">${esc(rel(x.due))}</small>` : ""}</button>${whoTag(x.who)}</li>`; }
 function choreRow(c) {
   const d = L.choreDue(c), n = d ? L.diff(today(), d) : null, w = L.choreWho(c);
   return `<li><button class="tick" data-chore="${esc(c.id)}" aria-label="${esc(c.title)} erledigt"><i></i></button><button class="body" data-chedit="${esc(c.id)}">${esc(c.title)}<small class="${n != null && n < 0 ? "late" : ""}">${n == null ? "noch nie erledigt" : n < 0 ? "seit " + L.ago(-n) + " fällig" : "fällig " + rel(d)}</small></button>${bubble(w)}</li>`;
@@ -503,11 +512,12 @@ PAGES.familie = { t: "Familie und Kalender", s: () => persons().map(p => p.name)
   const C = cfg();
   v.innerHTML = `${peopleHtml()}
     <h2>Kalender</h2>${S.cals.length ? `<p class="mute">Welche Google Kalender sollen erscheinen, und wem gehören sie?</p>${S.cals.map(c => { const x = (C.cals || {})[c.id] || {}; return `<div style="border-bottom:1px solid var(--line);padding:6px 0"><label class="c"><input type="checkbox" data-con="${esc(c.id)}"${x.on ? " checked" : ""}> ${esc(c.name)}</label>${x.on ? `<div class="two" style="align-items:center"><select data-cwho="${esc(c.id)}" aria-label="Wem gehört ${esc(c.name)}?">${whoOpts(x.who, "Gemeinsam")}</select><label class="c"><input type="checkbox" data-cwork="${esc(c.id)}"${x.work ? " checked" : ""}> beruflich</label></div>` : ""}</div>`; }).join("")}` : '<p class="empty">Erscheinen hier, sobald die App mit Google verbunden ist.</p>'}
+    ${S.cals.length ? '<div class="row"><button class="btn" id="kim">Termine aus einem anderen Kalender importieren</button></div>' : ""}
     <h2>Volle Wochen erkennen</h2><form id="wf"><label class="f">Eine Woche ist voll ab … beruflichen Terminen<input type="number" name="l" min="1" max="40" value="${C.loadLimit || 5}"></label><label class="f">Wörter, an denen berufliche Termine erkannt werden<textarea name="w">${esc(C.workWords != null ? C.workWords : L.WORK_WORDS)}</textarea></label><button class="btn main">Speichern</button></form>`;
   const setCal = (id, ch) => { const c = cfg(); c.cals = Object.assign({}, c.cals); c.cals[id] = Object.assign({}, c.cals[id], ch); S.histAt = ""; put("cfg", c, "cfg"); };
   v.querySelectorAll("[data-con]").forEach(x => { x.onchange = () => setCal(x.dataset.con, { on: x.checked }); }); v.querySelectorAll("[data-cwho]").forEach(x => { x.onchange = () => setCal(x.dataset.cwho, { who: x.value || null }); }); v.querySelectorAll("[data-cwork]").forEach(x => { x.onchange = () => setCal(x.dataset.cwork, { work: x.checked }); });
   $("wf").onsubmit = e => { e.preventDefault(); const d = fd(e.target), c = cfg(); c.loadLimit = +d.l; c.workWords = d.w.trim(); put("cfg", c, "cfg"); toast("Gespeichert"); };
-  bindPeople(v);
+  if ($("kim")) $("kim").onclick = importSheet; bindPeople(v);
 } };
 function personSheet(p) {
   const x = p || { name: "", kid: true, color: COLORS[persons().length % COLORS.length], pos: persons().length };

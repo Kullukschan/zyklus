@@ -113,7 +113,7 @@ function remSheet(r) {
     <div class="two" id="r2"><label class="f">Alle<input type="number" name="n" min="2" max="99" inputmode="numeric" value="${p && p.n > 1 ? p.n : 2}"></label><label class="f">Einheit<select name="u">${opts(Object.keys(SPAN).map(k => [k, SPAN[k][1]]), p ? p.u : "w")}</select></label></div>
     <div id="r3"><div class="chips wrap" id="r4"></div><label class="f">Weiterer Tag<input type="date" id="r5"></label></div>
     <label class="f" id="r6">Endet am<input type="date" name="till" value="${esc(x.till)}"><small>Leer lassen, wenn es weiterläuft.</small></label>
-    <label class="f">Für wen<select name="who">${whoOpts(x.who, "Beide")}</select></label><label class="f">Notiz<input type="text" name="note" maxlength="300" autocomplete="off" value="${esc(x.note)}"></label>`, d => {
+    <label class="f">Für wen<select name="who">${whoOpts(x.who)}</select></label><label class="f">Notiz<input type="text" name="note" maxlength="300" autocomplete="off" value="${esc(x.note)}"></label>`, d => {
       const M = d.mode, W = [...$("r1").querySelectorAll('[aria-pressed="true"]')].map(b => +b.dataset.wd), n = Math.max(1, Math.min(99, +d.n || 1)); if (M === "w" && !W.length) { toast("Wähle mindestens einen Wochentag"); return false; }
       const y = { rm: 1, t: d.t.trim(), d: d.d, h: d.h, who: d.who || null, note: d.note.trim(), rep: !M || M === "list" ? null : M === "w" ? { u: "w", n: 1, wd: W } : M === "n" ? { u: d.u, n } : { u: M, n: 1 }, till: M && M !== "list" ? d.till || null : null, more: M === "list" ? [...new Set(more)].filter(k => k !== d.d).sort() : null };
       if (!remNext(y)) { toast("Der Zeitpunkt ist schon vorbei"); return false; } put("cfg", y, r ? r.id : "rm" + uid()); REMIND.need(); toast("Erinnerung gespeichert");
@@ -124,7 +124,7 @@ function remSheet(r) {
   F.d.onchange = () => { if (!own && F.d.value) $("r1").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.wd === L.wday(F.d.value))); };
   $("r5").onchange = () => { const k = $("r5").value; if (k && !more.includes(k)) more.push(k); $("r5").value = ""; days(); }; F.mode.onchange = up; up(); days(); if (!r) $("rt").focus();
 }
-const remRow = (r, k) => `<li><button class="body" data-rem="${esc(r.id)}">${esc(r.t)}<small>${esc([k ? rel(k) + ", " + r.h + " Uhr" : "vorbei", remText(r)].filter(Boolean).join(", "))}</small></button>${bubble(r.who)}</li>`;
+const remRow = (r, k) => `<li><button class="body" data-rem="${esc(r.id)}">${esc(r.t)}<small>${esc([k ? rel(k) + ", " + r.h + " Uhr" : "vorbei", remText(r)].filter(Boolean).join(", "))}</small></button>${whoTag(r.who)}</li>`;
 const bindRems = v => v.querySelectorAll("[data-rem]").forEach(b => { b.onclick = () => remSheet(get(b.dataset.rem)); });
 /** Heute: was heute noch kommt oder schon dran war */
 const remToday = () => { const t = today(), R = rems().filter(r => forMe(r.who) && remDays(r, t, t).length).sort((a, b) => a.h < b.h ? -1 : 1); return R.length ? `${sec("erinnern", "Erinnerungen")}<ul class="list">${R.map(r => remRow(r, t)).join("")}</ul>` : ""; };

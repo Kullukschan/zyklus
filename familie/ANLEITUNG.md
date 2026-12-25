@@ -61,11 +61,19 @@ Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. M
 
 Auf **Heute** tippst du auf **Tag eintragen** und wählst Ja oder Nein: Alkohol, Rauchen, Sport, Freunde oder Familie getroffen und mehr. Unter **Liste anpassen** blendest du Punkte aus oder ergänzt eigene. Passt ein Termin von gestern dazu, zum Beispiel „Fußball“, fragt die App nach. Gezählt wird nur, was du bestätigst.
 
-Unter **Mehr**, **Rückblick** blätterst du durch Wochen, Monate, Quartale, Halbjahre und Jahre: Schlafdauer, Einschlafen, Aufwachen, Schnarchen und Schritte, jeweils mit dem Zeitraum davor verglichen. Alles liegt nur auf diesem Handy. **Speichere dort ab und zu eine Sicherung**, sonst ist es mit dem Handy verloren.
+Unter **Mehr**, **Rückblick** blätterst du durch Wochen, Monate, Quartale, Halbjahre und Jahre: Schlafdauer, Einschlafen, Aufwachen, Schnarchen und Schritte, jeweils mit dem Zeitraum davor verglichen. Alles liegt nur auf diesem Handy, solange du es nicht für die Sicherung freigibst (Abschnitt 12).
+
+### Schlafdaten aus Sleep Cycle
+
+1. In Sleep Cycle: **Profil**, **Mehr**, auf Android **Datenbank**, auf dem iPhone **Konto**, dann **Export Database to CSV**. Auf Deutsch können die Namen etwas anders lauten.
+2. In der Familien-App: **Mehr**, **Schlaf und Wecker**, **Aus Sleep Cycle importieren** und die Datei auswählen.
+3. Vorschau prüfen und eintragen.
+
+Übernommen werden Zeiten, Schlafdauer, Phasen in Minuten, Schlafwert, Schnarchen und Notizen, auf Wunsch auch Schritte. Was sich mit vorhandenem Schlaf überschneidet, lässt die App aus. Den Verlauf einer Nacht und die Tonaufnahmen enthält die Datei nicht. Im selben Fenster machst du einen Import **rückgängig**. Die Daten bleiben auf dem Gerät, auf dem du importierst.
 
 ### Reaktionstest
 
-Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Nacht auch auf **Heute**. Zuerst siehst du, welches Bild zählt. In acht Runden steht es neben einem falschen, in zwei fehlt es, dann tippst du nichts an. Die App merkt sich Tempo und Fehler und zeigt den Verlauf.
+Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Nacht auch auf **Heute**. Zuerst siehst du, welches Bild in welcher Farbe zählt. Danach erscheinen auf dem ganzen Bildschirm drei bis fünf Bilder in wechselnder Größe und Lage, darunter dasselbe Bild in der falschen Farbe. Tippe nur das richtige an. In einem Teil der zehn Runden fehlt es, dann tippst du nichts an. Die App merkt sich Tempo und Fehler. Ergebnisse der früheren, einfacheren Fassung zählen nicht in den neuen Verlauf.
 
 ### Rauchfrei
 
@@ -87,13 +95,22 @@ Die App kennt zwei Personen, die beide über dasselbe Google-Konto laufen. Jedes
 
 Sind durch verschiedene Namen zu viele Personen entstanden, erscheint auf **Heute** die Karte **Wer benutzt die App?**. Tippe auf **Festlegen**, trag beide Namen ein und wähle bei jedem alten Namen, zu wem er gehört. Arbeitszeiten, Ausgaben, Steuer und alles andere ziehen mit um, gelöscht wird nichts. Das machst du einmal auf einem Gerät, die anderen übernehmen es beim nächsten Abgleich. Rückgängig machen kannst du es auf demselben Gerät unter **Mehr**, **Familie und Kalender**. Dort wechselst du auch die Person eines Geräts.
 
-Unter **Steuer** wählst du oben, ob du beide oder nur eine Person sehen möchtest. Beim Kassenbon steht dabei, für wen er zählt.
+Unter **Steuer** wählst du oben, ob du alles, eine Person oder nur Gemeinsames sehen möchtest. Beim Kassenbon steht dabei, für wen er zählt.
 
 ## 4. Felder in den Kalender ziehen
 
 Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
 
 Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
+
+### Termine aus Cozi oder einem anderen Kalender
+
+1. Melde dich am Computer auf [my.cozi.com](https://my.cozi.com) an: **Settings**, **Shared Cozi Calendars**, **All** auf **Shared** stellen, **View or send Cozi URL**, Adresse kopieren und im Browser öffnen. Er lädt eine Datei herunter, die auf `.ics` endet. Stell die Freigabe danach wieder ab.
+2. In der App: **Mehr**, **Familie und Kalender**, **Termine aus einem anderen Kalender importieren**, **Dateien auswählen**. Es gehen `.ics` und die Tagesmails von Cozi (`.eml`), auch mehrere auf einmal.
+3. **Wer ist wer?** Ordne die Namen aus der Datei einmal zu. Für Schulen oder Themen wählst du **Nur ein Stichwort**. Der Name kommt dann in die Notiz.
+4. Wähle die Kalender und prüfe die Termine. Haken weg heißt: nicht übernehmen.
+
+Was mit gleichem Titel und Beginn schon im Kalender steht, ist abgewählt. Gesundheitsangaben wie der Zyklus sind es auch, denn im Kalender könnten sie alle sehen, die ihn sehen. Serien ohne Ende werden echte Serien, die übrigen einzelne Termine. Jeden Import kannst du **rückgängig** machen. Kalender, die in Cozi nur abonniert sind, zum Beispiel ein Stundenplan, können in der Datei fehlen.
 
 ## 5. Claude
 
@@ -118,6 +135,8 @@ Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 4. **Sparziele:** Ziel und Datum eintragen, die App rechnet aus, wie viel im Monat nötig ist.
 
 Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
+
+**Du, die andere Person oder gemeinsam:** Bei jeder Ausgabe, jedem festen Posten, Budget und Sparziel wählst du, wem es gehört. Oben filterst du danach. Ein gemeinsames Budget zählt alle Ausgaben des Bereichs, ein persönliches nur die der Person. **Gemeinsam** teilt nichts auf: Bei der Steuer steht eine gemeinsame Ausgabe für sich, wer sie ansetzt, entscheidet ihr. Alte Einträge bleiben, wie sie sind, und lassen sich ändern.
 
 ### Scannen und fotografieren
 
@@ -171,7 +190,7 @@ Das Foto speichert die App nicht. Heb den Bon auf.
 
 ### Vorhandene Daten übernehmen
 
-Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Die App liest nur, deine Dateien bleiben unverändert.
+Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Termine und Schlafdaten gehen dort auch (Abschnitte 4 und 2). Die App liest nur, deine Dateien bleiben unverändert.
 
 - **Fertige Importdatei (.json):** Datei auswählen, Vorschau prüfen, eintragen.
 - **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu, auch direkt deinen Tätigkeitsstätten. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
@@ -226,11 +245,17 @@ Das geht am Computer mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
 2. Öffne <https://kullukschan.github.io/zyklus/familie/> und verbinde die App mit dem Familien-Code, falls noch nicht geschehen.
 3. Geh auf **Mehr**, **Sicherung**, **Ordner wählen**, such den Ordner aus und erlaube das Speichern. Am besten wählst du „Bei jedem Besuch erlauben“.
 
-Die App legt dann Unterordner an, zum Beispiel Auto, Steuer, Arbeit, Geld, Kalender, Essen, Listen und Inventar, mit lesbaren Textdateien. Im Ordner **Sicherung** liegt je Monat eine vollständige Datei, aus der du Verlorenes zurückholen kannst.
+4. Unter **Was soll gesichert werden?** ist alles angehakt. Nimm weg, was du nicht möchtest, und tippe auf **Jetzt sichern**.
 
-Gesichert wird, wenn du auf **Jetzt sichern** tippst, und einmal am Tag von selbst, sobald du die App am Computer öffnest und der Browser den Ordner dauerhaft freigegeben hat. Die Textdateien werden jedes Mal neu geschrieben, eigene Notizen gehören deshalb in andere Dateien. Fremde Dateien ändert die App nicht, und sie löscht nichts.
+Die App legt Unterordner an, zum Beispiel Geld, Steuer, Arbeit, Auto, Inventar, Gesundheit, Kalender und Listen. Darin liegen Tabellen (`.csv`, öffnen sich in Excel) und lesbare Textdateien, getrennt nach dir, der anderen Person und gemeinsam. Im Ordner **Sicherung** liegen die Dateien, aus denen du Verlorenes zurückholen kannst.
 
-Zyklus, Schlaf und Schritte sind nicht dabei. Geldbeträge und Arbeitszeiten stehen lesbar in den Dateien und liegen damit auch bei Microsoft.
+**Private Angaben freigeben:** Schlaf, Tagesprotokoll, Rauchfrei, Reaktionstest, Zyklus, private Jubiläen und genaue Arbeitsorte liegen nur auf dem Handy. Damit sie am Computer ankommen, tippst du einmal **auf deinem Handy** unter **Mehr**, **Sicherung** auf **Für meinen Computer**. Sie werden verschlüsselt übertragen. Jede Person entscheidet das auf ihrem eigenen Gerät.
+
+**Tonaufnahmen:** auf dem Handy unter **Mehr**, **Sicherung**, **Tonaufnahmen sichern**. Alle Aufnahmen kommen in eine ZIP-Datei, nach Nächten geordnet und überall abspielbar. Wähle als Ort OneDrive, falls dein Handy es anbietet. Sonst speichere sie unter Downloads und lade sie in der OneDrive-App hoch. Beim nächsten Mal genügt **Nur neue sichern**.
+
+Gesichert wird, wenn du auf **Jetzt sichern** tippst, und danach einmal am Tag von selbst, sobald du die App am Computer öffnest und der Browser den Ordner dauerhaft freigegeben hat. Die Dateien werden dabei neu geschrieben, eigene Notizen gehören deshalb in andere Dateien. Fremde Dateien ändert die App nicht, und sie löscht nichts.
+
+Die Dateien sind **nicht verschlüsselt** und liegen mit OneDrive auch bei Microsoft. Wer den Ordner sehen darf, kann Geldbeträge und Gesundheitsangaben lesen. Teile ihn also nur bewusst.
 
 ## 13. Erinnerungen, To-dos und Überblick
 
@@ -265,10 +290,10 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 | Termine | euer Google Kalender |
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
-| davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
-| genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
+| davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
+| genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
-| Tonaufnahmen | nur auf dem Handy |
+| Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
@@ -276,7 +301,7 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 
 Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
 
-Diese Daten sind weg, wenn du die App löschst oder das Handy verlierst. Für Schlaf, Schritte, Tagesprotokoll, Rauchfrei und Reaktionstest gibt es unter **Rückblick** eine Sicherungsdatei, für den Zyklus eine eigene auf seiner Seite. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
+Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy verlierst. Für Schlaf, Schritte, Tagesprotokoll, Rauchfrei und Reaktionstest sorgt die Freigabe für die Sicherung vor (Abschnitt 12). Von Hand geht es unter **Rückblick**, für den Zyklus auf seiner Seite. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
 ## 15. Wie genau ist das?
 

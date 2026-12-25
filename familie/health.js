@@ -11,20 +11,22 @@ window.HEALTH = (function () {
 
   // ---------------------------------------------------------------- Verschlüsselte Freigaben
   const ckey = () => crypto.subtle.importKey("raw", b64d(S.conn.key), "AES-GCM", false, ["encrypt", "decrypt"]);
-  async function seal(o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await ckey(), new TextEncoder().encode(JSON.stringify(o)))), a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); let s = ""; a.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
-  async function unseal(t) { const a = b64d(t); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.slice(0, 12) }, await ckey(), a.slice(12)))); }
+  const seal = o => sealB(new TextEncoder().encode(JSON.stringify(o)));
+  async function sealB(B) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await ckey(), B)), a = new Uint8Array(12 + c.length); a.set(iv); a.set(c, 12); let s = ""; a.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  async function unsealB(t) { const a = b64d(t); return crypto.subtle.decrypt({ name: "AES-GCM", iv: a.slice(0, 12) }, await ckey(), a.slice(12)); }
+  const unseal = async t => JSON.parse(new TextDecoder().decode(await unsealB(t)));
   /** Freigabe schreiben oder zurückziehen, nur wenn sich der Inhalt geändert hat */
   async function publish(kind, data) {
     if (DEMO || !S.conn || !S.me) return;
     const id = "share-" + kind + "-" + S.me, h = JSON.stringify(data); G.pub = G.pub || {};
-    if (!data) { if (S.items[id]) del(id); if (G.pub[kind]) { delete G.pub[kind]; keep(); } return; }
+    if (!data) { if (G.pub[kind]) { if (S.items[id]) del(id); delete G.pub[kind]; keep(); } return; } // nur zurückziehen, was dieses Gerät selbst freigegeben hat
     if (G.pub[kind] === h && S.items[id]) return;
     const enc = await seal(data); G.pub[kind] = h; keep(); put("share", { who: S.me, kind, enc }, id);
   }
   /** Freigaben der anderen entschlüsseln */
   async function open() {
     if (DEMO || !S.conn) return; let neu = false; const ids = {};
-    for (const s of all("share")) { if (s.who === S.me) continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
+    for (const s of all("share")) { if (s.who === S.me || s.kind === "save") continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
     Object.keys(OPEN).forEach(k => { if (!ids[k]) { delete OPEN[k]; neu = true; } });
     if (neu) render();
   }
@@ -35,8 +37,51 @@ window.HEALTH = (function () {
     const n = TB.perDay(nights()).slice(-7).map(x => ({ d: x.day, a: x.asleep, q: x.q == null ? 0 : x.q }));
     publish("sleep", G.share.sleep && n.length ? { v: 1, n } : null);
     const t = today(), st = {}; for (let i = 0; i < 7; i++) { const k = L.addDays(t, -i); if (G.steps[k] != null) st[k] = G.steps[k]; }
-    publish("steps", G.share.steps && Object.keys(st).length ? { v: 1, s: st } : null);
+    publish("steps", G.share.steps && Object.keys(st).length ? { v: 1, s: st } : null); publishSave();
   }
+  // ---------------------------------------------------------------- Freigabe für die Sicherung am Computer
+  /* Alle Angaben dieses Geräts, nach Jahren geteilt, gepackt, verschlüsselt und in Stücke zerlegt, weil eine Zelle der Tabelle höchstens 45.000 Zeichen fasst.
+     G.share.save: { who: "" nicht freigegeben, "me" nur für Geräte derselben Person, "all" für alle, off: [abgewählte Teile] } */
+  const PARTS = [["schlaf", "Schlaf"], ["tage", "Tagesprotokoll und Schritte"], ["frei", "Rauchfrei"], ["wach", "Reaktionstest"], ["jub", "Private Jubiläen"], ["zyklus", "Zyklus"], ["orte", "Arbeitsorte mit genauem Standort"]], MAXL = 40000;
+  const mySave = () => all("share").filter(s => s.kind === "save" && s.dev === G.dev && G.dev), hex = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 12).map(b => b.toString(16).padStart(2, "0")).join("");
+  const zip = async (B, S1) => new Uint8Array(await new Response(new Blob([B]).stream().pipeThrough(S1)).arrayBuffer());
+  /** Angaben nach Jahr, „x“ für alles ohne Datum. Schritte von heute fehlen, sonst würde bei jedem Öffnen neu übertragen. */
+  function bundle(off) {
+    const has = k => !(off || []).includes(k), Y = {}, y = d => { const k = String(d).slice(0, 4); return Y[k] = Y[k] || {}; }, set = (o, k, i, v) => { (o[k] = o[k] || {})[i] = v; }, t = today();
+    if (has("schlaf")) Object.keys(G.stats).filter(i => G.stats[i].s).sort().forEach(i => { const s = G.stats[i].s, o = y(s.day); set(o, "stats", i, G.stats[i]); if ((G.nt || {})[i]) set(o, "nt", i, G.nt[i]); Object.keys(G.clips || {}).filter(c => c.startsWith(i + "/")).forEach(c => set(o, "clips", c, G.clips[c])); const n = NACHT.catsOf(Object.assign({ id: i }, s)).map(NACHT.catName); if (n.length) set(o, "k", i, n); });
+    if (has("tage")) { Object.keys(G.days || {}).sort().forEach(d => set(y(d), "days", d, G.days[d])); Object.keys(G.steps).sort().filter(d => d < t).forEach(d => set(y(d), "steps", d, G.steps[d])); }
+    if (has("wach")) (G.rt || []).forEach(x => { const o = y(L.keyOf(new Date(x.at))); (o.rt = o.rt || []).push(x); });
+    const x = {}; if ((has("schlaf") || has("tage")) && (G.own || []).length) x.own = G.own; if (has("frei") && G.sf) x.sf = G.sf; if (has("jub") && (G.jub || []).length) x.jub = G.jub; if (has("zyklus") && G.cyc) x.cyc = G.cyc; if (has("orte") && !DEMO && places().length) x.pl = places(); if (Object.keys(x).length) Y.x = x;
+    return Y;
+  }
+  let sending = null; const publishSave = () => sending = (sending || Promise.resolve()).then(sendSave).catch(() => { });
+  async function sendSave() {
+    if (DEMO || !S.conn || !S.me) return; const c = G.share.save || {}, me = S.me, old = mySave(); if (!c.who) { if (old.length) putMany(old.map(s => ({ id: s.id, del: true }))); if (G.psv) { delete G.psv; keep(); } return; }
+    if (!G.dev) G.dev = uid().slice(0, 10); const Y = bundle(c.off), P = G.psv = G.psv || {}, out = [], ids = new Set();
+    for (const y of Object.keys(Y)) {
+      const j = JSON.stringify(Y[y]), h = await hex(me + c.who + j), id = i => "share-save-" + G.dev + "-" + y + "-" + i, was = P[y];
+      if (was && was.h === h && Array.from({ length: was.n }, (_, i) => id(i)).every(k => S.items[k])) { for (let i = 0; i < was.n; i++) ids.add(id(i)); continue; }
+      let B = new TextEncoder().encode(j), z = 0; if (window.CompressionStream) { B = await zip(B, new CompressionStream("gzip")); z = 1; } const e = await sealB(B), n = Math.ceil(e.length / MAXL), at = Date.now(); if (S.me !== me || (G.share.save || {}).who !== c.who) return;
+      for (let i = 0; i < n; i++) { ids.add(id(i)); out.push({ id: id(i), type: "share", data: { who: me, kind: "save", dev: G.dev, y, i, n, h, z, at, all: c.who === "all" ? 1 : 0, enc: e.slice(i * MAXL, (i + 1) * MAXL) } }); } P[y] = { h, n };
+    }
+    Object.keys(P).forEach(y => { if (!Y[y]) delete P[y]; }); mySave().forEach(s => { if (!ids.has(s.id)) out.push({ id: s.id, del: true }); }); if (out.length) { keep(); putMany(out); }
+  }
+  const mix = (a, b) => {
+    ["stats", "nt", "clips", "k"].forEach(k => { a[k] = Object.assign(a[k] || {}, b[k]); }); a.days = a.days || {}; Object.keys(b.days || {}).forEach(d => { const o = a.days[d], n = b.days[d]; a.days[d] = o ? Object.assign({}, o, n, { f: Object.assign({}, o.f, n.f) }) : n; }); a.steps = a.steps || {}; Object.keys(b.steps || {}).forEach(d => { a.steps[d] = Math.max(a.steps[d] || 0, b.steps[d]); });
+    [["rt", "at"], ["jub", "id"], ["own", "id"], ["pl", "id"]].forEach(([k, i]) => { a[k] = (a[k] || []).concat((b[k] || []).filter(x => !(a[k] || []).some(y => y[i] === x[i]))); }); a.rt.sort((p, q) => p.at - q.at);
+    if (b.sf && (!a.sf || !!a.sf.off && !b.sf.off || !!a.sf.off === !!b.sf.off && b.sf.since > a.sf.since)) a.sf = b.sf; if (b.cyc && (!a.cyc || b.cyc.pd.length > a.cyc.pd.length)) a.cyc = b.cyc; return a;
+  };
+  /** Für die Sicherung: { person: { d: Daten, bad: unvollständig angekommen } }. Dabei sind die Angaben dieses Geräts und alles, was für es freigegeben ist. */
+  async function forBackup() {
+    const out = {}, get1 = w => out[w] = out[w] || { d: mix({}, {}), bad: false }, by = {}; if (S.me) Object.values(bundle()).forEach(b => mix(get1(S.me).d, b));
+    if (S.conn) { all("share").filter(s => s.kind === "save" && person(s.who) && s.dev !== G.dev && (s.who === S.me || s.all)).forEach(s => { const k = s.who + "|" + s.dev + "|" + s.y; (by[k] = by[k] || []).push(s); });
+      for (const X of Object.values(by)) { const o = get1(X[0].who), n = X[0].n; X.sort((a, b) => a.i - b.i); try { if (X.length !== n || X.some((s, i) => s.i !== i || s.h !== X[0].h)) throw 0; let B = await unsealB(X.map(s => s.enc).join("")); if (X[0].z) B = await zip(B, new DecompressionStream("gzip")); mix(o.d, JSON.parse(new TextDecoder().decode(B))); } catch (e) { o.bad = true; } } }
+    return out;
+  }
+  /** Wer hat etwas freigegeben? [{ who, all, at, dev, mine: von diesem Gerät }] */
+  const releases = () => { const by = {}; all("share").filter(s => s.kind === "save" && person(s.who)).forEach(s => { const k = s.who + s.dev, o = by[k] = by[k] || { who: s.who, dev: s.dev, all: !!s.all, at: 0, mine: s.dev === G.dev }; o.at = Math.max(o.at, s.at || 0); }); return Object.values(by).sort((a, b) => b.at - a.at); };
+  const dropRelease = dev => putMany(all("share").filter(s => s.kind === "save" && s.dev === dev && s.who === S.me).map(s => ({ id: s.id, del: true })));
+  const hasOwn = () => Object.keys(bundle()).length > 0;
   let shT; const later = () => { clearTimeout(shT); shT = setTimeout(publishAll, 1200); };
 
   // ---------------------------------------------------------------- Zyklus
@@ -110,26 +155,28 @@ window.HEALTH = (function () {
     while (i < n) { let j = i; while (j < n && s.st[j] === s.st[i]) j++; const a = i / n * 640, w = Math.max(1.5, (j - i) / n * 640), k = s.st[i]; r += `<rect x="${a.toFixed(1)}" y="${y[k] - 9}" width="${w.toFixed(1)}" height="18" rx="3" fill="${k === "d" ? "#4a62b8" : col[k]}"/>`; i = j; }
     return `<svg class="hyp" viewBox="0 0 640 110" preserveAspectRatio="none" role="img" aria-label="Verlauf der Nacht">${r}</svg><div class="key" style="justify-content:space-between"><span>${time(s.from)}</span><span><i style="background:var(--acc)"></i>wach</span><span><i style="background:var(--link)"></i>leicht</span><span><i style="background:#4a62b8"></i>tief</span><span>${time(s.to)}</span></div>`;
   }
-  const nightHtml = s => `<div class="big">${Math.floor(s.asleep / 60)}<small> Std. </small>${s.asleep % 60}<small> Min. geschlafen</small></div>${s.gap > 5 ? `<p class="late">Die Messung war ${s.gap} Minuten unterbrochen. Prüf unten die Einstellungen für die Nacht.</p>` : ""}${hyp(s)}<div class="nums"><div><b>${s.q} von 100</b><small>Schlafwert</small></div><div><b>${s.latency} Min.</b><small>bis eingeschlafen</small></div><div><b>${s.wakes}-mal</b><small>kurz wach</small></div><div><b>${s.snore} Min.</b><small>geschnarcht</small></div><div><b>${time(s.on)}</b><small>eingeschlafen</small></div><div><b>${time(s.off)}</b><small>aufgewacht</small></div></div>`;
+  /** Kennzahlen einer aus Sleep Cycle übernommenen Nacht. Einen Verlauf gibt es dafür nicht. */
+  const oldHtml = s => { const X = [[s.q == null ? null : s.q + " von 100", "Schlafwert laut Sleep Cycle"], [s.latency == null ? null : s.latency + " Min.", "bis eingeschlafen"], [s.light == null ? null : s.light + " Min.", "leichter Schlaf"], [s.deep == null ? null : s.deep + " Min.", "tiefer Schlaf"], [s.dream ? s.dream + " Min." : null, "Traumschlaf"], [s.awake == null ? null : s.awake + " Min.", "wach"], [s.snore == null ? null : s.snore + " Min.", "geschnarcht"], [time(s.on), "eingeschlafen"], [time(s.off), "aufgewacht"]]; return `<div class="big">${Math.floor(s.asleep / 60)}<small> Std. </small>${s.asleep % 60}<small> Min. ${s.est ? "im Bett" : "geschlafen"}</small></div><div class="nums">${X.filter(x => x[0] != null).map(x => `<div><b>${x[0]}</b><small>${x[1]}</small></div>`).join("")}</div><p class="mute">Übernommen aus Sleep Cycle.</p>`; };
+  const nightHtml = s => s.src ? oldHtml(s) : `<div class="big">${Math.floor(s.asleep / 60)}<small> Std. </small>${s.asleep % 60}<small> Min. geschlafen</small></div>${s.gap > 5 ? `<p class="late">Die Messung war ${s.gap} Minuten unterbrochen. Prüf unten die Einstellungen für die Nacht.</p>` : ""}${hyp(s)}<div class="nums"><div><b>${s.q} von 100</b><small>Schlafwert</small></div><div><b>${s.latency} Min.</b><small>bis eingeschlafen</small></div><div><b>${s.wakes}-mal</b><small>kurz wach</small></div><div><b>${s.snore} Min.</b><small>geschnarcht</small></div><div><b>${time(s.on)}</b><small>eingeschlafen</small></div><div><b>${time(s.off)}</b><small>aufgewacht</small></div></div>`;
   const week = (arr, val, txt) => { const max = Math.max(1, ...arr.map(val)); return `<div class="bars">${arr.map(x => `<div class="${x.now ? "now" : ""}">${txt(x)}<i style="height:${Math.round(val(x) / max * 100)}px"></i>${x.l}</div>`).join("")}</div>`; };
   PAGES.schlaf = { t: "Schlaf und Wecker", s: () => { const n = TB.perDay(nights()), l = n[n.length - 1]; return l ? "Zuletzt " + L.hm(l.asleep) : NATIVE ? "Wecker, Schlafdauer, Schnarchen" : "Messen geht in der Android-App"; }, r: v => {
-    readNights(); const N = TB.perDay(nights()), last = N[N.length - 1], lp = last && (last.parts.filter(x => !x.man).sort((a, b) => b.asleep - a.asleep)[0]), st = NATIVE ? J(() => NATIVE.sleepState(), {}) : {}, A = G.alarm, sh = shared("sleep");
+    readNights(); const N = TB.perDay(nights()), last = N[N.length - 1], lp = last && (last.parts.filter(x => !x.man || x.src).sort((a, b) => b.asleep - a.asleep)[0]), st = NATIVE ? J(() => NATIVE.sleepState(), {}) : {}, A = G.alarm, sh = shared("sleep");
     let h = "";
     if (NATIVE && st.running) h += `<section class="hint top1"><h3>Die Messung läuft seit ${time(st.since)}</h3><p>${st.wake ? "Der Wecker klingelt spätestens um " + time(st.wake) + "." : "Ohne Wecker."} Leg das Handy neben das Kopfkissen und steck es ans Ladegerät.</p><div class="row"><button class="btn main" id="sx">Aufgewacht, Messung beenden</button></div></section>`;
     else if (NATIVE) h += `<h2>Wecker</h2><form id="sf"><label><span class="hidden">Weckzeit</span><input class="clock" type="time" name="time" required value="${A.time}" aria-label="Weckzeit"></label><label class="c"><input type="checkbox" name="on"${A.on ? " checked" : ""}> Wecken</label><label class="f">In leichter Schlafphase wecken<select name="win">${opts([[0, "Nein, genau zur Weckzeit"], [15, "bis zu 15 Minuten früher"], [30, "bis zu 30 Minuten früher"], [45, "bis zu 45 Minuten früher"]], A.win)}</select></label><label class="c"><input type="checkbox" name="snore"${A.snore ? " checked" : ""}> <span>Schnarchen aufnehmen<small class="mute">Kurze Ausschnitte, bleiben nur auf diesem Handy</small></span></label>${NATIVE.deleteClip ? `<label class="c"><input type="checkbox" name="other"${A.other ? " checked" : ""}> <span>Auch andere Geräusche aufnehmen<small class="mute">Zum Beispiel Fernseher, Husten oder Lärm von draußen. Darauf können auch Gespräche sein, sag also Bescheid, wenn jemand mit im Zimmer schläft.</small></span></label>` : ""}
       <button class="btn main wide">Schlafen gehen</button></form><div class="row"><button class="btn" id="sa">Nur Wecker stellen</button><button class="btn" id="sc">Zusätzlich in der Uhr-App stellen</button></div>${st.wake ? `<p>Gestellt: ${esc(rel(L.keyOf(new Date(st.wake))))} um ${time(st.wake)}. <button class="btn small bad" id="so">Ausschalten</button></p>` : ""}`;
     else if (!DEMO) h += `<p>Schlaf messen und wecken kann nur die Android-App. Eine Web-App auf dem iPhone darf nachts weder das Mikrofon noch die Bewegungssensoren benutzen.</p>`;
     if (last) { const many = last.parts.flatMap(TB.segs).length > 1; h += `<h2>${last.day === today() ? "Letzte Nacht" : esc((lp ? "Nacht auf " : "Schlaf am ") + L.wdm(last.day))}</h2>${many ? `<p><b>Zusammen ${L.hm(last.asleep)}</b></p>${NACHT.partList(last)}` : ""}${lp ? nightHtml(lp) : many ? "" : NACHT.partList(last)}<div class="row">${lp ? '<button class="btn main" id="sl">Phasen und Einordnen</button>' : ""}<button class="btn" id="sd1">Heute eintragen</button></div>`; }
-    h += NACHT.times() + `<div class="row"><button class="btn small" id="sad">Schlaf nachtragen</button></div>`;
+    h += NACHT.times() + `<div class="row"><button class="btn small" id="sad">Schlaf nachtragen</button><button class="btn small" id="ssc">Aus Sleep Cycle importieren</button></div>`;
     h += `<div class="menu"><button id="sg1">${badge("rueck")}<span>Rückblick<small>Woche, Monat, Quartal, Halbjahr und Jahr vergleichen</small></span></button><button id="swa">${badge("wach")}<span>Reaktionstest<small>Wie wach bist du nach dem Aufwachen?</small></span></button></div>`;
     if (N.length > 1) h += `<h2>Letzte Nächte</h2>${week(N.slice(-7).map(x => ({ l: W[L.wday(x.day)], a: x.asleep, now: x === last })), x => x.a, x => Math.floor(x.a / 60) + ":" + String(x.a % 60).padStart(2, "0"))}${N.length ? `<ul class="list">${N.slice().reverse().slice(0, 14).map(x => `<li><button class="body" data-n="${x.day}">${esc(L.wdm(x.day))}<small>${L.hm(x.asleep)}${x.parts.length > 1 ? " in " + x.parts.length + " Abschnitten" : ""}, ${esc([x.q == null ? "nachgetragen" : "Schlafwert " + x.q].concat([...new Set(x.parts.flatMap(NACHT.catsOf))].map(NACHT.catName)).join(", "))}</small></button></li>`).join("")}</ul>` : ""}${NACHT.space()}`;
     sh.forEach(o => { const a = o.d.n[o.d.n.length - 1]; h += `<h2>${esc(pname(o.who))}</h2><p>${esc(L.wdm(a.d))}: ${L.hm(a.a)}, Schlafwert ${esc(a.q)}</p>`; });
     if (NATIVE) { const X = J(() => NATIVE.setup(), {}); const row = (k, ok, t, s) => `<li><button class="body" data-fix="${k}">${t}<small class="${ok ? "" : ok === false ? "late" : "mute"}">${ok ? "Erledigt" : s}</small></button></li>`;
       h += `<h2>Damit es nachts zuverlässig läuft</h2><p class="mute">Xiaomi beendet Apps im Hintergrund gern. Geh diese Punkte einmal durch.</p><ul class="list">${row("notif", X.notif, "Benachrichtigungen erlauben", "Fehlt noch, tippen")}${row("mic", X.mic, "Mikrofon erlauben", "Fehlt noch, tippen")}${row("full", X.full, "Wecker auf dem Sperrbildschirm zeigen", "Fehlt noch, tippen")}${row("battery", X.battery, "Akku: keine Einschränkungen", "Fehlt noch, tippen")}${row("auto", null, "Autostart einschalten", "Tippen und bei „Familie“ einschalten")}</ul><div class="row"><button class="btn" id="st">Probewecker in 10 Sekunden</button></div>`; }
-    h += `<h2>Freigabe</h2><label class="c"><input type="checkbox" id="ss"${G.share.sleep ? " checked" : ""}> <span>Schlafdauer und Schlafwert mit der Familie teilen<small class="mute">Tonaufnahmen werden nie übertragen</small></span></label><p class="mute">Die Dauer ist brauchbar geschätzt, die Phasen nur grob. Ein Handy misst Bewegung und Geräusche, keine Hirnströme. Zur medizinischen Beurteilung taugt das nicht.</p>`;
+    h += `<h2>Freigabe</h2><label class="c"><input type="checkbox" id="ss"${G.share.sleep ? " checked" : ""}> <span>Schlafdauer und Schlafwert mit der Familie teilen<small class="mute">Tonaufnahmen werden dabei nicht übertragen</small></span></label><p class="mute">Die Dauer ist brauchbar geschätzt, die Phasen nur grob. Ein Handy misst Bewegung und Geräusche, keine Hirnströme. Zur medizinischen Beurteilung taugt das nicht.</p>`;
     v.innerHTML = h;
     $("ss").onchange = e => { G.share.sleep = e.target.checked; keep(); later(); };
-    v.querySelectorAll("[data-fix]").forEach(b => { b.onclick = () => NATIVE.fix(b.dataset.fix); }); v.querySelectorAll("[data-n]").forEach(b => { b.onclick = () => { const d = TB.perDay(nights()).find(x => x.day === b.dataset.n); if (d.parts.length === 1) NACHT.night(d.id); else sheet(`<h2>Nacht auf ${esc(L.wdm(d.day))}</h2><p>Tippe einen Abschnitt an.</p>${NACHT.partList(d)}<div class="row"><button class="btn main" data-x>Fertig</button></div>`, NACHT.bindParts); }; }); NACHT.bindParts(v); NACHT.bindTimes(v); $("sad").onclick = () => NACHT.addSleep(today()); $("swa").onclick = () => go("mehr", "wach");
+    v.querySelectorAll("[data-fix]").forEach(b => { b.onclick = () => NATIVE.fix(b.dataset.fix); }); v.querySelectorAll("[data-n]").forEach(b => { b.onclick = () => { const d = TB.perDay(nights()).find(x => x.day === b.dataset.n); if (d.parts.length === 1) NACHT.night(d.id); else sheet(`<h2>Nacht auf ${esc(L.wdm(d.day))}</h2><p>Tippe einen Abschnitt an.</p>${NACHT.partList(d)}<div class="row"><button class="btn main" data-x>Fertig</button></div>`, NACHT.bindParts); }; }); NACHT.bindParts(v); NACHT.bindTimes(v); $("sad").onclick = () => NACHT.addSleep(today()); $("ssc").onclick = () => DEMO ? toast("Mit Beispieldaten geht das nicht") : SLIMP.open(); $("swa").onclick = () => go("mehr", "wach");
     if ($("sl")) $("sl").onclick = () => NACHT.night(lp.id); if ($("sr1")) $("sr1").onclick = NACHT.tidy; $("sg1").onclick = () => go("mehr", "rueck"); if ($("sd1")) $("sd1").onclick = () => NACHT.day(today()); if ($("st")) $("st").onclick = () => { NATIVE.testAlarm(); toast("Sperr jetzt den Bildschirm. In 10 Sekunden klingelt es.", 6000); };
     if ($("sx")) $("sx").onclick = () => { NATIVE.sleepStop(); if (st.wake && confirm("Den Wecker um " + time(st.wake) + " auch ausschalten?")) NATIVE.alarm(0, 0); setTimeout(render, 700); }; if ($("so")) $("so").onclick = () => { NATIVE.alarm(0, 0); render(); };
     if ($("sf")) {
@@ -160,6 +207,7 @@ window.HEALTH = (function () {
   window.__onNative = (what, d) => {
     if (what === "speech") return SPEAK.native(d);
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = d.days[k]; }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
+    if (what === "clips") { BACKUP.clipsDone(d); return; }
     if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); render(); }
     if (what === "plant") PFLANZEN.native(d || {});
     if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
@@ -173,14 +221,14 @@ window.HEALTH = (function () {
     for (let d = 44; d >= 0; d--) { const E = [], a = new Date(L.addDays(t, -d - 1) + "T22:50").getTime() + d * 5e5, n = 830 + (d * 37) % 90 - (d % 5 === 4 ? 70 : 0); for (let i = 0; i < n; i++) { const c = (i % 190) / 190, wake = (d === 2 && i > 420 && i < 500) || i < 22 || i > n - 8 || i === 402 || i === 403 || i === 404; E.push([a + i * 3e4, wake ? 9 : c > 0.62 ? ((i * 7 + d) % 5 === 0 ? 2.2 : 0.3) : ((i * 13) % 41 === 0 ? 0.6 : 0), 30, i % 300 > 250 ? 1 : 0]); } const s = L.sleepStats(E); if (s) demoN.push(Object.assign({ id: "n" + d, day: L.keyOf(new Date(s.to)) }, s)); }
     demoN.push({ id: "m1", man: 1, on: new Date(L.addDays(t, -1) + "T14:10").getTime(), off: new Date(L.addDays(t, -1) + "T14:55").getTime(), asleep: 45 });
     G.sf = { since: Date.now() - 9.3 * 864e5, cost: 700, n: 20, won: 6, runs: [], slips: [], notes: [{ d: L.addDays(t, -6), t: "Gerüche fallen mir viel stärker auf" }] }; G.jub = [];
-    G.rt = [520, 498, 540, 470, 455, 480, 462, 430, 447, 418, 436, 425].map((ms, i) => ({ at: new Date(L.addDays(t, i - 13) + "T07:20").getTime(), up: 25 + i, ms, fast: ms - 90, hit: 8, wrong: 0, miss: 0, fa: i % 4 ? 0 : 1, right: i % 4 ? 10 : 9, early: 0 }));
+    G.rt = [520, 498, 540, 470, 455, 480, 462, 430, 447, 418, 436, 425].map((ms, i) => ({ at: new Date(L.addDays(t, i - 13) + "T07:20").getTime(), up: 25 + i, ms: ms + 260, v: 2, fast: ms + 90, hit: 8, wrong: 0, miss: 0, fa: i % 4 ? 0 : 1, right: i % 4 ? 10 : 9, early: 0 }));
   }
   // nach jedem Abgleich neue Freigaben entschlüsseln
   let lastRev = -1;
   setInterval(() => { if (S.rev !== lastRev) { lastRev = S.rev; open(); } }, 1500);
   /** Das Handy gehört jetzt einer anderen Person: alte Freigaben zurückziehen, unter der neuen neu schreiben */
-  function moved(old) { if (DEMO) return; Object.keys(G.pub || {}).forEach(k => { const id = "share-" + k + "-" + old; if (S.items[id]) del(id); }); G.pub = {}; keep(); later(); }
+  function moved(old) { if (DEMO) return; Object.keys(G.pub || {}).forEach(k => { const id = "share-" + k + "-" + old; if (S.items[id]) del(id); }); G.pub = {}; const X = mySave(); if (X.length) putMany(X.map(s => ({ id: s.id, del: true }))); G.psv = {}; keep(); later(); }
   /** Nacht samt allem, was dazu eingetragen ist, löschen */
   function dropNight(id) { if (NATIVE && !DEMO) NATIVE.deleteNight(id); delete G.stats[id]; if (G.nt) delete G.nt[id]; Object.keys(G.clips || {}).forEach(k => { if (k.startsWith(id + "/")) delete G.clips[k]; }); if (demoN) demoN = demoN.filter(n => n.id !== id); listed = listed.filter(n => n.id !== id); keep(); later(); }
-  return { moved, hard, nights, addSleep, todayCard, nightHtml, dropNight, data: () => G, keep, listed: () => listed, read: readNights, bindToday: v => { v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }); v.querySelectorAll("[data-day]").forEach(b => { b.onclick = () => NACHT.day(new Date().getHours() < 12 ? L.addDays(today(), -1) : today()); }); NACHT.bindAsk(v); }, resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
+  return { PARTS, forBackup, releases, dropRelease, hasOwn, publishSave, moved, hard, nights, addSleep, todayCard, nightHtml, dropNight, data: () => G, keep, later, listed: () => listed, read: readNights, bindToday: v => { v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }); v.querySelectorAll("[data-day]").forEach(b => { b.onclick = () => NACHT.day(new Date().getHours() < 12 ? L.addDays(today(), -1) : today()); }); NACHT.bindAsk(v); }, resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
 })();
