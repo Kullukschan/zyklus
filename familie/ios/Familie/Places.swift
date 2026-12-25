@@ -12,6 +12,8 @@ final class Places: NSObject, CLLocationManagerDelegate {
     private let m = CLLocationManager(), store = UserDefaults.standard
     private enum Ask { case no, first, always }
     private var ask = Ask.no
+    /// Wer nach dem Standort gefragt hat. Leer heißt: Ankommen und Gehen
+    private var then: (() -> Void)?
 
     func start() {
         m.delegate = self
@@ -50,7 +52,8 @@ final class Places: NSObject, CLLocationManagerDelegate {
 
     // MARK: Erlaubnis
 
-    func request() {
+    func request(_ done: (() -> Void)? = nil) {
+        then = done
         switch m.authorizationStatus {
         case .notDetermined: ask = .first; m.requestWhenInUseAuthorization()
         case .authorizedWhenInUse: always()
@@ -71,10 +74,11 @@ final class Places: NSObject, CLLocationManagerDelegate {
         guard m.accuracyAuthorization == .fullAccuracy else {
             return WebScreen.shared.tell("geo", "Schalte in den iPhone-Einstellungen bei „Familie“ unter Standort „Genauer Standort“ ein und versuch es noch einmal.")
         }
-        wanted = true
-        register()
+        let other = then; then = nil
+        if let other { other() } else { wanted = true; register() }
         Task { @MainActor in
             let ok = await Reminders.ask()
+            if other != nil { return WebScreen.shared.tell("geo", ok ? "Eingeschaltet. Zu geplanten Zeiten sieht das iPhone nach, ob du dort bist." : "Eingeschaltet, aber ohne Mitteilungen. Hinweise siehst du nur in der App.") }
             WebScreen.shared.tell("geo", ok ? "Eingeschaltet. Das iPhone merkt sich ab jetzt, wann du ankommst und gehst." : "Eingeschaltet, aber ohne Mitteilungen. Du siehst Ankommen und Gehen nur in der App.")
         }
     }

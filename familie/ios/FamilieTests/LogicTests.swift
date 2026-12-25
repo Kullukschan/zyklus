@@ -102,4 +102,27 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(Ride.height(0))
         XCTAssertNil(Ride.file("../../x"))
     }
+
+    /// Fahrplan: aus Aufenthalten werden Einträge wie auf Android, und nachgefragt wird nur, wenn man wirklich woanders ist
+    func testFahrplan() {
+        let m = 60000.0, p = Watch.Plan(pl: [.init(id: "s", lat: 52.5, lon: 13.4, r: 200), .init(id: "h", lat: 52.6, lon: 13.4, r: 200)], st: [.init(k: "x", p: "s", n: "Schule", a: 1000 * m, b: 1300 * m)], win: [[940 * m, 1360 * m]])
+        // seit der Nacht zu Hause: Einträge erst ab der geplanten Zeit, ohne Koordinaten
+        var home = Watch.Stay(lat: 52.6, lon: 13.4, acc: 50, from: 500 * m)
+        let a = Watch.fill(home, 1001 * m, p)
+        XCTAssertEqual(a.map(\.at), [940, 960, 980, 1000].map { $0 * m })
+        XCTAssertEqual(a.first, .init(at: 940 * m, acc: 50, p: "h"))
+        home.done = 1000 * m
+        XCTAssertEqual(Watch.fill(home, 1001 * m, p), [])
+        // noch zu Hause: 15 Minuten nach dem geplanten Beginn fragen, unterwegs oder am Ziel nicht
+        XCTAssertEqual(Watch.notes(home, a, p, 900 * m).map(\.at), [1015 * m])
+        XCTAssertEqual(Watch.notes(nil, a, p, 900 * m), [])
+        XCTAssertEqual(Watch.notes(.init(lat: 52.5, lon: 13.4, acc: 50, from: 990 * m), a, p, 995 * m), [])
+        // schon dort gewesen und früher gegangen
+        XCTAssertEqual(Watch.notes(home, [.init(at: 1010 * m, acc: 50, p: "s")], p, 1100 * m), [])
+        // unbekannter Ort: mit Koordinaten, Frage nach 20 Minuten, außerhalb der geplanten Zeit nichts
+        let far = Watch.Stay(lat: 52.7, lon: 13.4, acc: 50, from: 1100 * m)
+        XCTAssertEqual(Watch.fill(far, 1130 * m, p).map(\.lat), [52.7, 52.7])
+        XCTAssertTrue(Watch.notes(far, [], p, 1105 * m).contains { $0.id.hasPrefix("ort:") && $0.at == 1120 * m })
+        XCTAssertEqual(Watch.notes(.init(lat: 52.7, lon: 13.4, acc: 50, from: 1400 * m), [], p, 1405 * m), [])
+    }
 }

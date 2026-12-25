@@ -57,6 +57,8 @@ Unter **Mehr**, **Schlaf und Wecker** Wecker und Mikrofon erlauben. Dann **Probe
 | Weckton | der normale Weckton von iOS, er wird nicht langsam lauter |
 | Ankommen und Gehen | iOS meldet Orte ab etwa 100 bis 200 Metern, meist nach wenigen Minuten. Der Standort muss auf „Immer“ und „Genau“ stehen |
 | Erinnerungen | iOS plant höchstens 64 Mitteilungen im Voraus, die App nimmt immer die nächsten. Neues von den anderen Geräten holt sie beim Öffnen und ab und zu im Hintergrund, wann genau, entscheidet iOS. Ein To-do, das inzwischen am anderen Gerät erledigt wurde, kann sich deshalb noch melden |
+| Standortvergleich zum Fahrplan | iOS meldet Aufenthalte und Ortswechsel von selbst, oft erst nach einigen Minuten. Gemessen wird also nicht alle 20 Minuten |
+| Kassenbons teilen | klappt mit Dateien, zum Beispiel PDF, meist eine auf einmal. Bilder aus „Fotos“ wählst du besser in der App unter „Kassenbons“ aus |
 | Sport aufzeichnen | läuft bei gesperrtem Bildschirm weiter, iOS zeigt solange ein blaues Zeichen. Pause und Beenden gehen nur in der App. Wischst du sie in der App-Übersicht weg, hält die Aufzeichnung an, du kannst sie danach fortsetzen |
 | Barcodes | eingebauter Scanner, ScanBridge ist nicht nötig |
 

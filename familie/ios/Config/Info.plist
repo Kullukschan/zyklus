@@ -32,6 +32,6 @@
 	<key>NSCameraUsageDescription</key><string>Zum Fotografieren von Kassenbons und Scannen von Barcodes.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Um ein Foto aus der App in deiner Mediathek zu sichern.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Damit die App erkennt, an welchem Arbeitsort du bist, und deine Strecke beim Sport aufzeichnet. Der Standort bleibt auf diesem iPhone.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Damit sich das iPhone beim Ankommen und Gehen an deinen Arbeitsorten meldet. Der Standort bleibt auf diesem iPhone.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Damit sich das iPhone beim Ankommen und Gehen an deinen Arbeitsorten meldet und deinen Fahrplan vergleicht. Der Standort bleibt auf diesem iPhone.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key><dict><key>Sport</key><string>Nur mit dem genauen Standort lässt sich deine Strecke messen. Sie bleibt auf diesem iPhone.</string></dict>
 </dict></plist>

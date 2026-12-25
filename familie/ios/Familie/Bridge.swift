@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop", "saveClips", "sportState", "sportStart", "sportPoints", "sportPause", "sportStop", "sportClear", "sportAgain", "sportDelete", "keepOn", "listenInfo", "listen", "listenStop", "sharedList", "sharedClear"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop", "saveClips", "sportState", "sportStart", "sportPoints", "sportPause", "sportStop", "sportClear", "sportAgain", "sportDelete", "keepOn", "listenInfo", "listen", "listenStop", "sharedList", "sharedClear", "watchState", "watchSet", "watchData", "watchRequest", "watchOff"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -53,6 +53,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "geoSet": Places.shared.set(text)
         case "geoEvents": return json(Places.shared.events.map(\.dict))
         case "geoOff": Places.shared.off()
+        case "watchState": return json(["on": Watch.shared.on])
+        case "watchSet": Watch.shared.set(text)
+        case "watchData": return json(Watch.shared.data)
+        case "watchRequest": Watch.shared.request()
+        case "watchOff": Watch.shared.off()
         case "geoRequest": Places.shared.request()
         case "saveFile": save(text, a.count > 1 ? a[1] as? String ?? "" : "")
         case "steps": Task { if let r = await Steps.shared.read(days: min(30, max(1, Int(num)))) { screen.send("steps", r) } }
