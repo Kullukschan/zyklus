@@ -42,7 +42,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Alarms.channels(this); Alarms.restore(this); Places.register(this); Nights.cleanup(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
+        Alarms.channels(this); Alarms.restore(this); Places.register(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
+        live = this; Reminders.tick(this, true); Reminders.schedule(this); take(getIntent());
         web = new WebView(this); WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(false); // sonst bliebe das Kamerabild stehen
         web.setWebViewClient(new WebViewClient() {
@@ -51,7 +52,7 @@ public class MainActivity extends Activity {
                 if (v == web) { drop(); long now = android.os.SystemClock.elapsedRealtime(); if (visible && now - gone > 10000) { gone = now; recreate(); } else finish(); }
                 return true;
             }
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return HOST.equals(r.getUrl().getHost()) ? local(r) : null; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return HOST.equals(r.getUrl().getHost()) ? local(MainActivity.this, r) : null; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (HOST.equals(r.getUrl().getHost())) return false; view(r.getUrl()); return true; }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -88,11 +89,11 @@ public class MainActivity extends Activity {
         try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_FILE); } catch (Exception e) { chooser.onReceiveValue(null); chooser = null; }
     }
 
-    private WebResourceResponse local(WebResourceRequest r) {
+    static WebResourceResponse local(android.content.Context c, WebResourceRequest r) {
         String p = r.getUrl().getPath(); if (p == null || p.contains("..")) return miss();
         try {
             if (p.startsWith("/native/clip/")) {
-                String[] a = p.split("/"); File d = a.length == 5 ? Nights.dir(this, a[3]) : null; if (d == null || !a[4].matches("\\d+\\.wav")) return miss();
+                String[] a = p.split("/"); File d = a.length == 5 ? Nights.dir(c, a[3]) : null; if (d == null || !a[4].matches("\\d+\\.wav")) return miss();
                 File f = new File(d, a[4]); if (!f.exists()) return miss();
                 long len = f.length(), from = 0; String range = r.getRequestHeaders().get("Range"); InputStream in = new FileInputStream(f); Map<String, String> h = new HashMap<>(); h.put("Accept-Ranges", "bytes");
                 if (range != null && range.matches("bytes=\\d+-\\d*")) { from = Math.min(len - 1, Long.parseLong(range.substring(6, range.indexOf('-')))); long k = from; while (k > 0) { long x = in.skip(k); if (x <= 0) break; k -= x; } h.put("Content-Range", "bytes " + from + "-" + (len - 1) + "/" + len); }
@@ -100,7 +101,7 @@ public class MainActivity extends Activity {
                 return new WebResourceResponse("audio/wav", null, range == null ? 200 : 206, range == null ? "OK" : "Partial Content", h, in);
             }
             String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".png") ? "image/png" : p.endsWith(".wasm") ? "application/wasm" : "application/json";
-            return new WebResourceResponse(m, "utf-8", getAssets().open("web" + p));
+            return new WebResourceResponse(m, "utf-8", c.getAssets().open("web" + p));
         } catch (Exception e) { return miss(); }
     }
     private static WebResourceResponse miss() { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0])); }
@@ -108,11 +109,17 @@ public class MainActivity extends Activity {
     private void js(String what, JSONObject o) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.__onNative&&window.__onNative(" + JSONObject.quote(what) + "," + (o == null ? "null" : o.toString().replace("\u2028", "").replace("\u2029", "")) + ")", null); }); }
     private void msg(String what, String t) { try { js(what, new JSONObject().put("msg", t)); } catch (Exception ignored) { } }
 
+    /** Laufende Oberfläche; liegt sie im Hintergrund, holt sie Neues selbst, statt dass eine zweite startet */
+    static MainActivity live; private String go = ""; private Speaker speaker;
+    boolean background() { if (web == null || visible) return false; web.evaluateJavascript("window.__bg&&window.__bg()", null); return true; }
+    boolean shown() { return visible; }
+    private void take(Intent i) { String g = i == null ? null : i.getStringExtra("go"); if (g != null) { go = g; i.removeExtra("go"); } }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
     private boolean visible; private static long gone = -10000;
     private void drop() { WebView w = web; web = null; if (w == null) return; ((android.view.ViewGroup) w.getParent()).removeView(w); w.destroy(); }
     @Override protected void onResume() { super.onResume(); visible = true; if (web == null) return; web.onResume(); web.evaluateJavascript("window.__onResume&&window.__onResume()", null); }
     @Override protected void onPause() { visible = false; if (web != null) web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { drop(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (live == this) live = null; if (speaker != null) speaker.close(); drop(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web == null) { finish(); return; } web.evaluateJavascript("(window.__onBack&&window.__onBack())?'1':'0'", v -> { if (!"\"1\"".equals(v)) moveTaskToBack(true); }); }
     @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == REQ_SAVE) { store(r == RESULT_OK && d != null ? d.getData() : null); return; } if ((q != REQ_FILE && q != REQ_PHOTO) || chooser == null) return;
         Uri[] u = null;
@@ -146,7 +153,7 @@ public class MainActivity extends Activity {
         long wake = o.optLong("wake"); boolean ok = Alarms.set(this, wake > System.currentTimeMillis() ? wake : 0);
         if (!ok) { msg("sleep", "Der Wecker konnte nicht gestellt werden. Erlaube „Wecker und Erinnerungen“ in den App-Einstellungen."); return; }
         if (!Steps.has(this, Manifest.permission.RECORD_AUDIO)) { msg("sleep", wake > 0 ? "Ohne Mikrofon läuft keine Messung. Der Wecker ist aber gestellt." : "Ohne Mikrofon läuft keine Messung."); return; }
-        try { startForegroundService(new Intent(this, SleepService.class).setAction("start").putExtra("win", o.optInt("win")).putExtra("snore", o.optBoolean("snore", true))); } catch (Exception e) { msg("sleep", "Die Messung konnte nicht starten." + (wake > 0 ? " Der Wecker ist gestellt." : "")); return; }
+        try { startForegroundService(new Intent(this, SleepService.class).setAction("start").putExtra("win", o.optInt("win")).putExtra("snore", o.optBoolean("snore", true)).putExtra("other", o.optBoolean("other"))); } catch (Exception e) { msg("sleep", "Die Messung konnte nicht starten." + (wake > 0 ? " Der Wecker ist gestellt." : "")); return; }
         getWindow().getDecorView().postDelayed(() -> { if (SleepService.running == null) msg("sleep", "Die Messung konnte nicht starten."); else msg("sleep", "Gute Nacht"); }, 900);
     }
     private void steps2() {
@@ -164,6 +171,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String nights() { return Nights.list(MainActivity.this, SleepService.running).toString(); }
         @JavascriptInterface public String night(String id) { return Nights.epochs(Nights.dir(MainActivity.this, id)).toString(); }
         @JavascriptInterface public void deleteNight(String id) { if (!id.equals(SleepService.running)) Nights.delete(Nights.dir(MainActivity.this, id)); }
+        @JavascriptInterface public void deleteClip(String id, String f) { Nights.deleteClip(Nights.dir(MainActivity.this, id), f); }
+        /** Fertiges PDF drucken; über den Druckdialog lässt es sich auch als Datei speichern. Maße in Millimetern. */
+        @JavascriptInterface public void print(String pdf, String name, double w, double h) { byte[] b; try { b = android.util.Base64.decode(pdf, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return; } runOnUiThread(() -> { if (!Printer.print(MainActivity.this, b, name, w, h)) msg("file", "Drucken ist auf diesem Handy nicht möglich."); }); }
         @JavascriptInterface public boolean alarm(double at, int win) { return Alarms.set(MainActivity.this, (long) at); }
         @JavascriptInterface public void testAlarm() { AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             android.app.PendingIntent pi = android.app.PendingIntent.getForegroundService(MainActivity.this, 9, new Intent(MainActivity.this, AlarmService.class).setAction("klingeln"), android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
@@ -187,16 +197,22 @@ public class MainActivity extends Activity {
             for (Intent i : l) try { startActivity(i); return; } catch (Exception ignored) { }
         }); }
         private boolean shouldAsk(String p) { boolean first = !getPreferences(0).getBoolean(p, false); getPreferences(0).edit().putBoolean(p, true).apply(); return first || shouldShowRequestPermissionRationale(p); }
+        @JavascriptInterface public void remind(String list) { Reminders.set(MainActivity.this, list, visible); }
+        @JavascriptInterface public void remindTest() { Reminders.test(MainActivity.this); }
+        @JavascriptInterface public String takeGo() { String g = go; go = ""; return g; }
+        @JavascriptInterface public void speak(String list) { runOnUiThread(() -> { if (speaker == null) speaker = new Speaker(MainActivity.this, (e) -> { if (e == null) js("speech", null); else msg("speech", e); }); speaker.say(list); }); }
+        @JavascriptInterface public void speakStop() { runOnUiThread(() -> { if (speaker != null) speaker.stop(); }); }
         @JavascriptInterface public String geoState() { return Places.state(MainActivity.this); }
         @JavascriptInterface public void geoSet(String list) { Places.set(MainActivity.this, list); }
         @JavascriptInterface public String geoEvents() { return Places.events(MainActivity.this).toString(); }
         @JavascriptInterface public void geoOff() { Places.off(MainActivity.this); }
         @JavascriptInterface public void geoRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_GEO, l.toArray(new String[0]))) geo2(true); }); }
-        @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
+        @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(name.endsWith(".json") ? "application/json" : "text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
         @JavascriptInterface public boolean scanReady() { return Scans.installed(MainActivity.this); }
         @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
         @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }
         @JavascriptInterface public void scanFetch() { Scans.fetch(o -> js("scan", o)); }
+        @JavascriptInterface public void plant(String id, String key, String jpg) { byte[] b; try { b = android.util.Base64.decode(jpg, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return; } Scans.plant(id, key, b, o -> js("plant", o)); }
         @JavascriptInterface public void lookup(String id, String url) { Scans.lookup(id, url, o -> js("lookup", o)); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(MainActivity.this, Steps.AR) || Steps.has(MainActivity.this, Steps.HC)) Steps.read(MainActivity.this, Math.min(30, days), o -> js("steps", o)); }
         @JavascriptInterface public void stepsRequest() { runOnUiThread(() -> { if (!(Build.VERSION.SDK_INT >= 34 && ask(REQ_STEPS, Steps.HC))) steps2(); }); }

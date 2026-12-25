@@ -2,6 +2,12 @@
 
 Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweite Handy. Claude und die Schlafmessung kannst du später dazunehmen.
 
+## Wegweiser: Farben und Symbole
+
+Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen.
+
+**Heute:** Ganz oben trägst du Termin, To-do, Erinnerung und Ausgabe ein. Etwas Dringendes steht direkt darunter, die übrigen Hinweise stehen am Ende. **Mehr** ist in fünf Gruppen geordnet.
+
 ## 1. Google-Teil einrichten (einmal, am Computer)
 
 Die App braucht eine kleine Gegenstelle in **deinem** Google-Konto. Sie liest und schreibt den Kalender und speichert die gemeinsamen Listen in einer eigenen Google-Tabelle. Es gibt keinen fremden Server und keine Kosten.
@@ -43,7 +49,27 @@ Xiaomi beendet Apps im Hintergrund gern. Geh in der App unter **Schlaf und Wecke
 
 Tippe abends auf **Schlafen gehen**, leg das Handy neben das Kopfkissen und steck es ans Ladegerät. Der Wecker gilt jeweils für die nächste Nacht. Er ist beim System gestellt und klingelt spätestens zur eingestellten Zeit, auch wenn die Messung abbricht. Bei „in leichter Schlafphase wecken“ klingelt er früher, sobald du dich in den letzten 15 bis 45 Minuten regst.
 
-Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. Sie bleiben auf dem Handy und werden nach 14 Tagen gelöscht.
+Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. Mit **Auch andere Geräusche aufnehmen** kommen bis zu 20 weitere dazu, etwa Fernseher, Husten oder Lärm von draußen. Darauf können auch Gespräche sein: Schalte das nur ein, wenn alle im Zimmer Bescheid wissen. Alle Aufnahmen bleiben auf dem Handy, bis du sie selbst löschst. Auf der Seite steht, wie viel Platz sie belegen, und mit **Aufnahmen aufräumen** löschst du ältere auf einmal. Schlafzeiten und Kategorien bleiben dabei.
+
+**Einordnen:** Tippe morgens auf **Phasen und Einordnen**. Die App hört sich die Ausschnitte auf dem Handy an und schlägt eine Art vor. Du tippst auf **Stimmt** oder wählst etwas anderes. Darüber wählst du, was in der Nacht war, auch eigene Kategorien.
+
+**Noch einmal hingelegt:** Starte einfach eine neue Messung, oder tippe auf **Schlaf nachtragen**. Alle Abschnitte zählen für den Tag und sind einzeln anklickbar. Warst du während einer Messung mindestens 20 Minuten wach, teilt die App sie selbst in Abschnitte.
+
+**Schlafzeiten** zeigt die letzten 7, 14, 30, 90 oder beliebig viele Tage von 18 bis 18 Uhr. Farbig ist, wann du geschlafen hast.
+
+### Tagesprotokoll und Rückblick
+
+Auf **Heute** tippst du auf **Tag eintragen** und wählst Ja oder Nein: Alkohol, Rauchen, Sport, Freunde oder Familie getroffen und mehr. Unter **Liste anpassen** blendest du Punkte aus oder ergänzt eigene. Passt ein Termin von gestern dazu, zum Beispiel „Fußball“, fragt die App nach. Gezählt wird nur, was du bestätigst.
+
+Unter **Mehr**, **Rückblick** blätterst du durch Wochen, Monate, Quartale, Halbjahre und Jahre: Schlafdauer, Einschlafen, Aufwachen, Schnarchen und Schritte, jeweils mit dem Zeitraum davor verglichen. Alles liegt nur auf diesem Handy. **Speichere dort ab und zu eine Sicherung**, sonst ist es mit dem Handy verloren.
+
+### Reaktionstest
+
+Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Nacht auch auf **Heute**. Zuerst siehst du, welches Bild zählt. In acht Runden steht es neben einem falschen, in zwei fehlt es, dann tippst du nichts an. Die App merkt sich Tempo und Fehler und zeigt den Verlauf.
+
+### Rauchfrei
+
+Unter **Mehr**, **Rauchfrei** auf **Einschalten** tippen und Zeitpunkt der letzten Zigarette und Ausgaben pro Tag eintragen. Danach zählt die App Tage, Stunden und Erspartes, auf Wunsch auch auf **Heute**. Dazu gibt es Platz für eigene Beobachtungen und eine Übersicht, was sich im Körper verändern kann, mit Quellen. Nach **Ich habe geraucht** entscheidest du selbst, ob du weiterzählst oder neu beginnst. Die bisherige Zeit bleibt stehen. Solange der Zähler läuft, steht im Tagesprotokoll bei „Geraucht“ von selbst Nein.
 
 ## 3. Zweites Handy
 
@@ -54,6 +80,14 @@ Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. S
 Barcodes und Gegenstände erkennt das iPhone in der Web-App direkt mit der Kamera. Beim ersten Mal fragt es nach der Erlaubnis und lädt für die Bilderkennung rund 45 MB, am besten im WLAN.
 
 Auf dem iPhone gibt es keine Schrittzählung, keine Schlafmessung und keinen Wecker, weil Apple das einer Web-App nicht erlaubt.
+
+### Zwei Personen, beliebig viele Geräte
+
+Die App kennt zwei Personen, die beide über dasselbe Google-Konto laufen. Jedes Gerät gehört zu einer davon, egal ob Handy, Tablet oder Computer. Beim Verbinden fragt die App, wer es benutzt.
+
+Sind durch verschiedene Namen zu viele Personen entstanden, erscheint auf **Heute** die Karte **Wer benutzt die App?**. Tippe auf **Festlegen**, trag beide Namen ein und wähle bei jedem alten Namen, zu wem er gehört. Arbeitszeiten, Ausgaben, Steuer und alles andere ziehen mit um, gelöscht wird nichts. Das machst du einmal auf einem Gerät, die anderen übernehmen es beim nächsten Abgleich. Rückgängig machen kannst du es auf demselben Gerät unter **Mehr**, **Familie und Kalender**. Dort wechselst du auch die Person eines Geräts.
+
+Unter **Steuer** wählst du oben, ob du beide oder nur eine Person sehen möchtest. Beim Kassenbon steht dabei, für wen er zählt.
 
 ## 4. Felder in den Kalender ziehen
 
@@ -127,10 +161,11 @@ Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den übli
 
 Unter **Steuer** auf **Kassenbon fotografieren** tippen. Die App liest Geschäft, Datum, Posten und Summe auf dem Handy. Der ganze Bon zählt für die Steuer, in die Speisekammer kommt nichts davon.
 
-1. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Zeilen nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
-2. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
-3. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
-4. **Schon eingetragen?** Steht in den Tagen danach eine Ausgabe mit demselben Betrag, schlägt die App vor, sie zu ergänzen, damit nichts doppelt zählt.
+1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten**.
+2. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Posten nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
+3. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
+4. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
+5. **Schon eingetragen?** Steht in den Tagen danach eine Ausgabe mit demselben Betrag, schlägt die App vor, sie zu ergänzen, damit nichts doppelt zählt.
 
 Das Foto speichert die App nicht. Heb den Bon auf.
 
@@ -149,31 +184,105 @@ Vor dem Eintragen siehst du alles, auch was die App nicht übernehmen konnte. Wa
 
 Unter **Mehr**, **Inventar**: auf **Scannen oder fotografieren** tippen, die Art wählen (Bücher, Spiele, Werkzeug oder eine eigene), eintragen, wo es steht, und dann scannen wie in der Speisekammer. Bei Büchern findet die App Titel und Autor über die ISBN. Sachen ohne Barcode fotografierst du, die App schlägt Name und Art vor. Mit **Von Hand** trägst du alles selbst ein. Du kannst suchen, einen Wert und Notizen wie „verliehen an …“ ergänzen und alles als Tabelle speichern, zum Beispiel für die Versicherung.
 
+### Zimmerpflanzen
+
+Unter **Mehr**, **Zimmerpflanzen** legst du jede Pflanze mit Name, Art und Standort an. Alles andere kannst du nach und nach ergänzen, zum Beispiel unter **Zustand des Topfs**, ob ein Loch im Boden ist oder die Wurzeln unten herauswachsen.
+
+**Gießen:** Die App schlägt vor, wann du die Erde prüfst. Sie rechnet mit Art, Topf, Licht, Jahreszeit und trockener Heizungsluft. Nach dem Gießen fragt sie, wie die Erde war, und passt den Abstand daran an. War die Erde noch feucht, tippe auf **Noch feucht**.
+
+**Art per Foto bestimmen (Pl@ntNet):** Dafür brauchst du einmal einen kostenlosen Schlüssel.
+
+1. Lege auf [my.plantnet.org](https://my.plantnet.org) ein Konto an.
+2. Kopiere dort in deinen Einstellungen den **API-Schlüssel** (API key).
+3. Tippe in der App unter **Zimmerpflanzen** auf **Pl@ntNet einrichten** und füge ihn ein. Er bleibt nur auf diesem Handy. Schick ihn niemandem.
+
+Das Foto geht nur an Pl@ntNet, wenn du auf den Knopf zum Bestimmen tippst.
+
+### Etiketten
+
+Bei **Zimmerpflanzen** und **Inventar** auf **Etiketten** tippen, Größe wählen und drucken. Es gibt gängige A4-Bögen (vergleiche die Maße auf der Packung) und einzelne Etiketten in eigener Größe für Etikettendrucker.
+
+- Drucke in **tatsächlicher Größe (100 %)** und probiere es zuerst auf normalem Papier mit **Rahmen mitdrucken**.
+- Für Topfböden eignen sich wetterfeste Folienetiketten und ein Laserdrucker.
+- Ab etwa 21 mm Höhe liest sich der Code am leichtesten. Die 10 mm hohen gehen auch, das Handy muss dann nah heran.
+
+**Scannen:** Oben auf **Scannen**, **Etikett aus dieser App**. Es öffnet sich genau diese Pflanze oder Sache. Der Code ist ein QR-Code. Handscanner müssen deshalb QR-Codes (2D) lesen können, einfache Strichcode-Scanner nicht. Im Code steht nur eine Kennung wie FAM-7K3PQ2, keine Namen.
+
 ## 10. Freunde und Familie
 
 Unter **Mehr**, **Freunde und Familie** legst du Personen an und trägst ein, alle wie viele Tage ihr Kontakt haben wollt und wie oft ihr euch sehen möchtet. Nach einem Telefonat tippst du auf **Gesprochen**. Ist es zu lange her, steht es auf der Seite **Heute**, nach einer vollen Arbeitswoche weiter oben. Unter **Wer hält Kontakt?** legst du fest, ob das für euch alle gilt oder nur für eine Person.
 
-## 11. Was ist wo gespeichert?
+## 11. Auto
+
+Unter **Mehr**, **Auto** legst du ein Auto an und trägst ein, wann Hauptuntersuchung, Inspektion, Reifenwechsel oder ein Werkstatttermin anstehen. Die App zeigt, wie viele Monate oder Tage noch bleiben, und schreibt den Termin auf Wunsch in den Google Kalender. Tippst du auf **Erledigt**, trägt sie den nächsten Termin und auf Wunsch die Kosten ein.
+
+Darunter stehen alle Autokosten des Jahres nach Art, zum Beispiel Tanken, Versicherung und Werkstatt. Ausgaben, die nach Auto klingen, schlägt die App dort vor. Versicherung und Kfz-Steuer trägst du als festen Posten ein.
+
+## 12. Sicherung nach OneDrive
+
+Das geht am Computer mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
+
+1. Leg in OneDrive einen eigenen Ordner an, zum Beispiel „Familien-App“.
+2. Öffne <https://kullukschan.github.io/zyklus/familie/> und verbinde die App mit dem Familien-Code, falls noch nicht geschehen.
+3. Geh auf **Mehr**, **Sicherung**, **Ordner wählen**, such den Ordner aus und erlaube das Speichern. Am besten wählst du „Bei jedem Besuch erlauben“.
+
+Die App legt dann Unterordner an, zum Beispiel Auto, Steuer, Arbeit, Geld, Kalender, Essen, Listen und Inventar, mit lesbaren Textdateien. Im Ordner **Sicherung** liegt je Monat eine vollständige Datei, aus der du Verlorenes zurückholen kannst.
+
+Gesichert wird, wenn du auf **Jetzt sichern** tippst, und einmal am Tag von selbst, sobald du die App am Computer öffnest und der Browser den Ordner dauerhaft freigegeben hat. Die Textdateien werden jedes Mal neu geschrieben, eigene Notizen gehören deshalb in andere Dateien. Fremde Dateien ändert die App nicht, und sie löscht nichts.
+
+Zyklus, Schlaf und Schritte sind nicht dabei. Geldbeträge und Arbeitszeiten stehen lesbar in den Dateien und liegen damit auch bei Microsoft.
+
+## 13. Erinnerungen, To-dos und Überblick
+
+**Vor Terminen:** Im Termin wählst du bis zu zwei Erinnerungen und unter **Für wen**, ob er dir, der anderen Person oder euch beiden gehört. Erinnert wird, wem er gehört. Bei Auto-Fristen geht es genauso.
+
+**Ohne Termin:** **Mehr**, **Erinnerungen**, **Neue Erinnerung**. Einmal, täglich, an bestimmten Wochentagen, monatlich, jährlich, in eigenem Abstand oder an einzelnen Tagen.
+
+**To-dos:** Schreib unter **Listen**, **To-dos**, was zu tun ist, und tippe auf eine Frist. **Kurzfristig** heißt bis heute Abend, ab 20 Uhr bis morgen. **Mittelfristig** heißt bis Sonntag, am Sonntag selbst bis zum nächsten. **Langfristig** heißt bis Monatsende, in den letzten sieben Tagen bis zum Ende des nächsten Monats. Über **Eigenes** wählst du Datum und Person selbst.
+Die App erinnert am Vortag um 18 Uhr, am letzten Tag um 10 und 18 Uhr und einmal am Tag danach um 10 Uhr, bei Fristen ab zwei Wochen auch eine Woche vorher. Ein To-do, das du nach 18 Uhr für denselben Tag anlegst, meldet sich um 21 Uhr. Nach dem Abhaken kommt nichts mehr. To-dos ohne Frist erinnern nicht, sie stehen nur im Überblick.
+
+**Überblick:** Sonntags um 16 Uhr meldet sich das Handy mit der nächsten Woche, die Uhrzeit änderst du unter **Erinnerungen**. Jederzeit geht es über **Heute**, **Überblick und Vorlesen**: Zahl der Tage und Person wählen, **Vorlesen** tippen. Der Ton kommt über angeschlossene Kopfhörer.
+
+**Was auf welchem Gerät geht**
+
+| Gerät | Erinnerungen |
+|---|---|
+| Xiaomi mit Familie.apk | auch bei geschlossener App. Einträge von anderen Geräten holt es etwa alle drei Stunden und beim Öffnen |
+| iPhone mit der Web-App, Computer | nur, solange die App offen ist |
+
+Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus Abschnitt 2. Mit **Probe in 10 Sekunden** unter **Erinnerungen** kannst du es prüfen.
+
+**Nicht doppelt:** Google Kalender erinnert nach seiner eigenen Voreinstellung zusätzlich. Mit dem neuen `Code.gs` (Abschnitt 1, „Neue Fassung einspielen“) schaltet die App das bei Terminen ab, für die du hier eine Erinnerung gewählt hast. Ohne das neue `Code.gs` schaltest du die Mitteilungen der App Google Kalender auf dem Xiaomi aus.
+
+**iPhone über Google Kalender:** Mit dem neuen `Code.gs` kannst du unter **Erinnerungen** den Haken **Google Kalender soll auch erinnern** setzen. Dann meldet die App Google Kalender auf dem iPhone die Termine zur gewählten Zeit. Schalte ihre Mitteilungen dafür auf dem Xiaomi aus. To-dos und freie Erinnerungen gehen so nicht.
+
+**Jubiläen:** Unter **Mehr**, **Jubiläen** trägst du beliebige Anlässe mit Datum ein. Die App zählt mit und meldet sich an runden Tagen und Jahrestagen. Mit **Nur für mich** bleibt ein Jubiläum auf deinem Gerät.
+
+## 14. Was ist wo gespeichert?
 
 | Daten | Ort |
 |---|---|
 | Termine | euer Google Kalender |
-| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
-| Zyklus, Schlaf, Schritte | nur auf dem jeweiligen Handy |
+| Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
+| Zyklus, Schlaf, Schritte, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Handys |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy |
+| Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
+| Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
 | Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
 
 Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
 
-Zyklus-, Schlaf- und Schrittdaten sind weg, wenn du die App löschst oder das Handy verlierst. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
+Diese Daten sind weg, wenn du die App löschst oder das Handy verlierst. Für Schlaf, Schritte, Tagesprotokoll, Rauchfrei und Reaktionstest gibt es unter **Rückblick** eine Sicherungsdatei, für den Zyklus eine eigene auf seiner Seite. Handy verloren? Führe im Google-Teil die Funktion **neuerFamiliencode** aus und verbinde die anderen Geräte neu.
 
-## 12. Wie genau ist das?
+## 15. Wie genau ist das?
 
 - **Schlafdauer** ist eine brauchbare Schätzung, **Schlafphasen** sind nur grob. Das gilt für jede App, die neben dem Bett misst, auch für Sleep Cycle: In einem Vergleich mit dem Schlaflabor stimmten dessen Phasen nur in knapp der Hälfte der Zeit ([Studie, 12 Nächte](https://pmc.ncbi.nlm.nih.gov/articles/PMC6806072/)).
+- **Geräusche** ordnet die App nur als Vorschlag ein. In einem Test mit 1.440 kurzen Aufnahmen stimmte der erste Vorschlag bei 85 von 100. Das waren klare Einzelgeräusche, nachts ist es schwieriger.
+- **Gießabstände** sind Startwerte. Verlässlich ist nur die Erde: vor dem Gießen immer fühlen.
 - Schlafen zwei Personen im Bett, zählt die App auch Bewegung und Schnarchen der anderen.
 - **Zyklus-Hinweise** sind Rechnungen aus früheren Zyklen, keine Diagnose und keine Verhütung.
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.

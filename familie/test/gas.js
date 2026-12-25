@@ -25,7 +25,7 @@ module.exports = function (opts) {
         return { items: out }; },
       insert(r, c) { c = c === "primary" ? "ich@example.org" : c; if (c.startsWith("nur")) api("API call to calendar.events.insert failed with error: Forbidden"); const C = cal[c] || api("Not Found"); if (C[r.id]) api("The requested identifier already exists."); if (!/^[a-v0-9]{5,1024}$/.test(r.id)) api("Invalid id"); C[r.id] = Object.assign(cl(r), { start: norm(r.start), end: norm(r.end), status: "confirmed" }); return C[r.id]; },
       get(c, id) { const b = id.split("_")[0]; const e = (cal[c] || {})[b] || api("Not Found"); return id === b ? cl(e) : Object.assign(cl(e), { id, recurringEventId: b }); },
-      patch(r, c, id) { const b = id.split("_")[0], e = (cal[c] || {})[b] || api("Not Found"); if (id !== b) { e.ex = (e.ex || []).concat(id); const n = Object.assign(cl(e), r, { id: id.replace("_", "x"), start: norm(r.start), end: norm(r.end) }); delete n.recurrence; delete n.ex; cal[c][n.id] = n; } else Object.assign(e, r, { start: norm(r.start), end: norm(r.end) }); },
+      patch(r, c, id) { const b = id.split("_")[0], e = (cal[c] || {})[b] || api("Not Found"); if (id !== b) { e.ex = (e.ex || []).concat(id); const n = Object.assign(cl(e), r, { id: id.replace("_", "x"), start: norm(r.start), end: norm(r.end) }); delete n.recurrence; delete n.ex; cal[c][n.id] = n; } else Object.assign(e, r, r.start ? { start: norm(r.start), end: norm(r.end) } : {}); },
       move(c, id, d) { cal[d][id] = cal[c][id]; delete cal[c][id]; },
       remove(c, id) { const b = id.split("_")[0], e = (cal[c] || {})[b] || api("Resource has been deleted"); if (id !== b) e.ex = (e.ex || []).concat(id); else delete cal[c][b]; }
     }

@@ -50,27 +50,19 @@ final class Nights {
                 if (!run) done(d); // Dienst wurde beendet: Nacht mit dem auswerten, was da ist
                 JSONArray clips = new JSONArray(); File[] fs = d.listFiles(); if (fs == null) continue;
                 java.util.Arrays.sort(fs);
-                for (File f : fs) if (f.getName().matches("\\d+\\.wav")) clips.put(new JSONObject().put("f", f.getName()).put("t", Long.parseLong(f.getName().replace(".wav", ""))));
+                for (File f : fs) if (f.getName().matches("\\d+\\.wav")) clips.put(new JSONObject().put("f", f.getName()).put("t", Long.parseLong(f.getName().replace(".wav", ""))).put("b", f.length()));
                 out.put(new JSONObject().put("id", d.getName()).put("done", !run).put("n", new File(d, "epochs.csv").length()).put("clips", clips));
             } catch (Exception ignored) { }
         }
         return out;
     }
     static void delete(File d) { if (d == null) return; File[] fs = d.listFiles(); if (fs != null) for (File f : fs) f.delete(); d.delete(); }
-    /** Tonaufnahmen nach 14 Tagen, ganze Nächte nach 400 Tagen löschen */
-    static void cleanup(Context c) {
-        long now = System.currentTimeMillis(); File[] ds = root(c).listFiles(); if (ds == null) return;
-        for (File d : ds) {
-            long t; try { t = Long.parseLong(d.getName()); } catch (Exception e) { continue; }
-            if (now - t > 400L * 86400000L) { delete(d); continue; }
-            if (now - t > 14L * 86400000L) { File[] fs = d.listFiles(); if (fs != null) for (File f : fs) if (f.getName().endsWith(".wav")) f.delete(); }
-        }
-    }
     static void wav(File f, short[] pcm, int n) throws Exception {
-        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(44 + n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-        b.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + n * 2).put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short) 1).putShort((short) 1)
-                .putInt(Analyse.RATE).putInt(Analyse.RATE * 2).putShort((short) 2).putShort((short) 16).put("data".getBytes(StandardCharsets.US_ASCII)).putInt(n * 2);
-        for (int i = 0; i < n; i++) b.putShort(pcm[i]);
+        java.nio.charset.Charset a = StandardCharsets.US_ASCII; java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(58 + n).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF".getBytes(a)).putInt(50 + n).put("WAVEfmt ".getBytes(a)).putInt(18).putShort((short) 7).putShort((short) 1)
+                .putInt(Analyse.RATE).putInt(Analyse.RATE).putShort((short) 1).putShort((short) 8).putShort((short) 0).put("fact".getBytes(a)).putInt(4).putInt(n).put("data".getBytes(a)).putInt(n);
+        for (int i = 0; i < n; i++) b.put(Analyse.ulaw(pcm[i]));
         try (FileOutputStream o = new FileOutputStream(f)) { o.write(b.array()); }
     }
+    static void deleteClip(File d, String f) { if (d != null && f != null && f.matches("\\d+\\.wav")) new File(d, f).delete(); }
 }
