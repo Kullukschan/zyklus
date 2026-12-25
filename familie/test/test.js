@@ -416,3 +416,26 @@ test("Google Fit: Tagesübersicht, Sitzungen, TCX und Rohdaten", () => {
   const r = C.done(); A.deepEqual([r.st, r.w, r.h, r.s.length, r.short, r.skip.sleep], [{ "2025-03-01": 6123, "2025-03-02": 4000 }, { "2025-03-01": 71 }, 175, 1, 1, 1]); A.equal(r.s[0].km, 15013);
   A.deepEqual(["Takeout/Fit/All Data/raw_com.google.step.json", "Takeout/Google Fit/Alle Daten/derived_com.google.weight_x.json", "Takeout/Fit/Alle Sitzungen/2025_WALKING.json", "Takeout/Fit/Daily activity metrics/2025-03-01.csv", "Takeout/Fit/x.csv", "Takeout/archive_browser.html", "a.TCX"].map(FI.want), ["", "p", "s", "q", "c", "", "t"]);
 });
+const TGT = require("../tags.js");
+test("Tags: Farbtöne sind lesbar und je Person klar verschieden", () => {
+  for (const h of [...Array(36)].map((_, i) => i * 10).concat(-1)) {
+    const d = TGT.tone(h, "d"), l = TGT.tone(h, "l"), g = TGT.tone(h, "g"), k = TGT.tone(h, "k");
+    [[d.k, d.c], [l.k, l.c], [g.k, g.c], [g.k, g.c2], [k.k, k.c]].forEach((x, i) => A.ok(TGT.contrast(...x) >= 4.5, h + " " + i + " " + TGT.contrast(...x)));
+    A.ok(TGT.contrast(d.c, l.c) > 5, "hell und dunkel " + h); A.ok(TGT.contrast(d.c, g.c) > 2.2 && TGT.contrast(l.c, g.c) > 1.7, "Mitte " + h); A.ok(TGT.contrast(l.r, "#ffffff") > 2.5 && TGT.contrast(d.r, "#0c1615") > 3, "Rand " + h);
+  }
+});
+test("Tags: Zuordnung nach Wort, Titel und Kalender", () => {
+  const r = TGT.rule({ w: "Konferenz, arzt", t: ["Zahnarzt  Mika"], c: ["k1"] }), h = (t, c) => TGT.hits(r, t, c);
+  A.deepEqual([h("Gesamtkonferenz"), h("Konferenz 8a"), h("Arzttermin"), h("Zahnarzt"), h("zahnarzt mika"), h("Kino", "k1"), h("Kino", "k2")], [false, true, true, false, true, true, false]);
+  A.equal(TGT.hits(TGT.rule({ w: "", t: [], c: [] }), "x", "y"), false); A.equal(TGT.hits(TGT.rule({ w: "c++ (kurs" }), "C++ (Kurs)"), true);
+  A.deepEqual(TGT.groups([{ t: "Yoga", d: "2026-01-01" }, { t: "yoga ", d: "2026-02-01" }, { t: "Kino", d: "2026-03-01" }]).map(g => [g.k, g.n, g.last]), [["yoga", 2, "2026-02-01"], ["kino", 1, "2026-03-01"]]);
+});
+test("To-dos in Google Kalender: anlegen, ändern, abhaken, löschen, ohne Doppelte", () => {
+  const G = gas(); G.ctx.einrichten && 0; const P = "ich@example.org", W = "arbeit@example.org"; G.call; G.props.token = "t"; const td = { id: "0123456789abcdef0123456789abcdef", title: "Paket", due: "2027-01-10", who: null, done: false };
+  const run = (cal, gone) => { const r = TGT.mirror(td, cal, "", true, gone); if (!r) return 0; td.gc = r.gc; r.ops.forEach(o => G.ctx[{ evPut: "evPut_", evRem: "evRem_", evDel: "evDel_" }[o.op]](JSON.parse(JSON.stringify(o)))); return r.ops.length; }, L1 = c => Object.values(G.cal[c]).filter(e => /^famtd/.test(e.id)).map(e => [e.summary, e.start.date, e.end.date]);
+  A.equal(run(P), 2); A.deepEqual(L1(P), [["☐ Paket", "2027-01-10", "2027-01-11"]]); const e = Object.values(G.cal[P]).find(x => /^famtd/.test(x.id)); A.equal(e.transparency, "transparent"); A.equal(JSON.stringify(e.reminders), '{"useDefault":false,"overrides":[]}');
+  A.equal(run(P), 0); td.due = "2027-01-12"; run(P); td.done = true; run(P); A.deepEqual(L1(P), [["✓ Paket", "2027-01-12", "2027-01-13"]]); td.done = false; run(W); A.deepEqual([L1(P).length, L1(W)], [0, [["☐ Paket", "2027-01-12", "2027-01-13"]]]);
+  const old = TGT.gid(td.id, td.gc.n); td.due = null; run(W); A.equal(L1(W).length, 0); td.due = "2027-02-01"; run(W); A.equal(L1(W).length, 1); A.notEqual(TGT.gid(td.id, td.gc.n), old); // Google nimmt gelöschte Kennungen nicht wieder an
+  A.equal(TGT.mirror({ id: "a1", title: "x", due: "2027-01-01", done: true }, P, "", true), null); A.match(TGT.gid("Zufall_ä-1", 3), /^famtd3v[a-v0-9]{8,64}$/);
+  A.ok(TGT.own({ id: "famtd0v123", t: "x" })); A.ok(TGT.own({ t: "☐ Paket" })); A.ok(!TGT.own({ id: "abc", t: "☐ Paket" }));
+});

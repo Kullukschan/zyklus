@@ -12,7 +12,7 @@ const MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "Augu
 const COLORS = ["#0f766e", "#c2410c", "#6d4bb5", "#1d6fb8", "#a21d53", "#4d7c0f"];
 
 // ------------------------------------------------------------------ Speicher
-const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], win: null, arch: {}, archC: "", hist: [], histAt: "", out: [], synced: 0, err: "", claude: "", tz: "", rm: null, srvRem: false };
+const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], win: null, arch: {}, archC: "", td: null, hist: [], histAt: "", out: [], synced: 0, err: "", claude: "", tz: "", rm: null, srvRem: false };
 let S = Object.assign({}, EMPTY), DEMO = false;
 function load() { try { const x = JSON.parse(localStorage.getItem(STORE)); if (x) S = Object.assign({}, EMPTY, x); } catch (e) { /* beschädigt: leer beginnen */ } }
 function save() { if (DEMO) return; REMIND.soon(); try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast("Der Speicher des Browsers ist voll"); } }
@@ -25,12 +25,12 @@ const pname = id => { const p = person(id); return p ? p.name : ""; };
 const bubble = id => { const p = person(id); return p ? `<span class="who" style="--c:${esc(p.color)}" title="${esc(p.name)}">${esc(p.name.slice(0, 1).toUpperCase())}</span>` : ""; };
 
 function put(type, data, id) {
-  id = id || data.id || uid(); const d = Object.assign({}, data); delete d.id;
+  id = id || data.id || uid(); let d = Object.assign({}, data); delete d.id; if (type === "todo") d = TODOCAL.onPut(id, d);
   S.items[id] = { type, data: d }; queue({ op: "put", id, type, data: d }); return id;
 }
 /** viele Einträge auf einmal speichern oder löschen, mit nur einer Anzeige und einem Abgleich */
-function putMany(list) { list.forEach(o => { if (o.del) delete S.items[o.id]; else S.items[o.id] = { type: o.type, data: o.data }; }); const ids = new Set(list.map(o => o.id)); S.out = S.out.filter(x => !(x.op === "put" && ids.has(x.id) && !x.sent)).concat(list.map(o => o.del ? { op: "put", id: o.id, del: true } : { op: "put", id: o.id, type: o.type, data: o.data })); save(); render(); syncSoon(); }
-function del(id) { delete S.items[id]; queue({ op: "put", id, del: true }); }
+function putMany(list) { list.forEach(o => { if (o.del) TODOCAL.onDel(o.id); if (o.del) delete S.items[o.id]; else S.items[o.id] = { type: o.type, data: o.data }; }); const ids = new Set(list.map(o => o.id)); S.out = S.out.filter(x => !(x.op === "put" && ids.has(x.id) && !x.sent)).concat(list.map(o => o.del ? { op: "put", id: o.id, del: true } : { op: "put", id: o.id, type: o.type, data: o.data })); save(); render(); syncSoon(); }
+function del(id) { TODOCAL.onDel(id); delete S.items[id]; queue({ op: "put", id, del: true }); }
 function queue(o) {
   // mehrere Änderungen am selben Eintrag zusammenfassen, außer sie sind schon unterwegs
   if (o.op === "put") S.out = S.out.filter(x => !(x.op === "put" && x.id === o.id && !x.sent));
@@ -69,11 +69,11 @@ async function sync(manual) {
     r.items.forEach(i => { if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
     S.rev = r.rev; S.tz = r.tz; S.types = r.types || null; const fresh = r.rem && !cfg().gv; S.srvRem = !!r.rem;
     if (ops.some(o => o.op !== "put")) Object.values(S.arch).forEach(x => { x.at = 0; });
-    if (r.events) { S.events = r.events; S.win = { from: body.cal.from, to: body.cal.to }; S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
+    if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
     followPeople(); S.err = r.calError || ""; S.synced = Date.now();
-    if (r.errors.length) toast("Nicht gespeichert: " + r.errors[0].msg, 6000);
-    if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = h.hist; S.histAt = today(); }
+    const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step();
+    if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); }
     if (manual) toast("Alles auf dem neuesten Stand");
   } catch (e) {
     ops.forEach(o => { delete o.sent; });
@@ -90,6 +90,7 @@ function firstCals() {
   const c = cfg(); c.cals = { [m.id]: { on: true, who: S.me } }; put("cfg", c, "cfg");
 }
 function applyEv(o) {
+  if (TG.MARK.test(o.id)) return; // To-dos stehen in der App schon selbst
   if (o.op === "evDel") {
     const e = calEvents().find(x => x.id === o.id && x.cal === o.cal), rec = o.all && e && e.rec, left = a => a.filter(x => !(x.cal === o.cal && (x.id === o.id || (rec && x.rec === rec))));
     S.events = left(S.events); Object.values(S.arch).forEach(m => { m.ev = left(m.ev); });
@@ -108,7 +109,7 @@ function calEvents() {
   const seen = new Set(S.events.map(e => e.cal + "|" + e.id)), out = S.events.slice();
   K.forEach(m => m.ev.forEach(e => { const k = e.cal + "|" + e.id; if (seen.has(k) || !(L.evTo(e) < w.from || L.evFrom(e) > w.to)) return; seen.add(k); out.push(e); })); return out;
 }
-const fetchEvents = async (from, to) => { const ids = calIds(), r = await call({ a: "sync", since: S.rev, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ops: [], cal: { from, to, cals: ids.length ? ids : null } }); if (!r.events) throw new Error(r.calError || "Der Kalender antwortet nicht"); return r.events; };
+const fetchEvents = async (from, to) => { const ids = calIds(), r = await call({ a: "sync", since: S.rev, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ops: [], cal: { from, to, cals: ids.length ? ids : null } }); if (!r.events) throw new Error(r.calError || "Der Kalender antwortet nicht"); return TODOCAL.sift(r.events); };
 let archT = null, archBusy = ""; const archErr = {};
 /** Zeitraum, den das Monatsbild zeigt */
 const monthSpan = () => { const f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", last = L.addDays(L.addDays(f, 31).slice(0, 8) + "01", -1); return { ym: f.slice(0, 7), from: L.monday(f), to: L.addDays(L.monday(last), 6) }; };
@@ -183,7 +184,7 @@ function head(title, extra) {
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
 }
 function render() {
-  if (BG) return;
+  if (BG) return; TAGS.fresh();
   if (DRAG) { DRAG.late = true; return; } // während des Ziehens nichts umbauen
   const v = $("view"), a = document.activeElement, keep = a && a.id && v.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, val: a.value, s: a.selectionStart } : null;
   if (!DEMO && !S.me) { $("tabs").classList.add("hidden"); welcome(); return; }
@@ -210,10 +211,10 @@ function bindHints(root, H) {
 
 // ------------------------------------------------------------------ Heute
 function evRow(e, k) {
-  const c = calColor(e), now = Date.now(), multi = L.evFrom(e) !== L.evTo(e);
+  const now = Date.now(), multi = L.evFrom(e) !== L.evTo(e);
   const t = e.ad ? "<time>ganz-<br>tägig</time>" : `<time>${L.evFrom(e) < k ? "…" : time(e.s)}<small>${L.evTo(e) > k ? "…" : time(e.e)}</small></time>`;
   const cal = (S.cals.find(x => x.id === e.cal) || {}).name, w = person(evWho(e)), bell = (evMore(evKey(e)) || { m: [] }).m.length;
-  return `<button class="ev${!e.ad && new Date(e.e) < now ? " past" : ""}" data-ev="${esc(e.id)}" data-cal="${esc(e.cal)}" style="--c:${esc(c)}">${t}<i></i><span><b>${esc(e.t)}</b><small>${esc([w ? w.name : cal, e.loc, multi ? "bis " + L.wdm(L.evTo(e)) : ""].filter(Boolean).join(" · "))}${bell ? `<span class="bell">${mini("erinnern")}<span class="vh">Mit Erinnerung</span></span>` : ""}</small></span></button>`;
+  return `<button class="ev${!e.ad && new Date(e.e) < now ? " past" : ""}" data-ev="${esc(e.id)}" data-cal="${esc(e.cal)}">${t}${TAGS.swatch(e)}<span><b>${esc(e.t)}</b><small>${esc([w ? w.name : cal, ...TAGS.names(e), e.loc, multi ? "bis " + L.wdm(L.evTo(e)) : ""].filter(Boolean).join(" · "))}${bell ? `<span class="bell">${mini("erinnern")}<span class="vh">Mit Erinnerung</span></span>` : ""}</small></span></button>`;
 }
 function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = calEvents().find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
 function vToday(v) {
@@ -241,11 +242,11 @@ function vToday(v) {
 
 // ------------------------------------------------------------------ Kalender
 function monthHtml() {
-  const t = today(), f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", a = L.monday(f), hard = window.HEALTH ? HEALTH.hard() : [], EV = calEvents();
+  const t = today(), f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", a = L.monday(f), hard = window.HEALTH ? HEALTH.hard() : [], EV = calEvents().filter(TAGS.shown), TD = all("todo").filter(x => x.due && !x.done && TAGS.shown(x));
   let c = ""; const last = L.addDays(L.addDays(f, 31).slice(0, 8) + "01", -1), n = Math.ceil((L.diff(a, last) + 1) / 7) * 7;
   for (let i = 0; i < n; i++) {
-    const k = L.addDays(a, i), ev = L.dayEvents(EV, k), hs = hard.some(h => h.from <= k && h.to >= k), max = ev.length > 3 ? 2 : 3;
-    c += `<button class="day${k.slice(0, 7) !== f.slice(0, 7) ? " out" : ""}${k === t ? " now" : ""}${k === V.day ? " sel" : ""}${hs ? " hard" : ""}" data-k="${k}" aria-label="${esc(L.wdm(k))}, ${ev.length} Termine"><b>${+k.slice(8)}</b>${ev.slice(0, max).map(e => `<em style="--c:${esc(calColor(e))}">${esc(e.t)}</em>`).join("")}${ev.length > max ? `<em class="more">+${ev.length - max}</em>` : ""}</button>`;
+    const k = L.addDays(a, i), td = TD.filter(x => x.due === k), ne = L.dayEvents(EV, k), ev = ne.concat(td), hs = hard.some(h => h.from <= k && h.to >= k), max = ev.length > 3 ? 2 : 3;
+    c += `<button class="day${k.slice(0, 7) !== f.slice(0, 7) ? " out" : ""}${k === t ? " now" : ""}${k === V.day ? " sel" : ""}${hs ? " hard" : ""}" data-k="${k}" aria-label="${esc(L.wdm(k))}, ${ne.length === 1 ? "ein Termin" : ne.length + " Termine"}${td.length ? ", " + (td.length === 1 ? "ein To-do" : td.length + " To-dos") : ""}"><b>${+k.slice(8)}</b>${ev.slice(0, max).map(e => `<em ${TAGS.attr(e, e.title ? "td" : "")}>${TAGS.mark(e)}${esc(e.title || e.t)}</em>`).join("")}${ev.length > max ? `<em class="more">+${ev.length - max}</em>` : ""}</button>`;
   }
   return L.WD.map(x => `<span class="wd">${x}</span>`).join("") + c;
 }
@@ -254,15 +255,16 @@ function vCal(v) {
   const t = today(); if (!V.day) { V.day = t; const p = t.split("-"); V.y = +p[0]; V.m = +p[1] - 1; }
   const hard = window.HEALTH ? HEALTH.hard() : [], CH = L.chips(context()); if (V.chip && !CH.some(c => c.key === V.chip)) V.chip = "";
   head("Kalender");
-  const EV = calEvents(), w = L.week(EV, cfg(), L.monday(V.day)), ds = L.dayEvents(EV, V.day), wait = archState(), arm = V.chip && L.chipOf(V.chip);
+  const EV = calEvents(), w = L.week(EV, cfg(), L.monday(V.day)), dA = L.dayEvents(EV, V.day), ds = dA.filter(TAGS.shown), tA = all("todo").filter(x => x.due === V.day), tds = tA.filter(TAGS.shown).sort((a, b) => !!a.done - !!b.done), free = all("todo").filter(x => !x.due && !x.done && TAGS.shown(x)), hidN = dA.length + tA.length - ds.length - tds.length, wait = archState(), arm = V.chip && L.chipOf(V.chip);
   v.innerHTML = `<div class="chips" id="chips">${CH.map(c => `<button class="chip" data-chip="${esc(c.key)}" aria-pressed="${c.key === V.chip}">${CHIPSYM[c.key] ? mini(CHIPSYM[c.key]) : ""}${esc(c.label)}</button>`).join("")}<button class="chip edit" id="ce">Anpassen</button></div>
     <p class="mute" id="chint" role="status">${arm ? `Tippe jetzt auf den Tag für „${esc(arm.label)}“.` : "Zieh ein Feld auf einen Tag, oder tippe erst das Feld und dann den Tag an."}</p>
     <div class="mnav"><button id="pm" aria-label="Vorheriger Monat">‹</button><button class="mid" id="tm">${MON[V.m]} ${V.y}</button><button id="nm" aria-label="Nächster Monat">›</button></div>
-    ${wait ? `<p class="${wait === "lädt" ? "mute" : "late"}" role="status">${wait === "lädt" ? "Termine aus diesem Monat werden geladen …" : esc(wait) + ' <button class="btn small" id="ma">Noch einmal versuchen</button>'}</p>` : ""}<div class="month" id="mbox">${monthHtml()}</div>
-    <div class="key">${persons().map(p => `<span><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`).join("")}${hard.length ? '<span><i style="background:var(--hard)"></i>anstrengendere Tage (geschätzt)</span>' : ""}</div>
-    <h2>${esc(L.WDL[L.wday(V.day)] + ", " + L.dm(V.day))}</h2>${JUBEL.onDay(V.day) + ds.map(e => evRow(e, V.day)).join("") || (wait ? "" : '<p class="empty">Keine Termine.</p>')}
+    ${wait ? `<p class="${wait === "lädt" ? "mute" : "late"}" role="status">${wait === "lädt" ? "Termine aus diesem Monat werden geladen …" : esc(wait) + ' <button class="btn small" id="ma">Noch einmal versuchen</button>'}</p>` : ""}${TAGS.bar()}<div class="month" id="mbox">${monthHtml()}</div>
+    <div class="key">${TAGS.key()}${hard.length ? '<span><i style="background:var(--hard)"></i>anstrengendere Tage (geschätzt)</span>' : ""}</div>
+    <h2>${esc(L.WDL[L.wday(V.day)] + ", " + L.dm(V.day))}</h2>${JUBEL.onDay(V.day) + ds.map(e => evRow(e, V.day)).join("") || (wait || tds.length || hidN ? "" : '<p class="empty">Keine Termine.</p>')}${tds.length ? `<ul class="list">${tds.map(todoRow).join("")}</ul>` : ""}${hidN ? `<p class="mute">${hidN === 1 ? "Ein Eintrag ist" : hidN + " Einträge sind"} ausgeblendet.</p>` : ""}
     ${w.count ? `<p class="mute">In dieser Woche ${w.count === 1 ? "ein beruflicher Termin" : w.count + " berufliche Termine"}${w.full ? ", das gilt als volle Woche" : ""}.</p>` : ""}
-    <div class="row"><button class="btn main" id="nev">Neuer Termin</button></div>`;
+    <div class="row"><button class="btn main" id="nev">Neuer Termin</button><button class="btn" id="ntd">Neues To-do</button></div>${free.length ? `<details${V.free ? " open" : ""} id="fr0"><summary><span>To-dos ohne Frist<small>${free.length}</small></span></summary><ul class="list">${free.map(todoRow).join("")}</ul></details>` : ""}`;
+  TAGS.bindBar(v); bindLists(v); $("ntd").onclick = () => todoSheet({ title: "", who: null, due: V.day, done: false }); if ($("fr0")) $("fr0").ontoggle = () => { V.free = $("fr0").open; };
   $("pm").onclick = () => { moveMonth(-1); render(); }; $("nm").onclick = () => { moveMonth(1); render(); }; $("tm").onclick = () => { V.day = ""; render(); };
   $("mbox").onclick = x => { const b = x.target.closest("[data-k]"); if (!b) return; if (V.chip) { const c = V.chip; V.chip = ""; dropChip(c, b.dataset.k); } else { V.day = b.dataset.k; render(); } };
   $("nev").onclick = () => eventSheet(null, { d1: V.day, d2: V.day }); bindEv(v); v.querySelectorAll("[data-open]").forEach(b => { b.onclick = () => REMIND.open(b.dataset.open); });
@@ -326,17 +328,18 @@ function eventSheet(e, pre) {
     <label class="f">Bis<input type="date" name="d2" required value="${v.d2}"${dis}></label><label class="f tm">Uhrzeit<input type="time" name="t2" value="${v.t2 || h(nh + 1)}"${dis}></label></div>
     ${e ? "" : `<label class="f">Wiederholen<select name="r">${opts([["", "Nie"], ["DAILY", "Täglich"], ["WEEKLY", "Wöchentlich"], ["WEEKLY;INTERVAL=2", "Alle zwei Wochen"], ["MONTHLY", "Monatlich"], ["YEARLY", "Jährlich"]], v.r || "")}</select></label>`}
     <label class="f">Kalender<select name="cal"${dis}>${opts((can ? rw : S.cals.filter(c => c.id === v.cal)).map(c => [c.id, c.name]), v.cal)}</select></label>
-    ${remField()}<label class="f">Für wen<select name="who">${whoOpts(who0)}</select>${e && e.rec ? "<small>Erinnerung und Person gelten für die ganze Serie.</small>" : ""}</label>
+    ${remField()}<label class="f">Für wen<select name="who">${whoOpts(who0)}</select>${e && e.rec ? "<small>Erinnerung, Person, Tags und Farbe gelten für die ganze Serie.</small>" : ""}</label>
+    ${TAGS.field(more || {})}
     <label class="f">Ort<input type="text" name="loc" value="${esc(v.loc)}"${dis}></label><label class="f">Notiz<textarea name="desc"${dis}>${esc(v.desc)}</textarea></label>
     ${e && e.rec && can ? '<label class="c"><input type="checkbox" name="all"> <span>Für die ganze Serie<small>Titel, Ort, Notiz und Uhrzeit ändern sich überall, die Tage bleiben.</small></span></label>' : ""}
-    ${can ? "" : '<p class="mute">Dieser Kalender ist für euch nur lesbar. Erinnerung und Person kannst du trotzdem festlegen.</p>'}
+    ${can ? "" : '<p class="mute">Dieser Kalender ist für euch nur lesbar. Erinnerung, Person, Tags und Farbe kannst du trotzdem festlegen.</p>'}
     <div class="row">${e && can ? '<button type="button" class="btn bad" id="ed">Löschen</button>' : ""}<button type="button" class="btn" data-x>${can ? "Abbrechen" : "Schließen"}</button><button class="btn main">Speichern</button></div></form>`, s => {
-    const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); const rf = bindRem(f, e ? more ? more.m : [] : v.m || remDef(ad), () => f.ad.checked); f.ad.onchange = () => { tm(); rf(); }; let wOwn = !!e; f.who.onchange = () => { wOwn = true; }; f.cal.onchange = () => { if (!wOwn) f.who.value = calWho(f.cal.value); };
+    const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); const rf = bindRem(f, e ? more ? more.m : [] : v.m || remDef(ad), () => f.ad.checked); f.ad.onchange = () => { tm(); rf(); }; let wOwn = !!e; f.who.onchange = () => { wOwn = true; }; const TB1 = TAGS.bind(f, more || {}, () => f.t.value, () => f.cal.value); f.t.oninput = TB1.again; f.cal.onchange = () => { if (!wOwn) f.who.value = calWho(f.cal.value); TB1.again(); };
     if (pre && pre.why != null && !/\S$/.test(v.t)) { f.t.focus(); f.t.setSelectionRange(v.t.length, v.t.length); }
     f.d1.onchange = () => { if (f.d2.value < f.d1.value) f.d2.value = f.d1.value; };
     f.t1.onchange = () => { if (f.d1.value === f.d2.value && f.t2.value <= f.t1.value) { const H = +f.t1.value.slice(0, 2) + 1; f.t2.value = H > 23 ? "23:59" : String(H).padStart(2, "0") + f.t1.value.slice(2); } };
     f.onsubmit = x => {
-      x.preventDefault(); const d = fd(f), M = readRem(d), done = (k, cal, st) => { setEvMore(k, cal, M, d.who); if (M.length) REMIND.need(); closeSheet(); toast(st && M.length && M.every(m => remAt(st, m) < Date.now()) && remAt(st, 0) > Date.now() ? "Gespeichert, aber der Zeitpunkt der Erinnerung ist schon vorbei" : "Termin gespeichert", 4000); render(); }; if (!can) return done(evKey(e), e.cal);
+      x.preventDefault(); const d = fd(f), M = readRem(d), look = TB1.read(), done = (k, cal, st) => { setEvMore(k, cal, M, d.who, look); if (M.length) REMIND.need(); closeSheet(); toast(st && M.length && M.every(m => remAt(st, m) < Date.now()) && remAt(st, 0) > Date.now() ? "Gespeichert, aber der Zeitpunkt der Erinnerung ist schon vorbei" : "Termin gespeichert", 4000); render(); }; if (!can) return done(evKey(e), e.cal);
       const ev = { t: d.t.trim(), d1: d.d1, d2: d.d2, loc: d.loc.trim(), desc: d.desc.trim() };
       if (!d.ad) { ev.t1 = d.t1; ev.t2 = d.t2; if (!ev.t1 || !ev.t2) return toast("Bitte eine Uhrzeit wählen"); }
       if (ev.d2 < ev.d1 || (ev.t1 && ev.d1 === ev.d2 && ev.t2 < ev.t1)) return toast("Das Ende liegt vor dem Anfang");
@@ -351,7 +354,7 @@ function eventSheet(e, pre) {
 }
 
 // ------------------------------------------------------------------ Listen
-function todoRow(x) { return `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.title)} abhaken"><i></i></button><button class="body" data-todo="${esc(x.id)}">${esc(x.title)}${x.due ? `<small class="${!x.done && x.due < today() ? "late" : ""}">${esc(rel(x.due))}</small>` : ""}</button>${whoTag(x.who)}</li>`; }
+function todoRow(x) { return `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.title)} abhaken"><i></i></button><button class="body" data-todo="${esc(x.id)}">${esc(x.title)}${x.due ? `<small class="${!x.done && x.due < today() ? "late" : ""}">${esc(rel(x.due))}</small>` : ""}</button>${TAGS.any() || x.col != null ? TAGS.swatch(x) : whoTag(x.who)}</li>`; }
 function choreRow(c) {
   const d = L.choreDue(c), n = d ? L.diff(today(), d) : null, w = L.choreWho(c);
   return `<li><button class="tick" data-chore="${esc(c.id)}" aria-label="${esc(c.title)} erledigt"><i></i></button><button class="body" data-chedit="${esc(c.id)}">${esc(c.title)}<small class="${n != null && n < 0 ? "late" : ""}">${n == null ? "noch nie erledigt" : n < 0 ? "seit " + L.ago(-n) + " fällig" : "fällig " + rel(d)}</small></button>${bubble(w)}</li>`;
@@ -407,8 +410,9 @@ function shopSheet(x) {
     d => { put("shop", Object.assign(x, { n: d.n.trim(), q: L.num(d.q), u: d.u.trim(), d: d.d })); }, () => del(x.id));
 }
 function todoSheet(x) {
-  form(x.id ? "To-do ändern" : "Neues To-do", `<label class="f">Was<input type="text" name="title" required maxlength="200" value="${esc(x.title)}"></label><div class="chips wrap" id="tt2" role="group" aria-label="Frist">${termBtns("tm", x.due || "-")}</div><div class="two"><label class="f">Bis wann<input type="date" name="due" value="${esc(x.due)}"></label><label class="f">Wer<select name="who">${whoOpts(x.who)}</select></label></div><label class="c"><input type="checkbox" name="rm"${x.mute ? "" : " checked"}> <span>Automatisch erinnern<small>Nur mit Frist. Nach dem Abhaken kommt nichts mehr.</small></span></label>`,
-    d => { const due = d.due || null; put("todo", Object.assign({}, x, { title: d.title.trim(), due, who: d.who || null, mute: d.rm ? undefined : 1, at: due !== x.due || !x.id ? Date.now() : x.at })); if (due && d.rm) REMIND.need(); }, x.id ? () => del(x.id) : null);
+  form(x.id ? "To-do ändern" : "Neues To-do", `<label class="f">Was<input type="text" name="title" required maxlength="200" value="${esc(x.title)}"></label><div class="chips wrap" id="tt2" role="group" aria-label="Frist">${termBtns("tm", x.due || "-")}</div><div class="two"><label class="f">Bis wann<input type="date" name="due" value="${esc(x.due)}"></label><label class="f">Wer<select name="who">${whoOpts(x.who)}</select></label></div>${TAGS.field(x)}<label class="c"><input type="checkbox" name="rm"${x.mute ? "" : " checked"}> <span>Automatisch erinnern<small>Nur mit Frist. Nach dem Abhaken kommt nichts mehr.</small></span></label>`,
+    d => { const due = d.due || null; put("todo", Object.assign({}, x, TB1.read(), { title: d.title.trim(), due, who: d.who || null, mute: d.rm ? undefined : 1, at: due !== x.due || !x.id ? Date.now() : x.at })); if (due && d.rm) REMIND.need(); }, x.id ? () => del(x.id) : null);
+  const TB1 = TAGS.bind($("ff").elements, x, () => $("ff").elements.title.value, () => ""); $("ff").elements.title.oninput = TB1.again;
   const F = $("ff").elements, B = [...$("tt2").querySelectorAll("button")], up = () => B.forEach(b => b.setAttribute("aria-pressed", F.due.value === termDay(b.dataset.tm))); B.forEach(b => { b.onclick = () => { F.due.value = termDay(b.dataset.tm); up(); }; }); F.due.onchange = up;
 }
 function choreSheet(c) {
