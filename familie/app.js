@@ -12,7 +12,7 @@ const MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "Augu
 const COLORS = ["#0f766e", "#c2410c", "#6d4bb5", "#1d6fb8", "#a21d53", "#4d7c0f"];
 
 // ------------------------------------------------------------------ Speicher
-const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], hist: [], histAt: "", out: [], synced: 0, err: "", claude: "", tz: "", rm: null, srvRem: false };
+const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], win: null, arch: {}, archC: "", hist: [], histAt: "", out: [], synced: 0, err: "", claude: "", tz: "", rm: null, srvRem: false };
 let S = Object.assign({}, EMPTY), DEMO = false;
 function load() { try { const x = JSON.parse(localStorage.getItem(STORE)); if (x) S = Object.assign({}, EMPTY, x); } catch (e) { /* beschädigt: leer beginnen */ } }
 function save() { if (DEMO) return; REMIND.soon(); try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast("Der Speicher des Browsers ist voll"); } }
@@ -68,7 +68,8 @@ async function sync(manual) {
     if (r.full) Object.keys(S.items).forEach(k => { if (!open[k]) delete S.items[k]; });
     r.items.forEach(i => { if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
     S.rev = r.rev; S.tz = r.tz; S.types = r.types || null; const fresh = r.rem && !cfg().gv; S.srvRem = !!r.rem;
-    if (r.events) { S.events = r.events; S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); firstCals(); }
+    if (ops.some(o => o.op !== "put")) Object.values(S.arch).forEach(x => { x.at = 0; });
+    if (r.events) { S.events = r.events; S.win = { from: body.cal.from, to: body.cal.to }; S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
     followPeople(); S.err = r.calError || ""; S.synced = Date.now();
     if (r.errors.length) toast("Nicht gespeichert: " + r.errors[0].msg, 6000);
@@ -90,16 +91,40 @@ function firstCals() {
 }
 function applyEv(o) {
   if (o.op === "evDel") {
-    const e = S.events.find(x => x.id === o.id && x.cal === o.cal), rec = o.all && e && e.rec;
-    S.events = S.events.filter(x => !(x.cal === o.cal && (x.id === o.id || (rec && x.rec === rec))));
+    const e = calEvents().find(x => x.id === o.id && x.cal === o.cal), rec = o.all && e && e.rec, left = a => a.filter(x => !(x.cal === o.cal && (x.id === o.id || (rec && x.rec === rec))));
+    S.events = left(S.events); Object.values(S.arch).forEach(m => { m.ev = left(m.ev); });
   } else if (o.op === "evPut") {
     const v = o.ev, ev = { id: o.id, cal: o.toCal || o.cal, t: v.t || "(ohne Titel)", ad: !v.t1, loc: v.loc || undefined, desc: v.desc || undefined,
       s: v.t1 ? new Date(v.d1 + "T" + v.t1).toISOString() : v.d1, e: v.t1 ? new Date(v.d2 + "T" + v.t2).toISOString() : L.addDays(v.d2, 1) };
-    const i = S.events.findIndex(x => x.id === o.id && x.cal === o.cal);
-    if (i >= 0) { ev.rec = S.events[i].rec; S.events[i] = ev; } else S.events.push(ev);
+    const old = calEvents().find(x => x.id === o.id && x.cal === o.cal), same = x => x.id === o.id && x.cal === o.cal; if (old) ev.rec = old.rec;
+    S.events = S.events.filter(x => !same(x)).concat(ev); Object.values(S.arch).forEach(m => { m.ev = m.ev.filter(x => !same(x)); if (L.evFrom(ev) <= m.to && L.evTo(ev) >= m.from) m.ev.push(ev); });
   }
 }
-function evOp(o) { if (o.op === "evDel") { const e = S.events.find(x => x.id === o.id && x.cal === o.cal), k = o.all && e && e.rec || o.id; if (evMore(k)) del(evItem(k)); } applyEv(o); queue(o); }
+/* Der Abgleich holt nur die Zeit rund um heute. Ältere und spätere Monate lädt der Kalender beim Blättern nach und merkt sich die zuletzt angesehenen in S.arch: { "2026-03": { at, from, to, ev } }. */
+const evWin = () => S.win || { from: L.addDays(today(), -45), to: L.addDays(today(), 200) };
+/** Alle bekannten Termine. Innerhalb des Abgleichs gilt nur dessen Stand, sonst der zuletzt geladene Monat. */
+function calEvents() {
+  const w = evWin(), K = Object.values(S.arch).sort((a, b) => b.at - a.at); if (!K.length) return S.events;
+  const seen = new Set(S.events.map(e => e.cal + "|" + e.id)), out = S.events.slice();
+  K.forEach(m => m.ev.forEach(e => { const k = e.cal + "|" + e.id; if (seen.has(k) || !(L.evTo(e) < w.from || L.evFrom(e) > w.to)) return; seen.add(k); out.push(e); })); return out;
+}
+const fetchEvents = async (from, to) => { const ids = calIds(), r = await call({ a: "sync", since: S.rev, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ops: [], cal: { from, to, cals: ids.length ? ids : null } }); if (!r.events) throw new Error(r.calError || "Der Kalender antwortet nicht"); return r.events; };
+let archT = null, archBusy = ""; const archErr = {};
+/** Zeitraum, den das Monatsbild zeigt */
+const monthSpan = () => { const f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", last = L.addDays(L.addDays(f, 31).slice(0, 8) + "01", -1); return { ym: f.slice(0, 7), from: L.monday(f), to: L.addDays(L.monday(last), 6) }; };
+/** Zustand des gezeigten Monats: "" vollständig, "lädt", "fehlt" oder eine Fehlermeldung. Stößt das Nachladen an. */
+function archState() {
+  const m = monthSpan(), w = evWin(), c = JSON.stringify(calIds()); if (DEMO || !S.conn || m.from >= w.from && m.to <= w.to) return "";
+  if (S.archC !== c) { S.arch = {}; S.archC = c; } const have = S.arch[m.ym]; if (have && Date.now() - have.at < 6e5) return "";
+  if (archErr[m.ym]) return have ? "" : archErr[m.ym]; if (archBusy !== m.ym) { clearTimeout(archT); archT = setTimeout(() => archLoad(m, c), 300); } return have ? "" : "lädt";
+}
+async function archLoad(m, c) {
+  if (archBusy) return; archBusy = m.ym; const conn = S.conn;
+  try { const ev = await fetchEvents(m.from, m.to); if (S.conn === conn && c === JSON.stringify(calIds())) { S.arch[m.ym] = { at: Date.now(), from: m.from, to: m.to, ev }; S.out.forEach(applyEv); Object.keys(S.arch).sort((a, b) => S.arch[b].at - S.arch[a].at).slice(18).forEach(k => { delete S.arch[k]; }); save(); } }
+  catch (e) { archErr[m.ym] = navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung. Dieser Monat ist auf diesem Gerät noch nicht geladen." : e.message; }
+  archBusy = ""; if (V.tab === "kal" && !DRAG) render();
+}
+function evOp(o) { if (o.op === "evDel") { const e = calEvents().find(x => x.id === o.id && x.cal === o.cal), k = o.all && e && e.rec || o.id; if (evMore(k)) del(evItem(k)); } applyEv(o); queue(o); }
 
 // ------------------------------------------------------------------ kleine Helfer
 let toastT;
@@ -190,7 +215,7 @@ function evRow(e, k) {
   const cal = (S.cals.find(x => x.id === e.cal) || {}).name, w = person(evWho(e)), bell = (evMore(evKey(e)) || { m: [] }).m.length;
   return `<button class="ev${!e.ad && new Date(e.e) < now ? " past" : ""}" data-ev="${esc(e.id)}" data-cal="${esc(e.cal)}" style="--c:${esc(c)}">${t}<i></i><span><b>${esc(e.t)}</b><small>${esc([w ? w.name : cal, e.loc, multi ? "bis " + L.wdm(L.evTo(e)) : ""].filter(Boolean).join(" · "))}${bell ? `<span class="bell">${mini("erinnern")}<span class="vh">Mit Erinnerung</span></span>` : ""}</small></span></button>`;
 }
-function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = S.events.find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
+function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = calEvents().find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
 function vToday(v) {
   const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
   head(L.WDL[L.wday(t)] + ", " + d.getDate() + ". " + MON[d.getMonth()]);
@@ -216,10 +241,10 @@ function vToday(v) {
 
 // ------------------------------------------------------------------ Kalender
 function monthHtml() {
-  const t = today(), f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", a = L.monday(f), hard = window.HEALTH ? HEALTH.hard() : [];
+  const t = today(), f = V.y + "-" + String(V.m + 1).padStart(2, "0") + "-01", a = L.monday(f), hard = window.HEALTH ? HEALTH.hard() : [], EV = calEvents();
   let c = ""; const last = L.addDays(L.addDays(f, 31).slice(0, 8) + "01", -1), n = Math.ceil((L.diff(a, last) + 1) / 7) * 7;
   for (let i = 0; i < n; i++) {
-    const k = L.addDays(a, i), ev = L.dayEvents(S.events, k), hs = hard.some(h => h.from <= k && h.to >= k), max = ev.length > 3 ? 2 : 3;
+    const k = L.addDays(a, i), ev = L.dayEvents(EV, k), hs = hard.some(h => h.from <= k && h.to >= k), max = ev.length > 3 ? 2 : 3;
     c += `<button class="day${k.slice(0, 7) !== f.slice(0, 7) ? " out" : ""}${k === t ? " now" : ""}${k === V.day ? " sel" : ""}${hs ? " hard" : ""}" data-k="${k}" aria-label="${esc(L.wdm(k))}, ${ev.length} Termine"><b>${+k.slice(8)}</b>${ev.slice(0, max).map(e => `<em style="--c:${esc(calColor(e))}">${esc(e.t)}</em>`).join("")}${ev.length > max ? `<em class="more">+${ev.length - max}</em>` : ""}</button>`;
   }
   return L.WD.map(x => `<span class="wd">${x}</span>`).join("") + c;
@@ -229,18 +254,19 @@ function vCal(v) {
   const t = today(); if (!V.day) { V.day = t; const p = t.split("-"); V.y = +p[0]; V.m = +p[1] - 1; }
   const hard = window.HEALTH ? HEALTH.hard() : [], CH = L.chips(context()); if (V.chip && !CH.some(c => c.key === V.chip)) V.chip = "";
   head("Kalender");
-  const w = L.week(S.events, cfg(), L.monday(V.day)), ds = L.dayEvents(S.events, V.day), far = V.day > L.addDays(t, 200) || V.day < L.addDays(t, -45), arm = V.chip && L.chipOf(V.chip);
+  const EV = calEvents(), w = L.week(EV, cfg(), L.monday(V.day)), ds = L.dayEvents(EV, V.day), wait = archState(), arm = V.chip && L.chipOf(V.chip);
   v.innerHTML = `<div class="chips" id="chips">${CH.map(c => `<button class="chip" data-chip="${esc(c.key)}" aria-pressed="${c.key === V.chip}">${CHIPSYM[c.key] ? mini(CHIPSYM[c.key]) : ""}${esc(c.label)}</button>`).join("")}<button class="chip edit" id="ce">Anpassen</button></div>
     <p class="mute" id="chint" role="status">${arm ? `Tippe jetzt auf den Tag für „${esc(arm.label)}“.` : "Zieh ein Feld auf einen Tag, oder tippe erst das Feld und dann den Tag an."}</p>
     <div class="mnav"><button id="pm" aria-label="Vorheriger Monat">‹</button><button class="mid" id="tm">${MON[V.m]} ${V.y}</button><button id="nm" aria-label="Nächster Monat">›</button></div>
-    <div class="month" id="mbox">${monthHtml()}</div>
+    ${wait ? `<p class="${wait === "lädt" ? "mute" : "late"}" role="status">${wait === "lädt" ? "Termine aus diesem Monat werden geladen …" : esc(wait) + ' <button class="btn small" id="ma">Noch einmal versuchen</button>'}</p>` : ""}<div class="month" id="mbox">${monthHtml()}</div>
     <div class="key">${persons().map(p => `<span><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span>`).join("")}${hard.length ? '<span><i style="background:var(--hard)"></i>anstrengendere Tage (geschätzt)</span>' : ""}</div>
-    <h2>${esc(L.WDL[L.wday(V.day)] + ", " + L.dm(V.day))}</h2>${far ? '<p class="empty">Angezeigt werden 45 Tage zurück und 200 Tage voraus.</p>' : JUBEL.onDay(V.day) + ds.map(e => evRow(e, V.day)).join("") || '<p class="empty">Keine Termine.</p>'}
+    <h2>${esc(L.WDL[L.wday(V.day)] + ", " + L.dm(V.day))}</h2>${JUBEL.onDay(V.day) + ds.map(e => evRow(e, V.day)).join("") || (wait ? "" : '<p class="empty">Keine Termine.</p>')}
     ${w.count ? `<p class="mute">In dieser Woche ${w.count === 1 ? "ein beruflicher Termin" : w.count + " berufliche Termine"}${w.full ? ", das gilt als volle Woche" : ""}.</p>` : ""}
     <div class="row"><button class="btn main" id="nev">Neuer Termin</button></div>`;
   $("pm").onclick = () => { moveMonth(-1); render(); }; $("nm").onclick = () => { moveMonth(1); render(); }; $("tm").onclick = () => { V.day = ""; render(); };
   $("mbox").onclick = x => { const b = x.target.closest("[data-k]"); if (!b) return; if (V.chip) { const c = V.chip; V.chip = ""; dropChip(c, b.dataset.k); } else { V.day = b.dataset.k; render(); } };
   $("nev").onclick = () => eventSheet(null, { d1: V.day, d2: V.day }); bindEv(v); v.querySelectorAll("[data-open]").forEach(b => { b.onclick = () => REMIND.open(b.dataset.open); });
+  if ($("ma")) $("ma").onclick = () => { delete archErr[monthSpan().ym]; render(); };
   $("ce").onclick = chipSheet;
   v.querySelectorAll("[data-chip]").forEach(b => { b.onpointerdown = x => dragStart(x, b); b.oncontextmenu = x => x.preventDefault(); b.onclick = () => { if (b.dragged) { b.dragged = false; return; } V.chip = V.chip === b.dataset.chip ? "" : b.dataset.chip; render(); }; });
 }
@@ -514,7 +540,7 @@ PAGES.familie = { t: "Familie und Kalender", s: () => persons().map(p => p.name)
     <h2>Kalender</h2>${S.cals.length ? `<p class="mute">Welche Google Kalender sollen erscheinen, und wem gehören sie?</p>${S.cals.map(c => { const x = (C.cals || {})[c.id] || {}; return `<div style="border-bottom:1px solid var(--line);padding:6px 0"><label class="c"><input type="checkbox" data-con="${esc(c.id)}"${x.on ? " checked" : ""}> ${esc(c.name)}</label>${x.on ? `<div class="two" style="align-items:center"><select data-cwho="${esc(c.id)}" aria-label="Wem gehört ${esc(c.name)}?">${whoOpts(x.who, "Gemeinsam")}</select><label class="c"><input type="checkbox" data-cwork="${esc(c.id)}"${x.work ? " checked" : ""}> beruflich</label></div>` : ""}</div>`; }).join("")}` : '<p class="empty">Erscheinen hier, sobald die App mit Google verbunden ist.</p>'}
     ${S.cals.length ? '<div class="row"><button class="btn" id="kim">Termine aus einem anderen Kalender importieren</button></div>' : ""}
     <h2>Volle Wochen erkennen</h2><form id="wf"><label class="f">Eine Woche ist voll ab … beruflichen Terminen<input type="number" name="l" min="1" max="40" value="${C.loadLimit || 5}"></label><label class="f">Wörter, an denen berufliche Termine erkannt werden<textarea name="w">${esc(C.workWords != null ? C.workWords : L.WORK_WORDS)}</textarea></label><button class="btn main">Speichern</button></form>`;
-  const setCal = (id, ch) => { const c = cfg(); c.cals = Object.assign({}, c.cals); c.cals[id] = Object.assign({}, c.cals[id], ch); S.histAt = ""; put("cfg", c, "cfg"); };
+  const setCal = (id, ch) => { const c = cfg(); c.cals = Object.assign({}, c.cals); c.cals[id] = Object.assign({}, c.cals[id], ch); S.histAt = ""; S.arch = {}; put("cfg", c, "cfg"); };
   v.querySelectorAll("[data-con]").forEach(x => { x.onchange = () => setCal(x.dataset.con, { on: x.checked }); }); v.querySelectorAll("[data-cwho]").forEach(x => { x.onchange = () => setCal(x.dataset.cwho, { who: x.value || null }); }); v.querySelectorAll("[data-cwork]").forEach(x => { x.onchange = () => setCal(x.dataset.cwork, { work: x.checked }); });
   $("wf").onsubmit = e => { e.preventDefault(); const d = fd(e.target), c = cfg(); c.loadLimit = +d.l; c.workWords = d.w.trim(); put("cfg", c, "cfg"); toast("Gespeichert"); };
   if ($("kim")) $("kim").onclick = importSheet; bindPeople(v);
