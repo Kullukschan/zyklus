@@ -204,6 +204,27 @@ import XCTest
         XCTAssertEqual(r, "Ende")
     }
 
+    /// Aufnahmen sichern: eine ZIP-Datei mit den Namen aus der Oberfläche, ohne Wege aus dem Ordner hinaus
+    func testAufnahmenSichern() throws {
+        let id = "1700000000002", fm = FileManager.default
+        try fm.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)
+        defer { Nights.delete(id) }
+        for f in ["1700000001000.wav", "1700000002000.wav"] { try Nights.wav([1, 2, 3]).write(to: Nights.clip(id, f)!) }
+        let z = try XCTUnwrap(Clips.pack("Tonaufnahmen_Test.zip", """
+            [{"id":"\(id)","f":"1700000001000.wav","n":"2026-12-24/Geräusch 03.12.wav"},{"id":"\(id)","f":"1700000002000.wav","n":"../../böse.wav"},{"id":"\(id)","f":"../epochs.csv","n":"x.wav"}]
+            """))
+        defer { try? fm.removeItem(at: z.file.deletingLastPathComponent()) }
+        XCTAssertEqual(z.n, 2)
+        XCTAssertEqual(z.last, 1700000002000)
+        XCTAssertEqual(z.file.lastPathComponent, "Tonaufnahmen_Test.zip")
+        let d = try Data(contentsOf: z.file)
+        XCTAssertEqual(d.prefix(2), Data("PK".utf8))
+        XCTAssertNotNil(d.range(of: Data("2026-12-24/".utf8)))
+        XCTAssertNil(d.range(of: Data("..".utf8)))
+        XCTAssertTrue(fm.fileExists(atPath: Nights.clip(id, "1700000001000.wav")!.path), "Die Aufnahme selbst bleibt")
+        XCTAssertNil(Clips.pack("Leer.zip", "[]"))
+    }
+
     func testAufnahmeAbspielen() async throws {
         let id = "1700000000001"
         try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)
