@@ -31,6 +31,18 @@ const FIMP = (() => {
       const C = SPX.climb(30, 12); let n = 0; for (const p of X.matchAll(/<Trackpoint>([\s\S]*?)<\/Trackpoint>/g)) { const t = ms((/<Time>([^<]+)/.exec(p[1]) || [])[1]), h = nr((/<AltitudeMeters>([^<]+)/.exec(p[1]) || [])[1]); if (t && h != null) { C.add(t, h); n++; } } if (n > 20) { r.up = Math.round(C.up); r.dn = Math.round(C.dn); } out.push(r);
     } return out;
   }
+  /** Eine TCX-Datei von Google Fit ist eine Aktivität, auch wenn darin viele Bewegungsabschnitte stehen. Zeitraum und Art stehen im Dateinamen, Strecke, Kalorien und Höhenmeter ergeben sich aus der Summe. Andere TCX-Dateien bleiben, wie sie sind. */
+  function ride(text, name) {
+    const A = tcx(text), m = /^(\d{4}-\d\d-\d\d)T(\d\d)[_:](\d\d)(?:[_:](\d\d(?:\.\d+)?))?([+-]\d\d)[_:]?(\d\d)_PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?_(.+)\.tcx$/i.exec(String(name || "").split("/").pop()); if (!m) return A;
+    const a = Math.round(Date.parse(m[1] + "T" + m[2] + ":" + m[3] + ":00" + m[5] + ":" + m[6]) + (+m[4] || 0) * 1e3), len = (+m[7] || 0) * 3600 + (+m[8] || 0) * 60 + (+m[9] || 0), b = Math.round(a + len * 1e3); if (!(a > 0) || !(len > 0) || len > 2 * 86400) return A;
+    let k = kindOf(m[10]); if (!k) return []; if (k === "sonst" && A.length) { const by = {}; A.forEach(x => { by[x.k] = (by[x.k] || 0) + x.b - x.a; }); k = Object.keys(by).sort((x, y) => by[y] - by[x])[0]; }
+    const r = { a, b, k }; ["km", "kc", "up", "dn", "mv"].forEach(z => { const X = A.filter(x => x[z] != null); if (X.length) r[z] = X.reduce((s, x) => s + x[z], 0); }); if (r.mv) r.mv = Math.min(r.mv, Math.round(len)); return [r];
+  }
+  /** Wie SP.fresh, aber auch bei vielen tausend Einträgen schnell: Verglichen wird nur, was sich zeitlich berührt */
+  function fresh(N, old) {
+    const A = N.map(x => [x, 1]).concat(old.map(x => [x, 0])).sort((x, y) => x[0].a - y[0].a), take = []; let dup = 0, C = [], end = 0;
+    const flush = () => { const r = SPX.fresh(C.filter(c => c[1]).map(c => c[0]), C.filter(c => !c[1]).map(c => c[0])); take.push(...r.take); dup += r.dup; C = []; }; A.forEach(c => { if (C.length && c[0].a >= end) { flush(); end = 0; } C.push(c); end = Math.max(end, c[0].b); }); if (C.length) flush(); return { take, dup };
+  }
   /** Rohdaten zu Gewicht (kg) oder Größe (m) → [[Zeit, Wert]] */
   function points(text) { let o; try { o = JSON.parse(text); } catch (e) { return []; } return ((o && o["Data Points"]) || []).map(p => { const v = ((p.fitValue || [])[0] || {}).value || {}; return [Math.round(+p.endTimeNanos / 1e6 || +p.startTimeNanos / 1e6), +v.fpVal]; }).filter(p => p[0] > 0 && p[1] > 0); }
   /** Welche Dateien des Archivs werden gebraucht? */
@@ -43,17 +55,18 @@ const FIMP = (() => {
     return {
       add(kind, name, text) {
         if (kind === "c" || kind === "q") { const r = daily(text, name); if (!r) { if (!unread && kind === "c") unread = text.split(/\r?\n/)[0].slice(0, 120); return; } files++; Object.assign(r.quarter ? Q : D, r.days); }
-        if (kind === "s") { const r = session(text); if (r.length) files++; r.forEach(x => x.skip ? skip[x.skip]++ : S.push(x)); } if (kind === "t") { const r = tcx(text); if (r.length) files++; T.push(...r); }
+        if (kind === "s") { const r = session(text); if (r.length) files++; r.forEach(x => x.skip ? skip[x.skip]++ : S.push(x)); } if (kind === "t") { const r = ride(text, name); if (r.length) files++; T.push(...r); }
         if (kind === "p") { const r = points(text); if (r.length) files++; if (/height/i.test(name)) r.forEach(p => { if (p[1] > .8 && p[1] < 2.3 && (!h || p[0] >= h[0])) h = p; }); else r.forEach(p => { if (p[1] > 20 && p[1] < 400) { const k = L.keyOf(new Date(p[0])); if (!P[k] || p[0] >= P[k][0]) P[k] = p; } }); }
       },
       done() {
         const st = {}, w = {}; [Q, D].forEach(X => Object.keys(X).forEach(k => { if (X[k].st) st[k] = X[k].st; if (X[k].kg) w[k] = X[k].kg; })); Object.keys(P).forEach(k => { w[k] = Math.round(P[k][1] * 10) / 10; });
-        T.forEach(t => { const s = S.find(x => SPX.same(x, t)); if (!s) S.push(t); else ["km", "kc", "up", "dn", "mv"].forEach(z => { if (s[z] == null && t[z] != null) s[z] = t[z]; }); }); const s1 = []; let short = 0; S.sort((a, b) => a.a - b.a).forEach(x => { const m = (x.b - x.a) / 6e4; if (m < 5 || x.k === "geh" && m < 10) short++; else s1.push(x); });
+        const by = {}, dy = t => Math.floor(t / 864e5), put = s => { for (let d = dy(s.a); d <= dy(s.b); d++) (by[d] = by[d] || []).push(s); }, seek = t => { for (let d = dy(t.a); d <= dy(t.b); d++) { const s = (by[d] || []).find(x => SPX.same(x, t)); if (s) return s; } }; S.forEach(put);
+        T.forEach(t => { const s = seek(t); if (!s) { S.push(t); put(t); } else ["km", "kc", "up", "dn", "mv"].forEach(z => { if (s[z] == null && t[z] != null) s[z] = t[z]; }); }); const s1 = []; let short = 0; S.sort((a, b) => a.a - b.a).forEach(x => { const m = (x.b - x.a) / 6e4; if (m < 5 || x.k === "geh" && m < 10) short++; else s1.push(x); });
         return { files, st, w, h: h ? Math.round(h[1] * 100) : null, s: s1, short, skip, unread };
       }
     };
   }
-  const api = { kindOf, daily, session, tcx, points, want, collect }; if (typeof module === "object" && module.exports) module.exports = api; return api;
+  const api = { kindOf, daily, session, tcx, ride, fresh, points, want, collect }; if (typeof module === "object" && module.exports) module.exports = api; return api;
 })();
 
 /** ZIP-Dateien stückweise lesen, damit auch sehr große Archive auf dem Handy gehen */
@@ -79,7 +92,7 @@ if (typeof document !== "undefined") window.FITUI = (() => {
     const B = (G().fimp || []).slice().reverse();
     sheet(`<h2>Aus Google Fit importieren</h2><ol class="steps"><li>Öffne takeout.google.com, tippe auf „Auswahl aufheben“ und hake nur „Fit“ an.</li><li>Exportiere als ZIP. Google schickt dir einen Link, das kann einige Stunden dauern.</li><li>Wähle die ZIP-Datei hier aus. Du musst sie nicht entpacken. Bei mehreren Teilen wähle alle zusammen.</li></ol>${here()}<div class="row"><label class="btn main">Datei auswählen<input type="file" id="u1" multiple accept=".zip,.csv,.json,.tcx,application/zip,application/x-zip-compressed,text/csv,application/json,application/octet-stream"></label></div><p id="u3" role="status"></p><p id="u2" class="late" role="alert"></p>
       ${B.length ? `<h3>Frühere Importe</h3><ul class="list">${B.map(x => `<li><span class="body">${esc(L.wdm(L.keyOf(new Date(+x.b))))}, ${esc(time(+x.b))}<small>${esc(what(x))}</small></span><button class="btn small" data-ub="${esc(x.b)}">Rückgängig</button></li>`).join("")}</ul>` : ""}<div class="row"><button class="btn" data-x>Schließen</button></div>`, s => {
-      $("u1").onchange = async e => { const F = [...e.target.files], my = ++run; e.target.value = ""; if (!F.length) return; $("u2").textContent = ""; const say = t => { if (my === run && $("u3")) $("u3").textContent = t; }; say("Die Datei wird geöffnet …"); try { const R = await read(F, say, () => my === run && !!$("u3")); if (R && my === run && $("u3")) preview(R); } catch (x) { say(""); if ($("u2")) $("u2").textContent = x.message || "Die Datei ließ sich nicht lesen."; } };
+      $("u1").onchange = async e => { const F = [...e.target.files], my = ++run; e.target.value = ""; if (!F.length) return; $("u2").textContent = ""; const say = t => { if (my === run && $("u3")) $("u3").textContent = t; }; const awake = y => { if (NATIVE && NATIVE.keepOn) NATIVE.keepOn(y); }; say("Die Datei wird geöffnet …"); awake(true); try { const R = await read(F, say, () => my === run && !!$("u3")); if (R && my === run && $("u3")) preview(R); } catch (x) { say(""); if ($("u2")) $("u2").textContent = x.message || "Die Datei ließ sich nicht lesen."; } finally { if (my === run) awake(false); } };
       s.querySelectorAll("[data-ub]").forEach(b => { b.onclick = () => undo(b.dataset.ub); });
     });
   }
@@ -91,13 +104,13 @@ if (typeof document !== "undefined") window.FITUI = (() => {
       const E = await ZIPR.list(f); if (!E) throw new Error("Das ZIP-Archiv ist unvollständig. Lade es bitte noch einmal herunter."); const fit = E.filter(x => /(^|\/)(google[ _]?)?fit\//i.test(x.n)); (fit.length ? fit : E).forEach(x => { const k = FIMP.want(x.n); if (k && x.full < 1e8) jobs.push([k, x.n, () => ZIPR.text(f, x)]); });
     }
     // Gibt es die Tagesübersicht, sind die vielen Dateien mit Viertelstunden überflüssig
-    let J = jobs.filter(j => j[0] !== "q"), n = 0; const go1 = async A => { for (const j of A) { if (!alive()) return; if (n++ % 25 === 0) { say("Gelesen: " + num(n - 1) + " von " + num(J.length) + " Dateien"); await new Promise(r => setTimeout(r)); } C.add(j[0], j[1], await j[2]()); } }; await go1(J); let R = C.done(); if (!Object.keys(R.st).length) { J = jobs.filter(j => j[0] === "q"); n = 0; await go1(J); R = C.done(); } if (!alive()) return null;
+    let J = jobs.filter(j => j[0] !== "q"), n = 0; const go1 = async A => { for (const j of A) { if (!alive()) return; if (n++ % 25 === 0) { say("Gelesen: " + num(n - 1) + " von " + num(J.length) + " Dateien" + (J.length > 3000 ? ". Das kann einige Minuten dauern. Lass die App so lange offen." : "")); await new Promise(r => setTimeout(r)); } C.add(j[0], j[1], await j[2]()); } }; await go1(J); let R = C.done(); if (!Object.keys(R.st).length) { J = jobs.filter(j => j[0] === "q"); n = 0; await go1(J); R = C.done(); } if (!alive()) return null;
     if (!R.files) throw new Error("Darin sind keine Daten aus Google Fit. Wähle die ZIP-Datei von Google Takeout, in der „Fit“ enthalten ist." + (R.unread ? " Gefunden wurde eine Tabelle mit den Spalten „" + R.unread + "“." : "")); return R;
   }
   /** Schritte: fehlende Tage ergänzen. Steht dort nur der Stand aus Sleep Cycle, zählt der höhere Wert, weil der bis zum Zubettgehen reicht. Eigene Werte und Health Connect bleiben. */
   function stepsNew(st) { const g = G(), sc = {}; (g.simp || []).forEach(b => Object.keys(b.st).forEach(k => { if (g.steps[k] === b.st[k]) sc[k] = 1; })); return Object.keys(st).filter(k => k < today() && (g.steps[k] == null || sc[k] && st[k] > g.steps[k])); }
   function preview(R) {
-    const X = SP.fresh(R.s, SPORT.list()), S1 = stepsNew(R.st), b = SPORT.body(), W = Object.keys(R.w).filter(k => b.w[k] == null), K = SP.KINDS.filter(k => X.take.some(x => x.k === k[0])), any = X.take.length || S1.length || W.length, rng = A => { const s = A.slice().sort(); return full(s[0]) + (s.length > 1 ? " bis " + full(s[s.length - 1]) : ""); }, ck = (id, t, s) => `<label class="c"><input type="checkbox" id="${id}" checked> <span>${t}<small>${s}</small></span></label>`;
+    const X = FIMP.fresh(R.s, SPORT.list()), S1 = stepsNew(R.st), b = SPORT.body(), W = Object.keys(R.w).filter(k => b.w[k] == null), K = SP.KINDS.filter(k => X.take.some(x => x.k === k[0])), any = X.take.length || S1.length || W.length, rng = A => { const s = A.slice().sort(); return full(s[0]) + (s.length > 1 ? " bis " + full(s[s.length - 1]) : ""); }, ck = (id, t, s) => `<label class="c"><input type="checkbox" id="${id}" checked> <span>${t}<small>${s}</small></span></label>`;
     const left = [X.dup ? one(X.dup, "Eine Aktivität ist", "Aktivitäten sind") + " schon vorhanden." : "", R.short ? one(R.short, "Ein sehr kurzer Eintrag bleibt", "sehr kurze Einträge bleiben") + " weg (Gehen unter zehn, anderes unter fünf Minuten)." : "", R.skip.sleep ? "Schlaf aus Google Fit wird nicht übernommen (" + num(R.skip.sleep) + "-mal gefunden), damit er nicht doppelt zu deinen Nächten kommt." : "", Object.keys(R.st).length > S1.length ? "An " + one(Object.keys(R.st).length - S1.length, "einem Tag", "Tagen") + " sind schon Schritte eingetragen oder der Tag läuft noch." : ""].filter(Boolean);
     sheet(`<h2>${any ? "Das würde eingetragen" : "Nichts Neues gefunden"}</h2>${NATIVE ? "" : here()}
       ${S1.length ? ck("fs", "Schritte für " + one(S1.length, "einen Tag", "Tage"), rng(S1)) : ""}${W.length ? ck("fw", one(W.length, "Ein Gewicht", "Gewichte"), rng(W)) : ""}${K.length ? `<h3>Aktivitäten</h3>${K.map(k => { const A = X.take.filter(x => x.k === k[0]), km = A.reduce((s, x) => s + (x.km || 0), 0); return `<label class="c"><input type="checkbox" data-fk="${k[0]}" checked> <span>${k[1]}, ${num(A.length)}-mal<small>${esc([rng(A.map(x => L.keyOf(new Date(x.a)))), NACHT.hm(A.reduce((s, x) => s + SPORT.mins(x), 0)), km ? SPORT.kmt(km) : ""].filter(Boolean).join(", "))}</small></span></label>`; }).join("")}<p class="mute">Google Fit erkennt Wege auch von selbst. Möchtest du nur bewussten Sport sehen, nimm den Haken bei „Gehen“ weg.</p>` : ""}

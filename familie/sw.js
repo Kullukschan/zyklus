@@ -1,7 +1,7 @@
 /* Offline-Fähigkeit: nur App-Dateien zwischenspeichern, keine Familiendaten. */
 // Die Modelle für Bild und Ton sind groß und ändern sich nur mit ihrem Dateinamen. Sie bleiben über neue Versionen der App hinweg liegen.
 var BIG = "bildmodell", MODEL = /\/(bild|ton)\/\1-\d+\.onnx$/;
-var CACHE = "familie-v15";
+var CACHE = "familie-v16";
 var FILES = ["./", "index.html", "style.css", "logic.js", "demo.js", "zeichen.js", "app.js", "tags.js", "leute.js", "geld.js", "ocr.js", "vorrat.js", "beleg.js", "arbeit.js", "import.js", "kalimp.js", "produkt.js", "bild.js", "scan.js", "auto.js", "sicherung.js", "erinnern.js", "woche.js", "health.js", "nacht.js", "schlafimp.js", "sport.js", "fitimp.js", "wach.js", "frei.js", "pflanzen.js", "etikett.js", "start.js", "../model.js", "../qrcode.js", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener("activate", function (e) {

@@ -88,9 +88,9 @@ Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und 
 ### Daten aus Google Fit
 
 1. Öffne <https://takeout.google.com>, tippe auf **Auswahl aufheben** und hake nur **Google Fit** an (heißt eventuell nur „Fit“).
-2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacken musst du ihn nicht.
+2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacke ihn nicht: Windows meldet dabei oft einen Fehler, weil Google sehr lange Dateinamen vergibt. Die Datei selbst ist dann trotzdem in Ordnung.
 3. In der Familien-App: **Mehr**, **Sport**, **Aus Google Fit importieren** und die ZIP-Datei auswählen. Besteht der Export aus mehreren Dateien, wähle alle zusammen.
-4. Vorschau prüfen und eintragen. Im selben Fenster machst du einen Import **rückgängig**.
+4. Vorschau prüfen und eintragen. Bei vielen Jahren dauert das Lesen einige Minuten, lass die App so lange offen. Im selben Fenster machst du einen Import **rückgängig**.
 
 Übernommen werden Schritte je Tag, Aktivitäten und Gewicht. Tage, an denen schon Schritte stehen, bleiben unverändert. Aktivitäten, die sich mit vorhandenen überschneiden, lässt die App aus. Schlaf, Puls, Kardiopunkte und genaue Strecken übernimmt sie nicht. Bewahre die ZIP-Datei deshalb auf.
 
