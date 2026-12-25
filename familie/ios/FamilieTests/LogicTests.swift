@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import Familie
 
@@ -89,5 +90,16 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(g.map(\.in), [true, false])
         XCTAssertNil(Places.record(g, "a", false, 9e9))
         XCTAssertNotNil(Places.record(e, "a", true, 1000 + 13 * 36e5))
+    }
+
+    /// Zeilen beim Sport wie in der Android-App, fehlende Angaben bleiben leer
+    func testSportZeilen() throws {
+        let c = CLLocationCoordinate2D(latitude: 52.5, longitude: 13.4), t = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertEqual(Ride.line(CLLocation(coordinate: c, altitude: 34.56, horizontalAccuracy: 4.8, verticalAccuracy: 3, course: 0, speed: 5.56, timestamp: t), 40.126), "1700000000000,52.500000,13.400000,4.8,34.6,5.56,40.13,3.0")
+        XCTAssertEqual(Ride.line(CLLocation(coordinate: c, altitude: 0, horizontalAccuracy: 4.8, verticalAccuracy: -1, course: -1, speed: -1, timestamp: t), nil), "1700000000000,52.500000,13.400000,4.8,,,,")
+        XCTAssertEqual(try XCTUnwrap(Ride.height(1013.25)), 0, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(Ride.height(1000)), 110.9, accuracy: 0.2)
+        XCTAssertNil(Ride.height(0))
+        XCTAssertNil(Ride.file("../../x"))
     }
 }

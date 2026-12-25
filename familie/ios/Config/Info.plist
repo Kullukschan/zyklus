@@ -15,15 +15,16 @@
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 	<key>UILaunchScreen</key><dict/>
-	<key>UIBackgroundModes</key><array><string>audio</string><string>fetch</string></array>
+	<key>UIBackgroundModes</key><array><string>audio</string><string>fetch</string><string>location</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>de.didi.familie.abgleich</string></array>
 	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 	<key>NSAlarmKitUsageDescription</key><string>Damit der Wecker morgens klingelt, auch wenn das iPhone stumm ist.</string>
 	<key>NSMicrophoneUsageDescription</key><string>Nachts hört die App auf Schnarchen und Bewegung. Der Ton bleibt auf diesem iPhone.</string>
-	<key>NSMotionUsageDescription</key><string>Damit die App deine Schritte zählen kann.</string>
+	<key>NSMotionUsageDescription</key><string>Damit die App deine Schritte zählen und beim Sport Höhenmeter messen kann.</string>
 	<key>NSHealthShareUsageDescription</key><string>Die App zeigt deine Schritte aus Apple Health. Geteilt werden sie nur, wenn du es einschaltest.</string>
 	<key>NSCameraUsageDescription</key><string>Zum Fotografieren von Kassenbons und Scannen von Barcodes.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Um ein Foto aus der App in deiner Mediathek zu sichern.</string>
-	<key>NSLocationWhenInUseUsageDescription</key><string>Damit die App erkennt, an welchem Arbeitsort du bist. Der Standort bleibt auf diesem iPhone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Damit die App erkennt, an welchem Arbeitsort du bist, und deine Strecke beim Sport aufzeichnet. Der Standort bleibt auf diesem iPhone.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Damit sich das iPhone beim Ankommen und Gehen an deinen Arbeitsorten meldet. Der Standort bleibt auf diesem iPhone.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key><dict><key>Sport</key><string>Nur mit dem genauen Standort lässt sich deine Strecke messen. Sie bleibt auf diesem iPhone.</string></dict>
 </dict></plist>

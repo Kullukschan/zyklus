@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop", "saveClips"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip", "speak", "speakStop", "saveClips", "sportState", "sportStart", "sportPoints", "sportPause", "sportStop", "sportClear", "sportAgain", "sportDelete", "keepOn"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -61,6 +61,15 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "lens": return share(photo: text)
         case "print": printOut(a)
         case "saveClips": Clips.save(text, a.count > 1 ? a[1] as? String ?? "" : "")
+        case "sportState": return json(Ride.shared.state)
+        case "sportStart": Ride.shared.start(text)
+        case "sportAgain": Ride.shared.start("")
+        case "sportPoints": return json(Ride.shared.points(text, a.count > 1 ? (a[1] as? NSNumber)?.intValue ?? 0 : 0))
+        case "sportPause": Ride.shared.pause(num != 0)
+        case "sportStop": Ride.shared.stop()
+        case "sportClear": Ride.shared.clear()
+        case "sportDelete": Ride.shared.delete(text)
+        case "keepOn": UIApplication.shared.isIdleTimerDisabled = num != 0
         case "speak": Speaker.shared.say(text)
         case "speakStop": Speaker.shared.stop()
         case "plant":
@@ -96,13 +105,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
 
     @MainActor private func setup() async -> [String: Bool] {
         let n = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        return ["notif": n == .authorized || n == .provisional, "mic": AVAudioApplication.shared.recordPermission == .granted, "alarm": Wecker.shared.allowed]
+        return ["notif": n == .authorized || n == .provisional, "mic": AVAudioApplication.shared.recordPermission == .granted, "alarm": Wecker.shared.allowed, "loc": Ride.shared.precise]
     }
     @MainActor private func fix(_ k: String) async {
         var asked = false
         switch k {
         case "mic": if AVAudioApplication.shared.recordPermission == .undetermined { asked = true; _ = await AVAudioApplication.requestRecordPermission() }
         case "alarm": if Wecker.shared.undecided { asked = true; _ = await Wecker.shared.authorize() }
+        case "loc": asked = Ride.shared.ask()
         case "notif": if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined { asked = true; await Reminders.ask() }
         default: break
         }

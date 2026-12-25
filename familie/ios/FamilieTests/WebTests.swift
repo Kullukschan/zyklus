@@ -45,7 +45,7 @@ import XCTest
             return { setup: Object.keys(p(FamNative.setup)).sort().join(), sleep: p(FamNative.sleepState).running, nights: Array.isArray(p(FamNative.nights)),
                      night: p(() => FamNative.night("12345678")).length, geo: p(FamNative.geoState).on, events: p(FamNative.geoEvents).length, off: FamNative.alarm(0, 0), leer: FamNative.night("../../x") };
             """) as? [String: Any] ?? [:]
-        XCTAssertEqual(r["setup"] as? String, "alarm,mic,notif")
+        XCTAssertEqual(r["setup"] as? String, "alarm,loc,mic,notif")
         XCTAssertEqual(r["sleep"] as? Bool, false)
         XCTAssertEqual(r["nights"] as? Bool, true)
         XCTAssertEqual(r["night"] as? Int, 0)
@@ -223,6 +223,29 @@ import XCTest
         XCTAssertNil(d.range(of: Data("..".utf8)))
         XCTAssertTrue(fm.fileExists(atPath: Nights.clip(id, "1700000001000.wav")!.path), "Die Aufnahme selbst bleibt")
         XCTAssertNil(Clips.pack("Leer.zip", "[]"))
+    }
+
+    /// Sport über die Schnittstelle der Oberfläche aufzeichnen: Der Simulator fährt dabei eine Strecke ab
+    func testSport() async throws {
+        try XCTSkipUnless(Ride.shared.precise, "Der Simulator hat den Standort nicht erlaubt")
+        let r = try await js("""
+            const p = f => JSON.parse(f()), st = () => p(FamNative.sportState), rest = ms => new Promise(r => setTimeout(r, ms)), out = {};
+            FamNative.sportStop(); FamNative.sportClear(); out.leer = JSON.stringify(st());
+            FamNative.sportStart("rad"); const id = st().id, L = i => p(() => FamNative.sportPoints(id, i));
+            for (let i = 0; i < 60 && L(0).length < 3; i++) await rest(500);
+            out.kind = st().kind; out.running = st().running; out.n = L(0).length; out.line = L(0)[0] || ""; out.teil = L(1).length < L(0).length || L(0).length === 0;
+            FamNative.sportPause(true); out.paused = st().paused; const n = L(0).length; await rest(2500); out.still = L(0).length === n; out.p = L(0).pop();
+            FamNative.sportPause(false); out.r = L(n)[0]; FamNative.sportStop(); out.ended = st().ended && !st().running;
+            FamNative.sportClear(); FamNative.sportDelete(id); out.weg = L(0).length; return out;
+            """) as? [String: Any] ?? [:]
+        print("GEPRÜFT: Sport, \(r["n"] ?? 0) Punkte, der erste: \(r["line"] ?? "")")
+        XCTAssertEqual(r["leer"] as? String, "{}")
+        XCTAssertEqual(r["kind"] as? String, "rad")
+        for k in ["running", "teil", "paused", "still", "ended"] { XCTAssertEqual(r[k] as? Bool, true, k) }
+        XCTAssertGreaterThanOrEqual(r["n"] as? Int ?? 0, 3)
+        XCTAssertEqual((r["p"] as? String)?.hasPrefix("P,"), true)
+        XCTAssertEqual((r["r"] as? String)?.hasPrefix("R,"), true)
+        XCTAssertEqual(r["weg"] as? Int, 0)
     }
 
     func testAufnahmeAbspielen() async throws {
