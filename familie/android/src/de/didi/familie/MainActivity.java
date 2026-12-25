@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Alarms.channels(this); Alarms.restore(this); Places.register(this); if (b == null) PhotoProvider.file(this).delete(); if (Steps.has(this, Steps.AR)) Steps.schedule(this);
-        live = this; Reminders.tick(this, true); Reminders.schedule(this); take(getIntent());
+        live = this; SyncJob.quit(); Reminders.tick(this, true); Reminders.schedule(this); take(getIntent());
         web = new WebView(this); WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMediaPlaybackRequiresUserGesture(false); // sonst bliebe das Kamerabild stehen
         web.setWebViewClient(new WebViewClient() {

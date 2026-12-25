@@ -6,13 +6,17 @@
 
 // ---------------------------------------------------------------- Rechnen, ohne Oberfläche
 const OWNM = (() => {
-  const PARTS = [["schlaf", "Schlaf", "Nächte, Phasen und Notizen, ohne Tonaufnahmen"], ["tage", "Tagesprotokoll und Schritte", ""], ["sport", "Sport, Gewicht und Größe", ""], ["wege", "Sportstrecken", "Mit genauem Standort"], ["frei", "Rauchfrei", ""], ["wach", "Reaktionstest", ""], ["jub", "Private Jubiläen", ""], ["zyklus", "Zyklus", ""]], OFF = ["wege", "zyklus"];
+  const PARTS = [["schlaf", "Schlaf", "Nächte, Phasen und Notizen, ohne Tonaufnahmen"], ["tage", "Tagesprotokoll und Schritte", ""], ["sport", "Sport, Gewicht und Größe", ""], ["wege", "Sportstrecken", "Mit genauem Standort"], ["orte", "Arbeitsorte und Standortvergleich", "Mit genauem Standort, für Ankommen, Gehen und Fahrplan"], ["frei", "Rauchfrei", ""], ["wach", "Reaktionstest", ""], ["jub", "Private Jubiläen", ""], ["zyklus", "Zyklus", ""]], OFF = ["zyklus"];
+  /** „gang“ (Schritte je Gerät und Tageszeit) gehört zu „tage“, steht aber in eigenen Blöcken. Ältere Versionen kennen den Bereich nicht und lassen ihn deshalb in Ruhe. */
+  const full = P => P.filter(p => p !== "gang").concat(P.includes("tage") ? "gang" : []);
   const two = n => String(n).padStart(2, "0"), dayOf = t => { const d = new Date(+t); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); }, qu = d => /^\d{4}-\d\d/.test(d) ? d.slice(0, 4) + "q" + Math.ceil(+d.slice(5, 7) / 3) : "x";
   /** Alle Angaben eines Geräts als { Block: { Schlüssel: JSON } } */
   function flat(G, parts) {
     const B = {}, on = p => parts.includes(p), set = (p, q, k, v) => { if (v === undefined || v === null) return; (B[p + "-" + q] = B[p + "-" + q] || {})[k] = JSON.stringify(v); }, E = (o, f) => Object.keys(o || {}).forEach(k => f(k, o[k]));
     if (on("schlaf")) { const Q = {}; E(G.stats, (i, s) => { if (!s.s) return; Q[i] = qu(dayOf(s.s.off || s.s.to || s.s.on)); set("schlaf", Q[i], "st/" + i, s); }); E(G.nt, (i, n) => { if (Q[i]) set("schlaf", Q[i], "nt/" + i, n); }); E(G.clips, (c, x) => { const i = c.split("/")[0]; if (Q[i]) set("schlaf", Q[i], "cl/" + c, x); }); (G.simp || []).forEach(x => set("schlaf", "x", "si/" + x.b, x)); }
     if (on("tage")) { E(G.days, (d, x) => set("tage", qu(d), "dy/" + d, x)); E(G.steps, (d, n) => set("tage", qu(d), "s/" + d, n)); (G.own || []).forEach(x => set("tage", "x", "ow/" + x.id, x)); }
+    if (on("gang")) E(G.sd, (g, D) => E(D, (d, x) => set("gang", qu(d), "sd/" + g + "/" + d, x)));
+    if (on("orte")) { E(G.geo, (i, x) => set("orte", "x", "go/" + i, x)); E(G.wa, (g, D) => E(D, (d, x) => set("orte", "x", "wa/" + g + "/" + d, x))); }
     if (on("sport") || on("wege")) E(G.sp, (i, s) => { const q = qu(dayOf(s.a)); if (on("wege") && s.tr) set("wege", q, "tr/" + i, s.tr); if (on("sport")) { const c = Object.assign({}, s); delete c.tr; set("sport", q, "sp/" + i, c); } });
     if (on("sport")) { E(G.spx, (i, x) => set("sport", "x", "sx/" + i, x)); (G.fimp || []).forEach(x => set("sport", "x", "fi/" + x.b, x)); E(G.body, (k, v) => { if (k === "w") E(v, (d, n) => set("sport", "x", "w/" + d, n)); else set("sport", "x", "bo/" + k, v); }); }
     if (on("frei")) set("frei", "x", "sf", G.sf); if (on("wach")) (G.rt || []).forEach(x => set("wach", "x", "rt/" + x.at, x)); if (on("jub")) (G.jub || []).forEach(x => set("jub", "x", "ju/" + x.id, x)); if (on("zyklus")) set("zyklus", "x", "cyc", G.cyc);
@@ -22,7 +26,7 @@ const OWNM = (() => {
   function put(G, key, j, native) {
     const n = key.indexOf("/"), a = n < 0 ? key : key.slice(0, n), i = n < 0 ? "" : key.slice(n + 1), v = j == null ? null : JSON.parse(j), M = (f, w) => { G[f] = G[f] || {}; if (w == null) delete G[f][i]; else G[f][i] = w; }, A = (f, id) => { const L1 = (G[f] || []).slice(), p = L1.findIndex(x => String(x[id]) === i); if (v == null) { if (p >= 0) L1.splice(p, 1); } else if (p >= 0) L1[p] = v; else L1.push(v); G[f] = L1; };
     if (a === "st") { const o = (G.stats || {})[i]; if (v == null && native && o) G.stats[i] = { n: o.n, s: null }; else M("stats", v && native && o ? Object.assign({}, v, { n: o.n }) : v); }
-    else if (a === "nt") M("nt", v); else if (a === "cl") M("clips", v); else if (a === "dy") M("days", v); else if (a === "s") M("steps", v); else if (a === "sx") M("spx", v);
+    else if (a === "nt") M("nt", v); else if (a === "cl") M("clips", v); else if (a === "dy") M("days", v); else if (a === "s") M("steps", v); else if (a === "go") M("geo", v); else if (a === "sd" || a === "wa") { const g = i.slice(0, i.lastIndexOf("/")), d = i.slice(i.lastIndexOf("/") + 1), o = G[a] = G[a] || {}; if (v) (o[g] = o[g] || {})[d] = v; else if (o[g]) { delete o[g][d]; if (!Object.keys(o[g]).length) delete o[g]; } } else if (a === "sx") M("spx", v);
     else if (a === "sp") { const o = (G.sp || {})[i]; M("sp", v && o && o.tr ? Object.assign(v, { tr: o.tr }) : v); } else if (a === "tr") { if (G.sp && G.sp[i]) { if (v) G.sp[i].tr = v; else delete G.sp[i].tr; } }
     else if (a === "w" || a === "bo") { const b = G.body = G.body || { w: {} }, o = a === "w" ? b.w = b.w || {} : b; if (v == null) delete o[i]; else o[i] = v; }
     else if (a === "si") A("simp", "b"); else if (a === "fi") A("fimp", "b"); else if (a === "ow") A("own", "id"); else if (a === "rt") { A("rt", "at"); G.rt.sort((x, y) => x.at - y.at); } else if (a === "ju") A("jub", "id"); else if (a === "sf") { if (v) G.sf = v; else delete G.sf; } else if (a === "cyc") G.cyc = v;
@@ -40,6 +44,28 @@ const OWNM = (() => {
     let ch = false; Object.keys(cur).forEach(k => { const o = e[k], j = cur[k]; if (o && (o[1] === j || !safe)) return; ch = true; e[k] = [o ? Math.max(now, o[0] + 1) : init ? 1 : now, j]; });
     if (safe) Object.keys(e).forEach(k => { if (e[k][1] != null && cur[k] === undefined) { ch = true; e[k] = [Math.max(now, e[k][0] + 1), null]; } }); return ch;
   }
+  // ---- Schritte mehrerer Geräte an einem Tag. Ein Gerät liefert Abschnitte [Beginn, Ende, Schritte], Zeiten in Minuten seit Mitternacht.
+  /** Alle Abschnitte zu einer Tageszahl. Was zwei Geräte zur selben Zeit gezählt haben, sind dieselben Schritte und zählt einmal.
+      Weil ein Abschnitt nur ungefähr sagt, wann die Schritte waren, gelten höchstens so viele als gemeinsam, wie jemand in der Überschneidung gehen kann. */
+  function walk(D) {
+    const sum = X => X.reduce((s, x) => s + x[2], 0), S = D.map(X => X.filter(x => x[2] > 0).sort((x, y) => x[1] - y[1] || x[0] - y[0])).filter(X => X.length).map(X => [sum(X), JSON.stringify(X), X]).sort((x, y) => y[0] - x[0] || (x[1] < y[1] ? -1 : 1)).map(x => x[2]);
+    let U = []; S.forEach(X => {
+      const left = U.map(u => u[2]), more = [], pace = x => x[2] / Math.max(1, x[1] - x[0]);
+      X.forEach(y => { let n = y[2]; U.forEach((u, i) => { const o = Math.min(u[1], y[1]) - Math.max(u[0], y[0]); if (n <= 0 || o <= 0 || !left[i]) return; const t = Math.min(n, left[i], o * Math.max(120, pace(u), pace(y))); left[i] -= t; n -= t; }); if (n > 0) more.push([y[0], y[1], n]); });
+      U = U.concat(more).sort((x, y) => x[1] - y[1] || x[0] - y[0]);
+    }); return Math.round(sum(U));
+  }
+  /** Tageszahlen in G.steps aus den Abschnitten neu rechnen. Eine höhere Zahl aus einem Import oder einer älteren Version bleibt. Liefert true, wenn sich etwas geändert hat. */
+  function steps(G) {
+    const D = {}; Object.values(G.sd || {}).forEach(o => Object.keys(o).forEach(d => { (D[d] = D[d] || []).push(o[d].s || []); })); let ch = false; G.steps = G.steps || {};
+    Object.keys(D).forEach(d => { const n = walk(D[d]); if (n > (G.steps[d] || 0)) { G.steps[d] = n; ch = true; } }); return ch;
+  }
+  /** Messwerte des Handys übernehmen: r.days Tageszahlen, r.seg Abschnitte je Tag, wenn die App sie liefert. Genaueres als 35 Tage zurück wird nicht gebraucht. */
+  function count(G, r, name, day, now) {
+    const o = (G.sd = G.sd || {})[G.dev] = G.sd[G.dev] || {}, old = new Date(day + "T12:00"); old.setDate(old.getDate() - 35); const lim = dayOf(old);
+    Object.keys(r.days || {}).forEach(d => { if (d <= lim) { if (r.days[d] > (G.steps[d] || 0)) G.steps[d] = r.days[d]; return; } let s = (r.seg || {})[d]; const n = r.days[d], m = s ? s.reduce((a, x) => a + x[2], 0) : 0; if (!n) return; if (!s || !m) s = [[0, d === day ? Math.max(1, now) : 1440, n]]; else if (n > m) s = s.concat([[s[0][0], s[s.length - 1][1], n - m]]); const was = o[d] ? o[d].s.reduce((a, x) => a + x[2], 0) : 0; if (Math.max(n, m) >= was) o[d] = { n: name, s }; });
+    Object.keys(G.sd).forEach(g => { Object.keys(G.sd[g]).forEach(d => { if (d <= lim) delete G.sd[g][d]; }); if (!Object.keys(G.sd[g]).length) delete G.sd[g]; }); steps(G);
+  }
   const canon = e => JSON.stringify(Object.keys(e).sort().map(k => [k, e[k][0], e[k][1]])), parse = s => { const e = {}; JSON.parse(s).forEach(x => { e[x[0]] = [x[1], x[2]]; }); return e; };
   /** Nach dem Zusammenführen: Derselbe Import von zwei Geräten zählt einmal, und Importiertes weicht einem anderen Eintrag derselben Zeit. Liefert true, wenn etwas entfiel. */
   function tidy(G, same) {
@@ -50,7 +76,7 @@ const OWNM = (() => {
   }
   /** Stücke eines Blocks: vollständig und aus einem Guss? Liefert { h, L } oder null */
   function whole(X) { const z = X.find(s => s.i === 0); if (!z) return null; const L1 = X.filter(s => s.h === z.h && s.i < z.n).sort((a, b) => a.i - b.i); return L1.length === z.n ? { h: z.h, z: z.z, L: L1 } : null; }
-  return { PARTS, OFF, flat, put, tie, join, note, canon, parse, tidy, whole, qu };
+  return { PARTS, OFF, full, walk, steps, count, flat, put, tie, join, note, canon, parse, tidy, whole, qu };
 })();
 if (typeof module !== "undefined") module.exports = OWNM;
 
@@ -85,22 +111,23 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
   let busy1 = false, again1 = false, err = "", first = false;
   /** Läuft nach jedem Abgleich mit Google, wenn der fremde Stand frisch ist. So überschreiben sich zwei Geräte kaum, und falls doch, holt es das unterlegene beim nächsten Mal nach. */
   async function run() {
-    if (BG || DEMO || !S.conn || !S.me) return; if (busy1) { again1 = true; return; } busy1 = true;
+    if (DEMO || !S.conn || !S.me) return; if (busy1) { again1 = true; return; } busy1 = true;
     try { await answer(); if (own()) { const alt = rows("q").filter(q => Date.now() - q.at > 864e5); if (alt.length) putMany(alt.map(q => ({ id: q.id, del: true }))); const m = master(); if (m && m.kid !== os().kid) stop(m.end ? "Der Abgleich deiner Geräte wurde beendet. Die Angaben auf diesem Gerät bleiben." : "Der Abgleich wurde auf einem anderen Gerät neu begonnen. Füge dieses Gerät unter „Meine Geräte“ wieder hinzu."); else { if (!m) card(); await step(); } } } catch (e) { err = e && e.name === "QuotaExceededError" ? "Der Speicher dieses Geräts reicht nicht." : navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung" : e.message || "Der Abgleich hat nicht geklappt."; if (V.sub === "geraete") render(); }
     busy1 = false; if (again1) { again1 = false; run(); }
   }
   async function step() {
-    if (!B) await loadB(); const o = os(), kk = await key(o.k), R = await pull(kk); if (os() !== o) return;
+    if (!B) await loadB(); const o = os(); o.parts = OWNM.full(o.parts); const  kk = await key(o.k), R = await pull(kk); if (os() !== o) return;
     if (!touched && !first && !Object.keys(R).length && !Object.keys(B).some(bk => B[bk].out) && B0 === B) { last = Date.now(); err = ""; return clear(); }
     // ab hier bis zum Speichern ohne Unterbrechung, damit keine Eingabe dazwischenkommt
-    const g = G(), now = Date.now(), safe = tok != null && tok === o.tok, cur = OWNM.flat(g, o.parts), dirty = new Set(), nat = new Set(HEALTH.listed().map(n => n.id)), init = p => !(o.did || []).includes(p), part = k => k.split("-")[0];
+    const g = G(), geo0 = JSON.stringify(g.geo = GEO.all()), now = Date.now(), safe = tok != null && tok === o.tok, cur = OWNM.flat(g, o.parts), dirty = new Set(), nat = new Set(HEALTH.listed().map(n => n.id)), init = p => !(o.did || []).includes(p), part = k => k.split("-")[0];
     const note1 = C => [...new Set(Object.keys(C).concat(Object.keys(B)))].forEach(bk => { if (!o.parts.includes(part(bk))) return; const b = B[bk] = B[bk] || { rh: "", e: {} }; if (OWNM.note(b.e, C[bk] || {}, now, init(part(bk)), safe || init(part(bk)))) dirty.add(bk); }); note1(cur);
     Object.keys(R).forEach(bk => { const b = B[bk] = B[bk] || { rh: "", e: {} }; Object.keys(R[bk].e).forEach(k => { const x = b.e[k], y = R[bk].e[k]; b.e[k] = init(part(bk)) && x && x[1] != null && y[1] == null ? [Math.max(x[0], y[0] + 1), x[1]] : OWNM.join(k, x, y); }); b.rh = R[bk].h; dirty.add(bk); });
     const have = {}, live = {}, dead = {}; Object.keys(cur).forEach(bk => Object.assign(have, cur[bk])); Object.keys(B).forEach(bk => { if (o.parts.includes(part(bk))) Object.keys(B[bk].e).forEach(k => { const x = B[bk].e[k]; if (x[1] == null) dead[k] = 1; else if (!live[k] || x[0] > live[k][0]) live[k] = x; }); });
     const ch = Object.keys(live).filter(k => have[k] !== live[k][1]).sort((a, b) => a.startsWith("tr/") - b.startsWith("tr/")), rm = Object.keys(dead).filter(k => !live[k] && have[k] !== undefined);
-    let snap = null; if (ch.length || rm.length) { snap = JSON.stringify(g); ch.forEach(k => OWNM.put(g, k, live[k][1], nat.has(k.slice(3)))); rm.forEach(k => OWNM.put(g, k, null, nat.has(k.slice(3)))); if (OWNM.tidy(g, SP.same)) { const C = OWNM.flat(g, o.parts); Object.keys(B).concat(Object.keys(C)).forEach(bk => { if (!o.parts.includes(part(bk))) return; const b = B[bk] = B[bk] || { rh: "", e: {} }; if (OWNM.note(b.e, C[bk] || {}, now, false, true)) dirty.add(bk); }); } }
+    let snap = null; if (ch.length || rm.length) { snap = JSON.stringify(g); ch.forEach(k => OWNM.put(g, k, live[k][1], nat.has(k.slice(3)))); rm.forEach(k => OWNM.put(g, k, null, nat.has(k.slice(3)))); const t1 = OWNM.tidy(g, SP.same), t2 = OWNM.steps(g); if (t1 || t2) { const C = OWNM.flat(g, o.parts); Object.keys(B).concat(Object.keys(C)).forEach(bk => { if (!o.parts.includes(part(bk))) return; const b = B[bk] = B[bk] || { rh: "", e: {} }; if (OWNM.note(b.e, C[bk] || {}, now, false, true)) dirty.add(bk); }); } }
     touched2 = false; const news = snap != null, was = [o.tok, o.did]; if (dirty.size) o.tok = uid(); o.did = o.parts.slice();
     if ((news || dirty.size || String(was[1]) !== String(o.did)) && !HEALTH.keep()) { const x = snap ? JSON.parse(snap) : null; if (x) { Object.keys(g).forEach(k => { delete g[k]; }); Object.assign(g, x); } B = null; HEALTH.keep(); throw new Error("Der Speicher dieses Geräts reicht nicht. Es wurde nichts übernommen."); }
+    if (news && JSON.stringify(g.geo) !== geo0) { GEO.set(g.geo, true); geoPush(); FAHR.push(); }
     dirty.forEach(bk => { B[bk].out = 1; }); if (dirty.size) { tok = o.tok; await saveB([...dirty], was[0] == null); } if (news) { render(); HEALTH.later(); }
     // Senden, was in der Tabelle noch anders steht
     const M = blocks(), out = []; for (const bk of Object.keys(B)) {
@@ -146,16 +173,20 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
   const bindAsk = v => { v.querySelectorAll("[data-qy]").forEach(b => { b.onclick = () => { b.disabled = true; allow(b.dataset.qy); }; }); v.querySelectorAll("[data-qn]").forEach(b => { b.onclick = () => { del(b.dataset.qn); toast("Abgelehnt"); }; }); };
 
   // ---- Seite
-  const boxes = (on, all1) => OWNM.PARTS.map(p => `<label class="c"><input type="checkbox" data-op="${p[0]}"${on.includes(p[0]) ? " checked" : ""}> <span>${p[1]}${p[2] ? `<small>${p[2]}</small>` : ""}</span></label>`).join(""), chosen = v => [...v.querySelectorAll("[data-op]")].filter(b => b.checked).map(b => b.dataset.op), withSport = P => P.includes("wege") && !P.includes("sport") ? P.concat("sport") : P;
+  const boxes = (on, all1) => OWNM.PARTS.map(p => `<label class="c"><input type="checkbox" data-op="${p[0]}"${on.includes(p[0]) ? " checked" : ""}> <span>${p[1]}${p[2] ? `<small>${p[2]}</small>` : ""}</span></label>`).join(""), chosen = v => [...v.querySelectorAll("[data-op]")].filter(b => b.checked).map(b => b.dataset.op), withSport = P => OWNM.full(P.includes("wege") && !P.includes("sport") ? P.concat("sport") : P);
+  /** Neue Bereiche kommen nicht ungefragt dazu, wenn der Abgleich schon eingeschaltet war */
+  const lack = () => own() ? OWNM.PARTS.filter(p => ["wege", "orte"].includes(p[0]) && !os().parts.includes(p[0])) : [], moreHtml = always => { const X = lack(); return X.length && (always || !os().more) ? `<section class="hint"><h3>Noch nicht auf allen Geräten</h3><p>${X.map(p => p[1]).join(" und ")} bleiben bisher auf dem Gerät, auf dem sie entstanden sind. Sie enthalten genaue Standorte. Sie werden so verschlüsselt, dass nur deine eigenen Geräte sie lesen können. Tippe das auf jedem deiner Geräte an.</p><div class="row">${always ? "" : '<button class="btn small" data-mn>Nein</button>'}<button class="btn small main" data-mj>Auch abgleichen</button></div></section>` : ""; };
+  const setParts = P => { const o = os(); o.parts = P; o.did = (o.did || []).filter(p => P.includes(p)); Object.keys(B || {}).forEach(bk => { if (!P.includes(bk.split("-")[0])) delete B[bk]; }); HEALTH.keep(); if (B && tok) saveB([], true).catch(() => { }); render(); sync(); };
+  const bindMore = v => { v.querySelectorAll("[data-mj]").forEach(b => { b.onclick = () => { os().more = 1; setParts(withSport(os().parts.concat(lack().map(p => p[0])))); }; }); v.querySelectorAll("[data-mn]").forEach(b => { b.onclick = () => { os().more = 1; HEALTH.keep(); render(); }; }); };
   PAGES.geraete = { t: "Meine Geräte", s: () => os() ? "Private Angaben werden abgeglichen" : "Schlaf, Sport und Schritte auf allen deinen Geräten", r: v => {
     const o = os(), m = master(), info = `<p class="mute">Übertragen wird über eure Google-Tabelle, dafür muss kein PC laufen. Die Angaben sind so verschlüsselt, dass nur deine eigenen Geräte sie lesen können. ${adults().length > 1 ? "Die andere Person und Google sehen nur unlesbare Zeichen." : "Google sieht nur unlesbare Zeichen."} Tonaufnahmen bleiben auf dem Handy.</p>`;
     if (DEMO || !S.conn) v.innerHTML = `<p>Hier siehst du Schlaf, Schritte, Sport und deine anderen privaten Angaben auf allen deinen Geräten.</p><p class="late">${DEMO ? "Mit Beispieldaten geht das nicht." : "Dafür muss die App mit Google verbunden sein."}</p>`;
     else if (o) {
-      v.innerHTML = `${askHtml()}<p><b>Dieses Gerät gleicht deine privaten Angaben ab.</b></p><p role="status" class="${err ? "late" : "mute"}">${err ? esc(err) : left ? "Wird übertragen, noch " + left + " Teile …" : o.at ? "Zuletzt abgeglichen: " + esc(rel(L.keyOf(new Date(Math.max(last, o.at))))) + " um " + esc(time(Math.max(last, o.at))) : "Der erste Abgleich läuft …"}</p><div class="row"><button class="btn" id="on1">Jetzt abgleichen</button></div>
+      v.innerHTML = `${askHtml()}<p><b>Dieses Gerät gleicht deine privaten Angaben ab.</b></p><p role="status" class="${err ? "late" : "mute"}">${err ? esc(err) : left ? "Wird übertragen, noch " + left + " Teile …" : o.at ? "Zuletzt abgeglichen: " + esc(rel(L.keyOf(new Date(Math.max(last, o.at))))) + " um " + esc(time(Math.max(last, o.at))) : "Der erste Abgleich läuft …"}</p><div class="row"><button class="btn" id="on1">Jetzt abgleichen</button></div>${moreHtml(true)}
         <h2>Weiteres Gerät dazunehmen</h2><ol class="steps"><li>Öffne die App auf dem anderen Gerät und wähle dort „${esc(pname(S.me))}“ als Person.</li><li>Geh dort auf „Mehr“, „Meine Geräte“ und „Dieses Gerät dazunehmen“.</li><li>Lass diese Seite offen. Gleich erscheint hier dieselbe Zahl wie dort, und du gibst frei.</li></ol>
         <h2>Was wird abgeglichen?</h2><p class="mute">Gilt für dieses Gerät.</p>${boxes(o.parts)}${info}<h2>Beenden</h2><div class="row"><button class="btn" id="on2">Auf diesem Gerät</button><button class="btn bad" id="on3">Auf allen Geräten</button></div><p class="mute">Die Angaben bleiben auf jedem Gerät, das sie schon hat. Ist ein Gerät verloren, beende auf allen und schalte neu ein.</p>`;
       $("on1").onclick = () => { err = ""; sync(true); }; $("on2").onclick = () => { if (confirm("Abgleich auf diesem Gerät beenden? Die Angaben bleiben hier.")) stop("Beendet. Die Angaben bleiben auf diesem Gerät."); }; $("on3").onclick = () => { if (confirm("Abgleich auf allen Geräten beenden und die verschlüsselten Angaben aus der Google-Tabelle löschen?")) endAll(); };
-      v.querySelectorAll("[data-op]").forEach(b => { b.onchange = () => { const P = withSport(chosen(v)); if (!P.length) { b.checked = true; return toast("Mindestens ein Bereich muss bleiben"); } o.parts = P; o.did = (o.did || []).filter(p => P.includes(p)); Object.keys(B || {}).forEach(bk => { if (!P.includes(bk.split("-")[0])) delete B[bk]; }); HEALTH.keep(); if (B && tok) saveB([], true).catch(() => { }); render(); sync(); }; }); bindAsk(v); watch();
+      v.querySelectorAll("[data-op]").forEach(b => { b.onchange = () => { const P = withSport(chosen(v)); if (!P.length) { b.checked = true; return toast("Mindestens ein Bereich muss bleiben"); } setParts(P); }; }); bindAsk(v); bindMore(v); watch();
     } else if (ask) {
       v.innerHTML = `<h2>Zahl vergleichen</h2><p>Öffne die App auf einem Gerät, das schon abgleicht. Dort erscheint auf „Heute“ und unter „Meine Geräte“ eine Anfrage. Steht dort dieselbe Zahl, tippe auf „Freigeben“.</p><p class="big">${esc(ask.code)}</p><p class="mute" role="status">Warte auf die Freigabe …</p><div class="row"><button class="btn" id="on4">Abbrechen</button></div>`; $("on4").onclick = cancel;
     } else if (m && !m.end) {
@@ -166,5 +197,5 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
       $("on7").onclick = e => { const P = withSport(chosen(v)); if (!P.length) return toast("Wähl mindestens einen Bereich aus"); e.target.disabled = true; start(P); };
     }
   } };
-  return { take, run, soon, touch, on: () => !!os(), cardHtml: () => DEMO ? "" : askHtml(), bindCard: bindAsk, quit: () => { if (os()) stop("Der Abgleich deiner Geräte ist hier ausgeschaltet, weil dieses Gerät jetzt eine andere Person benutzt."); } };
+  return { take, run, soon, touch, on: () => !!os(), cardHtml: () => DEMO ? "" : askHtml() + moreHtml(), bindCard: v => { bindAsk(v); bindMore(v); }, quit: () => { if (os()) stop("Der Abgleich deiner Geräte ist hier ausgeschaltet, weil dieses Gerät jetzt eine andere Person benutzt."); } };
 })();

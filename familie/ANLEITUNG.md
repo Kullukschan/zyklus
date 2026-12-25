@@ -142,7 +142,18 @@ Kamera und Tastatur brauchst du dafür nicht. Übertragen wird verschlüsselt ü
 
 - Hast du auf zwei Geräten dieselbe Datei importiert, steht trotzdem alles nur einmal da. **Rückgängig** wirkt auf allen Geräten.
 - Änderst du etwas auf zwei Geräten, gilt die neuere Angabe. Was du löschst, verschwindet überall. Löschst du auf dem Tablet eine Nacht, die das Handy gemessen hat, bleiben ihre Tonaufnahmen auf dem Handy liegen.
-- **Sportstrecken** mit genauem Standort und **Zyklus** sind nur dabei, wenn du sie anhakst. Hake sie dann auf jedem Gerät an. Tonaufnahmen werden nicht übertragen.
+- **Sportstrecken** und **Arbeitsorte und Standortvergleich** enthalten genaue Standorte. Hattest du den Abgleich schon vor Version 1.29 eingeschaltet, fragt die App auf **Heute** danach. Tippe auf jedem Gerät auf **Auch abgleichen**. **Zyklus** ist nur dabei, wenn du ihn anhakst. Tonaufnahmen werden nicht übertragen.
+- Arbeitszeiten, Tätigkeitsstätten, Strecken und Fahrplan brauchen das alles nicht. Sie stehen in eurer Google-Tabelle und sind auf jedem verbundenen Gerät gleich.
+
+**Schritte mit Handy und Tablet:** Tippe auf jedem Gerät einmal auf **Mehr**, **Schritte**, **Schritte zählen**. Danach kannst du wechseln, wie du willst:
+
+- Trägst du morgens das Tablet und nachmittags das Handy, werden die Schritte zusammengezählt.
+- Trägst du beide gleichzeitig, zählen dieselben Schritte nur einmal. Das ist eine Schätzung nach der Uhrzeit, denn jedes Gerät weiß nur ungefähr, wann es gezählt hat.
+- Unter **Schritte** steht, was jedes Gerät heute gezählt hat.
+- Öffnest du die App, überträgt sie sofort. Bei geschlossener App geschieht es auf Android etwa stündlich, wenn Internet da ist. Liegt das Tablet zu Hause, fehlen seine letzten Schritte auf dem Handy also höchstens so lange. Schläft das Gerät tief, kann es länger dauern.
+- Auf beiden Geräten muss Version 1.29 oder neuer laufen.
+
+**Standortvergleich mit zwei Geräten:** Es genügt, wenn eines am geplanten Ort war. Schalte ihn trotzdem am besten nur auf dem Gerät ein, das du meistens dabeihast. Ein zu Hause liegendes Gerät weiß unterwegs nichts vom anderen und kann sich unnötig melden. In der App steht es nach dem Abgleich richtig.
 - Geht ein Gerät verloren: auf einem anderen **Auf allen Geräten** beenden und neu einschalten. Auf dem verlorenen Gerät kommt dann nichts Neues mehr an. Was schon darauf ist, bleibt dort. Erneuere dann auch den Familiencode.
 
 ## 4. Felder in den Kalender ziehen
@@ -294,7 +305,7 @@ Passen schon eingetragene Tage nicht dazu, schlägt die App die Berichtigung vor
 2. An Feiertagen und in den Schulferien in Nordrhein-Westfalen ist nichts geplant. Das kannst du umstellen. Eigene freie Tage trägst du unter **Freie Zeit eintragen** ein.
 3. Vergangene geplante Tage erscheinen unter **Heute** und auf der Seite. **Durchgehen** zeigt sie, und du sagst: ja, nein oder später. **Ohne deine Bestätigung zählt kein Tag.**
 
-**Mit dem Standort vergleichen** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Zu geplanten Zeiten und kurz davor und danach sieht das Handy etwa alle 20 Minuten nach. Bist du nicht am geplanten Ort, meldet es sich. Bist du länger an einem Ort, den die App nicht kennt, fragt sie, ob du dort gearbeitet hast. Kann das Handy den Standort nicht bestimmen, gilt das **nicht** als „nicht dort“. Verglichen wird nur auf deinem eigenen Handy, und nur mit Orten, deren Standort du eingetragen hast. Android kann Messungen verschieben, wenn das Handy lange ruht.
+**Mit dem Standort vergleichen** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Zu geplanten Zeiten und kurz davor und danach sieht das Handy etwa alle 20 Minuten nach. Bist du nicht am geplanten Ort, meldet es sich. Bist du länger an einem Ort, den die App nicht kennt, fragt sie, ob du dort gearbeitet hast. Kann das Handy den Standort nicht bestimmen, gilt das **nicht** als „nicht dort“. Verglichen wird nur auf deinen eigenen Geräten, und nur mit Orten, deren Standort du eingetragen hast. Android kann Messungen verschieben, wenn das Handy lange ruht.
 
 **Ausflüge aus dem Kalender:** Hat ein vergangener Termin den Tag **Schultermine** und klingt nach Ausflug, Fortbildung oder Ähnlichem, oder steht ein fremder Ort dabei, schlägt die App ihn als Arbeit auswärts vor. Eingetragen wird er erst, wenn du zustimmst. Der Tag muss genau so heißen, sonst wählst du ihn auf der Seite aus.
 
@@ -397,7 +408,7 @@ Die App erinnert am Vortag um 18 Uhr, am letzten Tag um 10 und 18 Uhr und einmal
 
 | Gerät | Erinnerungen |
 |---|---|
-| Xiaomi mit Familie.apk | auch bei geschlossener App. Einträge von anderen Geräten holt es etwa alle drei Stunden und beim Öffnen |
+| Xiaomi mit Familie.apk | auch bei geschlossener App. Einträge von anderen Geräten holt es etwa stündlich und beim Öffnen |
 | iPhone mit der Web-App, Computer | nur, solange die App offen ist |
 
 Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus Abschnitt 2. Mit **Probe in 10 Sekunden** unter **Erinnerungen** kannst du es prüfen.
@@ -431,8 +442,8 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Gerät. Mit **Meine Geräte** auch auf deinen anderen, verschlüsselt über die Google-Tabelle |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
 | Tätigkeitsstätten (Name, Strecken) und Fahrplan je Person | eure Google-Tabelle, alle verbundenen Handys sehen sie |
-| Standortvergleich zum Fahrplan | nur auf dem jeweiligen Handy, wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
-| genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
+| Standortvergleich zum Fahrplan | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
+| genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
