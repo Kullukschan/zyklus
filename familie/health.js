@@ -98,9 +98,8 @@ window.HEALTH = (function () {
   let demoN = null, listed = [];
   function readNights() {
     if (!NATIVE) return;
-    listed = J(() => NATIVE.nights(), []); let ch = false; const ids = {};
-    listed.forEach(n => { ids[n.id] = 1; const c = G.stats[n.id]; if (!n.done || (c && c.n === n.n)) return; const st = L.sleepStats(J(() => NATIVE.night(n.id), [])); G.stats[n.id] = { n: n.n, s: st && Object.assign({ day: L.keyOf(new Date(st.to)) }, st) }; ch = true; });
-    Object.keys(G.stats).forEach(k => { if (!ids[k] && listed.length) { delete G.stats[k]; ch = true; } });
+    listed = J(() => NATIVE.nights(), []); let ch = false;
+    listed.forEach(n => { const c = G.stats[n.id]; if (!n.done || (c && c.n === n.n)) return; const st = L.sleepStats(J(() => NATIVE.night(n.id), [])); G.stats[n.id] = { n: n.n, s: st && Object.assign({ day: L.keyOf(new Date(st.to)) }, st) }; ch = true; });
     if (ch) { keep(); later(); }
   }
   const nights = () => demoN || Object.keys(G.stats).filter(k => G.stats[k].s).map(k => Object.assign({ id: k }, G.stats[k].s)).sort((a, b) => a.from - b.from);
@@ -138,7 +137,7 @@ window.HEALTH = (function () {
   } };
   function nightSheet(id) {
     const s = nights().find(x => x.id === id), n = listed.find(x => x.id === id) || {}, C = n.clips || [];
-    sheet(`<h2>Nacht auf ${esc(L.wdm(s.day))}</h2>${nightHtml(s)}${C.length ? `<h3>Schnarchen</h3>${C.map(c => `<p>${time(c.t)}<audio controls preload="none" style="width:100%" src="/native/clip/${esc(id)}/${esc(c.f)}"></audio></p>`).join("")}<p class="mute">Aufnahmen werden nach 14 Tagen automatisch gelöscht.</p>` : ""}<div class="row"><button class="btn bad" id="nd">Nacht löschen</button><button class="btn" data-x>Schließen</button></div>`, () => { $("nd").onclick = () => { if (!confirm("Diese Nacht mit allen Aufnahmen löschen?")) return; NATIVE.deleteNight(id); delete G.stats[id]; keep(); later(); closeSheet(); render(); }; });
+    sheet(`<h2>Nacht auf ${esc(L.wdm(s.day))}</h2>${nightHtml(s)}${C.length ? `<h3>Schnarchen</h3>${C.map(c => `<p>${time(c.t)}<audio controls preload="none" style="width:100%" src="/native/clip/${esc(id)}/${esc(c.f)}"></audio></p>`).join("")}<p class="mute">Aufnahmen bleiben auf diesem Handy, bis du sie löschst.</p>` : ""}<div class="row"><button class="btn bad" id="nd">Nacht löschen</button><button class="btn" data-x>Schließen</button></div>`, () => { $("nd").onclick = () => { if (!confirm("Diese Nacht mit allen Aufnahmen löschen?")) return; NATIVE.deleteNight(id); delete G.stats[id]; keep(); later(); closeSheet(); render(); }; });
   }
 
   // ---------------------------------------------------------------- Schritte
@@ -161,7 +160,7 @@ window.HEALTH = (function () {
   }
   window.__onNative = (what, d) => {
     if (what === "speech") return SPEAK.native(d);
-    if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = d.days[k]; }); const min = L.addDays(today(), -400); Object.keys(G.steps).forEach(k => { if (k < min) delete G.steps[k]; }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
+    if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = d.days[k]; }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
     if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); render(); }
     if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
     if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); render(); }

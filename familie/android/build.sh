@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${SDK:?SDK fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-familie}; OUT=${OUT:-out}; WEB=../..; BT=$SDK/android-15; JAR=$SDK/android-35/android.jar
-CODE=${CODE:-16}; NAME=${NAME:-1.15}
+CODE=${CODE:-17}; NAME=${NAME:-1.16}
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex,assets/web/familie}
 cp "$WEB"/{model.js,qrcode.js} "$OUT/assets/web/"
 cp ../{index.html,style.css,logic.js,demo.js,zeichen.js,app.js,leute.js,geld.js,ocr.js,vorrat.js,beleg.js,arbeit.js,import.js,produkt.js,bild.js,scan.js,auto.js,sicherung.js,erinnern.js,woche.js,health.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"

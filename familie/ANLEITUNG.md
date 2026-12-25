@@ -49,7 +49,7 @@ Xiaomi beendet Apps im Hintergrund gern. Geh in der App unter **Schlaf und Wecke
 
 Tippe abends auf **Schlafen gehen**, leg das Handy neben das Kopfkissen und steck es ans Ladegerät. Der Wecker gilt jeweils für die nächste Nacht. Er ist beim System gestellt und klingelt spätestens zur eingestellten Zeit, auch wenn die Messung abbricht. Bei „in leichter Schlafphase wecken“ klingelt er früher, sobald du dich in den letzten 15 bis 45 Minuten regst.
 
-Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. Sie bleiben auf dem Handy und werden nach 14 Tagen gelöscht.
+Beim Schnarchen speichert die App höchstens 20 Ausschnitte zu je 12 Sekunden. Sie bleiben auf dem Handy, bis du sie selbst löschst.
 
 ## 3. Zweites Handy
 
