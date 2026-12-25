@@ -125,4 +125,11 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(Watch.notes(far, [], p, 1105 * m).contains { $0.id.hasPrefix("ort:") && $0.at == 1120 * m })
         XCTAssertEqual(Watch.notes(.init(lat: 52.7, lon: 13.4, acc: 50, from: 1400 * m), [], p, 1405 * m), [])
     }
+
+    /// Schritte in Viertelstunden, leere Abschnitte fallen weg
+    func testSchritteAbschnitte() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let d = cal.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 23, minute: 45))!
+        XCTAssertEqual(Steps.segments([(d, 120), (d.addingTimeInterval(900), 0), (d.addingTimeInterval(1800), 30)], cal), ["2026-12-24": [[1425, 1440, 120]], "2026-12-25": [[15, 30, 30]]])
+    }
 }
