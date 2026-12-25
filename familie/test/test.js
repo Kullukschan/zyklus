@@ -416,3 +416,44 @@ test("Google Fit: Tagesübersicht, Sitzungen, TCX und Rohdaten", () => {
   const r = C.done(); A.deepEqual([r.st, r.w, r.h, r.s.length, r.short, r.skip.sleep], [{ "2025-03-01": 6123, "2025-03-02": 4000 }, { "2025-03-01": 71 }, 175, 1, 1, 1]); A.equal(r.s[0].km, 15013);
   A.deepEqual(["Takeout/Fit/All Data/raw_com.google.step.json", "Takeout/Google Fit/Alle Daten/derived_com.google.weight_x.json", "Takeout/Fit/Alle Sitzungen/2025_WALKING.json", "Takeout/Fit/Daily activity metrics/2025-03-01.csv", "Takeout/Fit/x.csv", "Takeout/archive_browser.html", "a.TCX"].map(FI.want), ["", "p", "s", "q", "c", "", "t"]);
 });
+test("Google Fit: eine Datei mit vielen Abschnitten ist eine Aktivität", () => {
+  const seg = (sp, a, sec, m) => `<Activity Sport="${sp}"><Id>${a}</Id><Lap StartTime="${a}"><Track></Track><DistanceMeters>${m}</DistanceMeters><TotalTimeSeconds>${sec}</TotalTimeSeconds><Calories>10</Calories></Lap></Activity>`, X = seg("Walking", "2025-03-01T09:50:00.000Z", 700, 50) + seg("Biking", "2025-03-01T10:02:00.000Z", 1200, 6000) + seg("Biking", "2025-03-01T10:24:00.000Z", 300, 1000), n = "Takeout/Fit/Activities/2025-03-01T11_00_00.500+01_00_PT30M2.5S_Biking.tcx", a = Date.parse("2025-03-01T10:00:00.500Z");
+  A.deepEqual(FI.ride(X, n), [{ a, b: a + 1802500, k: "rad", km: 7050, kc: 30, mv: 1803 }]); A.equal(FI.ride(X, "tour.tcx").length, 3); A.equal(FI.ride(X, n.replace("Biking", "Radfahren"))[0].k, "rad"); A.deepEqual(FI.ride("", n.replace("PT30M2.5S", "PT1H")), [{ a, b: a + 36e5, k: "rad" }]); A.deepEqual(FI.ride(X, n.replace("Biking", "Sleeping")), []);
+  const C = FI.collect(); C.add("t", n, X); C.add("s", "a.json", JSON.stringify({ fitnessActivity: "biking", startTime: "2025-03-01T10:00:00.500Z", endTime: "2025-03-01T10:30:03Z", duration: "1800s", aggregate: [] })); const r = C.done(); A.equal(r.s.length, 1); A.equal(r.s[0].km, 7050);
+  let z = 5; const rnd = m => (z = z * 16807 % 2147483647) % m, mk = c => Array.from({ length: c }, () => { const s = rnd(9000) * 6e4; return { a: s, b: s + (5 + rnd(90)) * 6e4, k: "rad", km: rnd(9999) }; }), N = mk(150), O = mk(40), f = FI.fresh(N, O), g = SPT.fresh(N, O), sort = q => q.take.map(x => x.a + "/" + x.b + "/" + x.km).sort(); A.deepEqual(sort(f), sort(g)); A.equal(f.dup, g.dup);
+});
+const TGT = require("../tags.js");
+test("Tags: Stichwörter lernen", () => {
+  const T = [{ id: "s", w: "zeugnis" }, { id: "f", w: "" }, { id: "k", w: "", t: ["Chorprobe Alt", "Chorprobe Sopran"] }], X = (t, g, o) => ({ t, g, o }), go = (E, tags) => TGT.learn(E, tags || T, ["Robin Muster"]);
+  A.deepEqual(TGT.words("Elternabend 5b: AG mit Robin, am"), ["elternabend", "ag", "robin"]); A.equal(TGT.place("Turnhalle Nord, Weg 1"), "@turnhalle nord"); A.equal(TGT.place("https://zoom.example/j/1"), "");
+  const one = go([X("Elternabend mit Robin am Montag", ["s"])]); A.deepEqual(one.s, { on: [], sug: ["elternabend"] }); // ein Beispiel: nur Vorschlag, keine Namen und Allerweltswörter
+  const two = [X("Elternabend Klasse 5b", ["s"]), X("Elternabend Klasse 6a", ["s"])]; A.deepEqual(go(two).s.on, ["elternabend"]); A.ok(TGT.seen(go(two).s.on, "Elternabende im März")); A.ok(!TGT.seen(go(two).s.on, "Abend mit Eltern"));
+  A.deepEqual(go(two.concat(X("Elternabend Verein", []))).s.on.includes("elternabend"), false); A.ok(go(two.concat(X("Elternabend Verein", []))).s.sug.includes("elternabend")); // eine Korrektur stuft zurück
+  A.ok(!go(two.concat(X("Elternabend A", ["f"]), X("Elternabend B", ["f"]))).s.sug.includes("elternabend")); A.deepEqual(go(two, [{ id: "s", w: "", x: ["elternabend"] }]).s.on, ["klasse"]);
+  A.deepEqual(go(two, [{ id: "s", w: "eltern" }]).s, { on: [], sug: [] }); A.deepEqual(go([]).k.on, ["chorprobe"]); A.deepEqual(go([X("Weg", ["geloescht"])]).s, { on: [], sug: [] });
+  const o = go([X("Training", ["f"], "Turnhalle, Weg 1"), X("Spiel", ["f"], "Turnhalle")]).f.on; A.deepEqual(o, ["@turnhalle"]); A.ok(TGT.seen(o, "Fest", "turnhalle, Weg 1") && !TGT.seen(o, "Turnhalle", "")); A.ok(!TGT.seen(["ag"], "Agentur"));
+  A.deepEqual(TGT.merge([{ ex: [{ k: "1", g: ["s"], at: 1 }] }, { ex: [{ k: "1", g: null, at: 2 }] }]), { 1: { k: "1", g: null, at: 2 } });
+  const big = Array.from({ length: 800 }, (_, i) => X("Wort" + String.fromCharCode(97 + i % 26, 97 + (i / 26 | 0) % 26) + " Treffen Beispiel" + String.fromCharCode(97 + i % 7), [T[i % 3].id])), t0 = Date.now(); go(big); A.ok(Date.now() - t0 < 1500);
+});
+test("Tags: Farbtöne sind lesbar und je Person klar verschieden", () => {
+  for (const h of [...Array(36)].map((_, i) => i * 10).concat(-1)) {
+    const d = TGT.tone(h, "d"), l = TGT.tone(h, "l"), g = TGT.tone(h, "g"), k = TGT.tone(h, "k");
+    [[d.k, d.c], [l.k, l.c], [g.k, g.c], [g.k, g.c2], [k.k, k.c]].forEach((x, i) => A.ok(TGT.contrast(...x) >= 4.5, h + " " + i + " " + TGT.contrast(...x)));
+    A.ok(TGT.contrast(d.c, l.c) > 5, "hell und dunkel " + h); A.ok(TGT.contrast(d.c, g.c) > 2.2 && TGT.contrast(l.c, g.c) > 1.7, "Mitte " + h); A.ok(TGT.contrast(l.r, "#ffffff") > 2.5 && TGT.contrast(d.r, "#0c1615") > 3, "Rand " + h);
+  }
+});
+test("Tags: Zuordnung nach Wort, Titel und Kalender", () => {
+  const r = TGT.rule({ w: "Konferenz, arzt", t: ["Zahnarzt  Mika"], c: ["k1"] }), h = (t, c) => TGT.hits(r, t, c);
+  A.deepEqual([h("Gesamtkonferenz"), h("Konferenz 8a"), h("Arzttermin"), h("Zahnarzt"), h("zahnarzt mika"), h("Kino", "k1"), h("Kino", "k2")], [false, true, true, false, true, true, false]);
+  A.equal(TGT.hits(TGT.rule({ w: "", t: [], c: [] }), "x", "y"), false); A.equal(TGT.hits(TGT.rule({ w: "c++ (kurs" }), "C++ (Kurs)"), true);
+  A.deepEqual(TGT.groups([{ t: "Yoga", d: "2026-01-01" }, { t: "yoga ", d: "2026-02-01" }, { t: "Kino", d: "2026-03-01" }]).map(g => [g.k, g.n, g.last]), [["yoga", 2, "2026-02-01"], ["kino", 1, "2026-03-01"]]);
+});
+test("To-dos in Google Kalender: anlegen, ändern, abhaken, löschen, ohne Doppelte", () => {
+  const G = gas(); G.ctx.einrichten && 0; const P = "ich@example.org", W = "arbeit@example.org"; G.call; G.props.token = "t"; const td = { id: "0123456789abcdef0123456789abcdef", title: "Paket", due: "2027-01-10", who: null, done: false };
+  const run = (cal, gone) => { const r = TGT.mirror(td, cal, "", true, gone); if (!r) return 0; td.gc = r.gc; r.ops.forEach(o => G.ctx[{ evPut: "evPut_", evRem: "evRem_", evDel: "evDel_" }[o.op]](JSON.parse(JSON.stringify(o)))); return r.ops.length; }, L1 = c => Object.values(G.cal[c]).filter(e => /^famtd/.test(e.id)).map(e => [e.summary, e.start.date, e.end.date]);
+  A.equal(run(P), 2); A.deepEqual(L1(P), [["☐ Paket", "2027-01-10", "2027-01-11"]]); const e = Object.values(G.cal[P]).find(x => /^famtd/.test(x.id)); A.equal(e.transparency, "transparent"); A.equal(JSON.stringify(e.reminders), '{"useDefault":false,"overrides":[]}');
+  A.equal(run(P), 0); td.due = "2027-01-12"; run(P); td.done = true; run(P); A.deepEqual(L1(P), [["✓ Paket", "2027-01-12", "2027-01-13"]]); td.done = false; run(W); A.deepEqual([L1(P).length, L1(W)], [0, [["☐ Paket", "2027-01-12", "2027-01-13"]]]);
+  const old = TGT.gid(td.id, td.gc.n); td.due = null; run(W); A.equal(L1(W).length, 0); td.due = "2027-02-01"; run(W); A.equal(L1(W).length, 1); A.notEqual(TGT.gid(td.id, td.gc.n), old); // Google nimmt gelöschte Kennungen nicht wieder an
+  A.equal(TGT.mirror({ id: "a1", title: "x", due: "2027-01-01", done: true }, P, "", true), null); A.match(TGT.gid("Zufall_ä-1", 3), /^famtd3v[a-v0-9]{8,64}$/);
+  A.ok(TGT.own({ id: "famtd0v123", t: "x" })); A.ok(TGT.own({ t: "☐ Paket" })); A.ok(!TGT.own({ id: "abc", t: "☐ Paket" }));
+});

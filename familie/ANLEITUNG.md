@@ -4,7 +4,7 @@ Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweit
 
 ## Wegweiser: Farben und Symbole
 
-Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen.
+Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).
 
 **Heute:** Ganz oben trägst du Termin, To-do, Erinnerung und Ausgabe ein. Etwas Dringendes steht direkt darunter, die übrigen Hinweise stehen am Ende. **Mehr** ist in fünf Gruppen geordnet.
 
@@ -88,9 +88,9 @@ Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und 
 ### Daten aus Google Fit
 
 1. Öffne <https://takeout.google.com>, tippe auf **Auswahl aufheben** und hake nur **Google Fit** an (heißt eventuell nur „Fit“).
-2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacken musst du ihn nicht.
+2. Wähle ZIP als Format, erstelle den Export und lade ihn auf dein Handy. Entpacke ihn nicht: Windows meldet dabei oft einen Fehler, weil Google sehr lange Dateinamen vergibt. Die Datei selbst ist dann trotzdem in Ordnung.
 3. In der Familien-App: **Mehr**, **Sport**, **Aus Google Fit importieren** und die ZIP-Datei auswählen. Besteht der Export aus mehreren Dateien, wähle alle zusammen.
-4. Vorschau prüfen und eintragen. Im selben Fenster machst du einen Import **rückgängig**.
+4. Vorschau prüfen und eintragen. Bei vielen Jahren dauert das Lesen einige Minuten, lass die App so lange offen. Im selben Fenster machst du einen Import **rückgängig**.
 
 Übernommen werden Schritte je Tag, Aktivitäten und Gewicht. Tage, an denen schon Schritte stehen, bleiben unverändert. Aktivitäten, die sich mit vorhandenen überschneiden, lässt die App aus. Schlaf, Puls, Kardiopunkte und genaue Strecken übernimmt sie nicht. Bewahre die ZIP-Datei deshalb auf.
 
@@ -129,6 +129,32 @@ Unter **Steuer** wählst du oben, ob du alles, eine Person oder nur Gemeinsames 
 **Ältere Termine:** Blättere mit den Pfeilen zurück, so weit du möchtest. Was länger als 45 Tage her ist oder mehr als 200 Tage voraus liegt, lädt die App dabei aus Google Kalender nach. Die zuletzt angesehenen 18 Monate merkt sie sich, sie erscheinen auch ohne Internet.
 
 Unter **Anpassen** blendest du Felder aus und legst eigene an. Was ihr oft einzeln eintragt, erscheint von selbst als Feld.
+
+### Tags und Farben
+
+Ein Tag ist ein Etikett für Termine und To-dos, zum Beispiel „Arbeit“ in Grün. Du findest alles unter **Mehr**, **Tags und Farben**.
+
+1. **Tags vorschlagen** legt übliche Tags an, die Termine nach Wörtern im Titel erkennen, auch künftige. Mit **Neuer Tag** legst du eigene an.
+2. **Vorhandene Termine taggen** zeigt alles ohne Tag, nach Titel gesammelt. Gleichnamige Termine werden zusammen getaggt. Aus Cozi übernommene Termine gehören dazu.
+3. Unter **Dunkel für** legst du fest, wessen Termine dunkel erscheinen.
+
+**Die App lernt mit:** Taggst du einen Termin oder ein To-do von Hand, merkt sie sich die Wörter im Titel und den Ort. Nach dem ersten Mal schlägt sie den Tag bei ähnlichen Einträgen in der Maske vor (gestrichelt, einmal antippen genügt). Ab dem zweiten Mal vergibt sie ihn selbst, auch für schon vorhandene Termine ohne Tag. Nimmst du einen Tag bei einem Eintrag weg, zählt das als Gegenbeispiel. Von Hand gesetzte Tags und deine eigenen Wörter gehen immer vor. Namen aus eurer Familie, Wochentage und Allerweltswörter lernt sie nicht. Was sie gelernt hat, steht beim jeweiligen Tag unter **Selbst gelernt** und lässt sich dort ausschalten. Das Gelernte liegt in eurer Google-Tabelle und gilt auf allen Geräten.
+
+**Der Ton zeigt, wen es betrifft:** dunkel für die eine Person, hell für die andere, schraffiert in mittlerem Ton für gemeinsam. Der Buchstabe steht zusätzlich dabei. Termine eines Kindes haben den mittleren Ton ohne Schraffur. Solange es keine Tags gibt, bleiben die Farben der Personen. Danach ist alles ohne Tag grau.
+
+**Mehrere Tags:** Der oberste in der Liste bestimmt die Farbe. Mit dem Pfeil änderst du die Reihenfolge. Im Termin oder To-do kannst du Tags ändern und eine eigene Farbe wählen, die dann vorgeht. Bei Serien gilt das für alle Termine der Serie.
+
+**Ein- und Ausblenden:** Tippe über dem Monat auf einen Tag. Hat ein Termin mehrere Tags, verschwindet er, sobald einer davon ausgeblendet ist. Die Auswahl gilt nur auf diesem Gerät und nur im Kalender. „Heute“, Überblick und Erinnerungen bleiben vollständig.
+
+Tags und Farben gelten in der App auf allen euren Geräten. Google Kalender zeigt sie nicht.
+
+### To-dos im Kalender
+
+To-dos mit Frist stehen am letzten Tag im Kalender der App und lassen sich dort abhaken. To-dos ohne Frist findest du darunter gesammelt.
+
+Sie erscheinen auch in **Google Kalender**, ganztägig und mit ☐ vor dem Titel, passend zur Person oder im gemeinsamen Kalender. Wohin sie kommen, wählst du unter **Tags und Farben**. Geänderte Fristen und Löschen kommen dort an. Abgehakte bleiben mit ✓ stehen. Google erinnert daran nicht zusätzlich. Ändere To-dos immer in der App: Was du in Google Kalender änderst, kommt nicht zurück.
+
+Spiel die neue App auf allen Geräten ein. Ältere Fassungen zeigen diese To-dos sonst doppelt. Mit dem neuen `Code.gs` (Abschnitt 1, „Neue Fassung einspielen“) stehen sie auch in der Morgenmail und bei Claude nicht doppelt und gelten in Google nicht als belegte Zeit.
 
 ### Termine aus Cozi oder einem anderen Kalender
 
@@ -316,7 +342,8 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 
 | Daten | Ort |
 |---|---|
-| Termine | euer Google Kalender |
+| Termine und To-dos mit Frist | euer Google Kalender |
+| Tags und Farben | Google-Tabelle „Familie – Daten“. Was ausgeblendet ist, merkt sich jedes Gerät selbst |
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
