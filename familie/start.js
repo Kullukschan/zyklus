@@ -4,12 +4,12 @@ load();
 if (location.hash === "#demo") startDemo(); else render();
 if (BG) (S.conn && S.me ? sync() : Promise.resolve()).catch(() => { }).then(() => { REMIND.push(); NATIVE.bgDone(); });
 else {
-window.__onResume = () => { render(); SCAN.resume(); if (window.HEALTH) HEALTH.resume(); sync(); if (NATIVE && NATIVE.takeGo) { const g = NATIVE.takeGo(); if (g) REMIND.open(g); } };
+window.__onResume = () => { movePlaces(); FAHR.push(); render(); UPD.look(); SCAN.resume(); if (window.HEALTH) HEALTH.resume(); sync(); if (NATIVE && NATIVE.takeGo) { const g = NATIVE.takeGo(); if (g) REMIND.open(g); } };
 /** Die App liegt im Hintergrund, und das Handy möchte Neues von den anderen Geräten holen */
-window.__bg = () => sync().then(() => REMIND.push());
+window.__bg = () => sync().then(() => { REMIND.push(); FAHR.push(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.__onResume(); });
 window.addEventListener("online", () => syncSoon(500));
 setInterval(() => { if (document.visibilityState === "visible" && $("modal").classList.contains("hidden") && !WACH.busy()) sync(); }, 45000);
-followPeople(); BACKUP.start(); sync(); if (window.HEALTH) HEALTH.resume(); geoPush(); REMIND.soon(); setInterval(REMIND.tick, 20000); if (NATIVE && NATIVE.takeGo) { const g = NATIVE.takeGo(); if (g) REMIND.open(g); }
-if (!NATIVE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
+movePlaces(); FAHR.push(); UPD.look(); setInterval(UPD.look, 36e5); followPeople(); BACKUP.start(); sync(); if (window.HEALTH) HEALTH.resume(); geoPush(); REMIND.soon(); setInterval(REMIND.tick, 20000); if (NATIVE && NATIVE.takeGo) { const g = NATIVE.takeGo(); if (g) REMIND.open(g); }
+if (!NATIVE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => { });
 }

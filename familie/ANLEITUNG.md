@@ -2,6 +2,14 @@
 
 Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweite Handy. Claude und die Schlafmessung kannst du später dazunehmen.
 
+## Welche Version läuft?
+
+Oben rechts steht auf jeder Seite die Version, zum Beispiel **Version 1.27**. Gibt es eine neuere, erscheint darunter ein farbiger Hinweis.
+
+- **Im Browser:** Tippe auf **Jetzt laden**. Eure Einträge bleiben erhalten.
+- **Android:** Installiere die neue `Familie.apk` über die vorhandene App. Lösch die alte vorher nicht.
+- **iPhone-App:** Sie zeigt ihre Version, einen Hinweis auf neuere gibt es dort nicht.
+
 ## Wegweiser: Farben und Symbole
 
 Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).
@@ -159,7 +167,9 @@ Ein Tag ist ein Etikett für Termine und To-dos, zum Beispiel „Arbeit“ in Gr
 
 **Mehrere Tags:** Der oberste in der Liste bestimmt die Farbe. Mit dem Pfeil änderst du die Reihenfolge. Im Termin oder To-do kannst du Tags ändern und eine eigene Farbe wählen, die dann vorgeht. Bei Serien gilt das für alle Termine der Serie.
 
-**Ein- und Ausblenden:** Tippe über dem Monat auf einen Tag. Hat ein Termin mehrere Tags, verschwindet er, sobald einer davon ausgeblendet ist. Die Auswahl gilt nur auf diesem Gerät und nur im Kalender. „Heute“, Überblick und Erinnerungen bleiben vollständig.
+**Nur einen Tag ansehen:** Tippe über dem Monat auf **Alle Tags ausblenden** und dann auf den einen Tag. Du siehst alles, was ihn trägt, auch wenn ein Termin noch andere Tags hat. **Alle Tags einblenden** holt alles zurück. Der Knopf **To-dos** bleibt dabei, wie er ist.
+
+**Einzeln ein- und ausblenden:** Tippe über dem Monat auf einen Tag. Hat ein Termin mehrere Tags, verschwindet er, sobald einer davon ausgeblendet ist. Die Auswahl gilt nur auf diesem Gerät und nur im Kalender. „Heute“, Überblick und Erinnerungen bleiben vollständig.
 
 Tags und Farben gelten in der App auf allen euren Geräten. Google Kalender zeigt sie nicht.
 
@@ -266,6 +276,27 @@ Unter **Mehr**, **Arbeitszeit**:
 4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).
 
 Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Markieren kannst du jede Ausgabe und jeden festen Posten im Feld **Steuer**, mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
+
+### Tätigkeitsstätten je Person und Strecken
+
+Oben auf der Seite **Arbeitszeit** wählst du die Person. Jede hat eigene Tätigkeitsstätten, ein eigenes Zuhause und einen eigenen Fahrplan. Was du vor Version 1.28 eingetragen hast, gehört danach automatisch dir.
+
+Die Entfernungen zwischen zwei Orten kennt die App nicht von selbst. Trag sie **einmal** ein: Tippe auf einen Ort, dort stehen unter **Einfache Strecken in km** das Zuhause und alle anderen Orte. Sind beide Standorte bekannt, führt ein Link zur Route in Google Maps. Danach rechnet die App jeden Tag selbst aus. Fährst du von zu Hause zur ersten Schule, dann zur zweiten und nach Hause, zählt:
+
+- zur ersten Tätigkeitsstätte **nur ein Weg**, also die halbe Entfernungspauschale,
+- für die zweite Schule die Strecke dorthin und von dort nach Hause, je gefahrenem Kilometer.
+
+Passen schon eingetragene Tage nicht dazu, schlägt die App die Berichtigung vor. Die App rechnet nur vor, sie ersetzt keine Steuerberatung.
+
+### Fahrplan: planmäßig wohin
+
+1. Unter **Fahrplan** auf **Regel hinzufügen**: Wochentage, jede Woche oder nur gerade oder ungerade Kalenderwochen, und die Orte der Reihe nach mit Uhrzeit.
+2. An Feiertagen und in den Schulferien in Nordrhein-Westfalen ist nichts geplant. Das kannst du umstellen. Eigene freie Tage trägst du unter **Freie Zeit eintragen** ein.
+3. Vergangene geplante Tage erscheinen unter **Heute** und auf der Seite. **Durchgehen** zeigt sie, und du sagst: ja, nein oder später. **Ohne deine Bestätigung zählt kein Tag.**
+
+**Mit dem Standort vergleichen** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Zu geplanten Zeiten und kurz davor und danach sieht das Handy etwa alle 20 Minuten nach. Bist du nicht am geplanten Ort, meldet es sich. Bist du länger an einem Ort, den die App nicht kennt, fragt sie, ob du dort gearbeitet hast. Kann das Handy den Standort nicht bestimmen, gilt das **nicht** als „nicht dort“. Verglichen wird nur auf deinem eigenen Handy, und nur mit Orten, deren Standort du eingetragen hast. Android kann Messungen verschieben, wenn das Handy lange ruht.
+
+**Ausflüge aus dem Kalender:** Hat ein vergangener Termin den Tag **Schultermine** und klingt nach Ausflug, Fortbildung oder Ähnlichem, oder steht ein fremder Ort dabei, schlägt die App ihn als Arbeit auswärts vor. Eingetragen wird er erst, wenn du zustimmst. Der Tag muss genau so heißen, sonst wählst du ihn auf der Seite aus.
 
 ### Kassenbon für die Steuer
 
@@ -399,6 +430,8 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
 | Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Gerät. Mit **Meine Geräte** auch auf deinen anderen, verschlüsselt über die Google-Tabelle |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
+| Tätigkeitsstätten (Name, Strecken) und Fahrplan je Person | eure Google-Tabelle, alle verbundenen Handys sehen sie |
+| Standortvergleich zum Fahrplan | nur auf dem jeweiligen Handy, wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |

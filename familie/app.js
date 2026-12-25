@@ -71,7 +71,7 @@ async function sync(manual) {
     if (ops.some(o => o.op !== "put")) Object.values(S.arch).forEach(x => { x.at = 0; });
     if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
-    followPeople(); S.err = r.calError || ""; S.synced = Date.now();
+    followPeople(); S.err = r.calError || ""; S.synced = Date.now(); movePlaces();
     const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step(); TAGS.seed();
     if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); }
     if (manual) toast("Alles auf dem neuesten Stand");
@@ -179,7 +179,7 @@ function head(title, extra) {
   if (BG) return;
   if (title) { head.t = title; head.x = extra || ""; head.k = V.tab === "mehr" && V.sub || ""; }
   const n = S.out.length, st = DEMO ? "Beispieldaten" : !S.conn ? "Nur auf diesem Gerät" : busy ? "Wird abgeglichen …" : S.err ? esc(S.err) : S.synced ? "Abgeglichen um " + time(S.synced) : "";
-  $("top").innerHTML = `<div class="hd">${head.k ? badge(head.k) : ""}<h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren">${svg("scan")}<span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
+  $("top").innerHTML = `<div class="hd">${head.k ? badge(head.k) : ""}<h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren">${svg("scan")}<span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}<button id="vn" aria-label="Version ${VERSION.n}, mehr dazu">Version ${VERSION.n}</button></div>${UPD.band()}${head.x || ""}`; UPD.bind();
   if ($("now")) $("now").onclick = () => sync(true); if ($("hs")) $("hs").onclick = () => scanMenu();
   $("top").querySelectorAll("[data-food]").forEach(b => { b.onclick = () => { V.food = b.dataset.food; render(); scrollTo(0, 0); }; });
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
