@@ -14,7 +14,6 @@ final class AppStart: NSObject, UIApplicationDelegate {
         // Die Meldung kommt nur an, wenn der Empfänger sofort bereitsteht.
         Places.shared.start()
         Reminders.shared.start()
-        Nights.cleanup()
         #if DEBUG
         // Nur für den Test im Simulator: erlauben lassen und die Probe schicken
         if ProcessInfo.processInfo.arguments.contains("-probe") { Task { if await Reminders.ask() { Reminders.shared.test() } } }

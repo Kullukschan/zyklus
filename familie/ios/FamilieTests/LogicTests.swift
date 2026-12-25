@@ -45,12 +45,13 @@ final class LogicTests: XCTestCase {
         let h = try FileHandle(forWritingTo: d.appendingPathComponent("epochs.csv")); _ = try h.seekToEnd(); try h.write(contentsOf: Data("17000".utf8)); try h.close()
         XCTAssertEqual(Nights.epochs(id), [[1700000000000, 0.3, 42, 1], [1700000030000, 0, 30, 0]])
         try Nights.wav([1, 2]).write(to: Nights.clip(id, "1700000001000.wav")!)
-        XCTAssertEqual((Nights.list(running: nil).first { $0["id"] as? String == id }?["clips"] as? [[String: Any]])?.count, 1)
-        Nights.cleanup(now: 1700000000000 + 15 * 864e5)
+        let c = Nights.list(running: nil).first { $0["id"] as? String == id }?["clips"] as? [[String: Any]]
+        XCTAssertEqual(c?.count, 1)
+        XCTAssertEqual(c?.first?["b"] as? Int, 60)
+        Nights.deleteClip(id, "../epochs.csv")
+        Nights.deleteClip(id, "1700000001000.wav")
         XCTAssertFalse(FileManager.default.fileExists(atPath: Nights.clip(id, "1700000001000.wav")!.path))
         XCTAssertEqual(Nights.epochs(id).count, 2)
-        Nights.cleanup(now: 1700000000000 + 401 * 864e5)
-        XCTAssertTrue(Nights.epochs(id).isEmpty)
         XCTAssertNil(Nights.dir("../x")); XCTAssertNil(Nights.clip(id, "../epochs.wav"))
     }
     func testDateien() {
@@ -59,6 +60,20 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(LocalFiles.range("bytes=4-", 10)! == (4, 9))
         XCTAssertTrue(LocalFiles.range("bytes=-3", 10)! == (7, 9))
         XCTAssertNil(LocalFiles.range("bytes=10-", 10))
+    }
+    func testGeraeusche() {
+        XCTAssertEqual([0, 1, -1, 1000, -1000, 32767, -32768].map(Analyse.ulaw), [255, 255, 127, 206, 78, 128, 0])
+        var l = Analyse.Loud(), first = -1
+        for i in 0..<400 { if l.add(i >= 200 && i < 230 ? 2000 : 40), first < 0 { first = i } }
+        XCTAssertEqual(first, 209)
+        var s = Analyse.Loud()
+        XCTAssertFalse((0..<400).contains { _ in s.add(400) }) // gleichmäßig laut ist kein Geräusch
+    }
+    func testPflanze() throws {
+        XCTAssertNil(PlantNet.request("kurz", Data())); XCTAssertNil(PlantNet.request("abcdefghij&x=1", Data()))
+        let r = try XCTUnwrap(PlantNet.request("abcdefghij12", Data([1, 2, 3])))
+        XCTAssertEqual(r.url?.host, "my-api.plantnet.org")
+        XCTAssertNotNil(r.httpBody?.range(of: Data([13, 10, 13, 10, 1, 2, 3, 13, 10])))
     }
     func testErinnerungen() throws {
         let a = (1...80).map { Reminders.Item(id: "\($0)", at: Double(100 - $0) * 1e6, t: "x") }, n = Reminders.upcoming(a, 30e6)

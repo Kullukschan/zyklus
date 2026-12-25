@@ -11,7 +11,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       "use strict";
       const call = (n, a) => { const r = window.prompt("\(prefix)" + n, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
       const o = { os: "ios" };
-      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo"]
+      ["open", "sleepState", "sleepStart", "sleepStop", "nights", "night", "deleteNight", "alarm", "testAlarm", "setup", "fix", "geoState", "geoSet", "geoEvents", "geoOff", "geoRequest", "saveFile", "steps", "stepsRequest", "scan", "lens", "remind", "remindTest", "takeGo", "print", "plant", "deleteClip"]
         .forEach(n => { o[n] = (...a) => call(n, a); });
       Object.defineProperty(window, "FamNative", { value: Object.freeze(o) });
       Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
@@ -44,6 +44,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "nights": return json(Nights.list(running: Sleep.shared.running))
         case "night": return json(Nights.epochs(text))
         case "deleteNight": if text != Sleep.shared.running { Nights.delete(text) }
+        case "deleteClip": if a.count > 1, let f = a[1] as? String { Nights.deleteClip(text, f) }
         case "alarm": return await Wecker.shared.set(num)
         case "testAlarm": Task { if !(await Wecker.shared.test()) { screen.tell("sleep", Wecker.denied) } }
         case "setup": return json(await setup())
@@ -58,6 +59,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "stepsRequest": Task { screen.send("steps", await Steps.shared.request()) }
         case "scan": scan()
         case "lens": return share(photo: text)
+        case "print": printOut(a)
+        case "plant":
+            if a.count > 2, let key = a[1] as? String, let jpg = (a[2] as? String).flatMap({ Data(base64Encoded: $0) }) { Task { screen.send("plant", await PlantNet.ask(text, key, jpg)) } }
+            else { screen.send("plant", ["id": text, "err": true]) }
         case "remind": Reminders.shared.set(text)
         case "remindTest": Reminders.shared.test()
         case "takeGo": return Reminders.shared.takeGo()
@@ -77,7 +82,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             return screen.tell("sleep", set ? "Ohne Mikrofon läuft keine Messung. Der Wecker ist aber gestellt." : "Ohne Mikrofon läuft keine Messung.")
         }
         do {
-            try Sleep.shared.start(win: (o["win"] as? NSNumber)?.intValue ?? 0, snore: o["snore"] as? Bool ?? true, planned: set ? wake : 0)
+            try Sleep.shared.start(win: (o["win"] as? NSNumber)?.intValue ?? 0, snore: o["snore"] as? Bool ?? true, other: o["other"] as? Bool ?? false, planned: set ? wake : 0)
             screen.tell("sleep", "Gute Nacht")
         } catch {
             screen.tell("sleep", "Die Messung konnte nicht starten." + (set ? " Der Wecker ist gestellt." : ""))
@@ -108,6 +113,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         let safe = name.replacingOccurrences(of: "/", with: "-"), u = FileManager.default.temporaryDirectory.appendingPathComponent(safe.isEmpty ? "Familie.csv" : safe)
         guard (try? Data(text.utf8).write(to: u)) != nil else { return screen.tell("file", "Die Datei ließ sich nicht speichern. Versuch es bitte noch einmal.") }
         share([u]) { try? FileManager.default.removeItem(at: u) }
+    }
+    /// Fertiges PDF drucken: Inhalt, Name, Breite und Höhe der Seite in Millimetern
+    @MainActor private func printOut(_ a: [Any]) {
+        guard a.count > 3, let pdf = (a[0] as? String).flatMap({ Data(base64Encoded: $0) }), let w = (a[2] as? NSNumber)?.doubleValue, let h = (a[3] as? NSNumber)?.doubleValue,
+              Printer.show(pdf, a[1] as? String ?? "Familie", w, h) else { return screen.tell("file", "Drucken ist auf diesem iPhone gerade nicht möglich.") }
     }
     /// Foto an eine andere App geben, zum Beispiel an Google zur Bildersuche
     @MainActor private func share(photo: String) -> Bool {

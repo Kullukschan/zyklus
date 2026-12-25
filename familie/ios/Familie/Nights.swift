@@ -38,26 +38,21 @@ enum Nights {
             guard let d = dir(id) else { return nil }
             if id != running { done(d) } // Messung wurde beendet: Nacht mit dem auswerten, was da ist
             let size = (try? fm.attributesOfItem(atPath: d.appendingPathComponent("epochs.csv").path)[.size] as? Int) ?? 0
-            let clips: [[String: Any]] = files(d).filter { clip(id, $0) != nil }.map { ["f": $0, "t": Int($0.dropLast(4)) ?? 0] }
+            let clips: [[String: Any]] = files(d).filter { clip(id, $0) != nil }.map { ["f": $0, "t": Int($0.dropLast(4)) ?? 0, "b": (try? fm.attributesOfItem(atPath: d.appendingPathComponent($0).path)[.size] as? Int) ?? 0] }
             return ["id": id, "done": id != running, "n": size, "clips": clips]
         }
     }
     static func delete(_ id: String) { if let d = dir(id) { try? fm.removeItem(at: d) } }
-    /// Tonaufnahmen nach 14 Tagen, ganze Nächte nach 400 Tagen löschen
-    static func cleanup(now: Double = Date().timeIntervalSince1970 * 1000) {
-        for id in files(root) {
-            guard let d = dir(id), let t = Double(id) else { continue }
-            if now - t > 400 * 864e5 { delete(id) } else if now - t > 14 * 864e5 { for f in files(d) { if let c = clip(id, f) { try? fm.removeItem(at: c) } } }
-        }
-    }
+    static func deleteClip(_ id: String, _ f: String) { if let c = clip(id, f) { try? fm.removeItem(at: c) } }
+    /// 8 Bit nach µ-law, halb so groß wie 16 Bit und fast ohne Unterschied zu hören
     static func wav(_ pcm: [Int16]) -> Data {
         var d = Data()
         func u32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }
         func u16(_ v: Int) { withUnsafeBytes(of: UInt16(v).littleEndian) { d.append(contentsOf: $0) } }
-        let n = pcm.count * 2
-        d.append(Data("RIFF".utf8)); u32(36 + n); d.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1)
-        u32(Analyse.rate); u32(Analyse.rate * 2); u16(2); u16(16); d.append(Data("data".utf8)); u32(n)
-        pcm.withUnsafeBytes { d.append(contentsOf: $0) } // das iPhone speichert bereits in dieser Bytefolge
+        let n = pcm.count
+        d.append(Data("RIFF".utf8)); u32(50 + n); d.append(Data("WAVEfmt ".utf8)); u32(18); u16(7); u16(1)
+        u32(Analyse.rate); u32(Analyse.rate); u16(1); u16(8); u16(0); d.append(Data("fact".utf8)); u32(4); u32(n); d.append(Data("data".utf8)); u32(n)
+        d.append(contentsOf: pcm.map(Analyse.ulaw))
         return d
     }
 }

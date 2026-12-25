@@ -157,6 +157,22 @@ import XCTest
         XCTAssertEqual(taken, "mehr:woche/")
     }
 
+    /// Der Druckdialog öffnet sich mit einem PDF, bei anderem Inhalt nicht
+    func testDrucken() async throws {
+        XCTAssertFalse(Printer.show(Data("kein PDF".utf8), "x", 210, 297))
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: Printer.points(40, 20))).pdfData { c in c.beginPage(); "FAM-222222".draw(at: .zero, withAttributes: nil) }
+        XCTAssertTrue(UIPrintInteractionController.canPrint(pdf))
+        _ = try await js("FamNative.print(pdf, 'Etiketten', 40, 20)", ["pdf": pdf.base64EncodedString()])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(UIPrintInteractionController.shared.printInfo?.jobName, "Etiketten")
+        UIPrintInteractionController.shared.dismiss(animated: false)
+        // ohne gültigen Schlüssel geht nichts ins Netz, die Oberfläche bekommt trotzdem eine Antwort
+        let p = try await js("""
+            return await new Promise(ok => { const f = window.__onNative; window.__onNative = (w, d) => { if (w !== "plant") return f(w, d); window.__onNative = f; ok(d.id + "/" + d.err); }; FamNative.plant("p1", "kurz", "AAAA"); setTimeout(() => ok("nichts"), 10000); });
+            """) as? String
+        XCTAssertEqual(p, "p1/true")
+    }
+
     func testAufnahmeAbspielen() async throws {
         let id = "1700000000001"
         try FileManager.default.createDirectory(at: Nights.dir(id)!, withIntermediateDirectories: true)

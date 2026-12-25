@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreMotion
 
-/// Misst nachts Bewegung und Geräusche. Ton wird nur im Arbeitsspeicher ausgewertet; gespeichert werden höchstens 20 kurze Schnarch-Ausschnitte.
+/// Misst nachts Bewegung und Geräusche. Ton wird nur im Arbeitsspeicher ausgewertet; gespeichert werden höchstens 20 kurze Ausschnitte mit Schnarchen und, wenn gewünscht, 20 mit anderen Geräuschen.
 /// Solange das Mikrofon läuft, hält iOS die App auch bei gesperrtem Bildschirm wach.
 final class Sleep: @unchecked Sendable {
     static let shared = Sleep()
@@ -16,15 +16,16 @@ final class Sleep: @unchecked Sendable {
     private let q = DispatchQueue(label: "schlaf", qos: .userInitiated)
     private var on = false, engine: AVAudioEngine?, timer: DispatchSourceTimer?
     private let mover = CMMotionManager()
-    private var dir = Nights.root, win = 0, planned = 0.0, keepSnore = true, begin = 0.0
-    private var sn = Analyse.Snore(), motion = Analyse.Motion()
+    private var dir = Nights.root, win = 0, planned = 0.0, keepSnore = true, keepOther = false, begin = 0.0
+    private var sn = Analyse.Snore(), ld = Analyse.Loud(), motion = Analyse.Motion()
     private var buf: [Int16] = [], ring: [Int16] = [], pos = 0, filled = 0
     private var moveSec = 0, clips = 0, rustle = false, snore = false, dbMax = 0.0, lastClip = 0.0, clipAt = 0.0
+    private var other = false, others = 0, lastOther = 0.0, lastSnore = 0.0
     private var epoch = 0.0, heard = 0.0, tried = 0.0, mv: [Double] = []
 
     private static var now: Double { (Date().timeIntervalSince1970 * 1000).rounded() }
 
-    @MainActor func start(win: Int, snore keep: Bool, planned: Double) throws {
+    @MainActor func start(win: Int, snore keep: Bool, other also: Bool, planned: Double) throws {
         guard running == nil else { return }
         let s = AVAudioSession.sharedInstance()
         // Musik oder Hörbuch zum Einschlafen darf weiterlaufen
@@ -35,9 +36,10 @@ final class Sleep: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
             try q.sync {
-                (dir, self.win, self.planned, keepSnore, begin) = (d, win, planned, keep, t)
-                sn = .init(); motion = .init(); buf = []; ring = Array(repeating: 0, count: Analyse.rate * Self.clipSec); pos = 0; filled = 0
+                (dir, self.win, self.planned, keepSnore, keepOther, begin) = (d, win, planned, keep, also, t)
+                sn = .init(); ld = .init(); motion = .init(); buf = []; ring = Array(repeating: 0, count: Analyse.rate * Self.clipSec); pos = 0; filled = 0
                 moveSec = 0; clips = 0; rustle = false; self.snore = false; dbMax = 0; lastClip = 0; clipAt = 0; mv = []
+                other = false; others = 0; lastOther = 0; lastSnore = 0
                 epoch = t; heard = t; tried = t
                 try listen()
                 on = true
@@ -131,18 +133,24 @@ final class Sleep: @unchecked Sendable {
         buf.removeFirst(i)
     }
     private func frame(_ b: ArraySlice<Int16>) {
-        let hit = sn.add(b), now = Self.now
+        let hit = sn.add(b), now = Self.now, loud = ld.add(pow(10, sn.lastDb / 20))
         dbMax = max(dbMax, sn.lastDb)
         if sn.rustle { rustle = true }
-        if hit { snore = true }
-        guard keepSnore else { return }
+        if hit { snore = true; lastSnore = now }
+        guard keepSnore || keepOther else { return }
         for s in b { ring[pos] = s; pos = (pos + 1) % ring.count }
         filled += b.count
-        if hit, clipAt == 0, clips < Self.maxClips, now - lastClip > 15 * 60000 { clipAt = now + 4000 }
+        if hit {
+            if keepSnore, clipAt == 0, clips < Self.maxClips, now - lastClip > 15 * 60000 { clipAt = now + 4000; other = false }
+        } else if loud, keepOther, clipAt == 0, others < Self.maxClips, now - begin > 3 * 60000, now - lastOther > 10 * 60000, now - lastSnore > 60000 {
+            // andere Geräusche erst nach drei Minuten, sonst wird das Hinlegen aufgenommen
+            clipAt = now + 5000; other = true
+        }
         if clipAt > 0, now >= clipAt, filled >= ring.count {
             let f = dir.appendingPathComponent("\(Int(now) - Self.clipSec * 1000).wav")
-            if (try? Nights.wav(Array(ring[pos...] + ring[..<pos])).write(to: f)) != nil { clips += 1 }
-            lastClip = now; clipAt = 0
+            if (try? Nights.wav(Array(ring[pos...] + ring[..<pos])).write(to: f)) != nil { if other { others += 1 } else { clips += 1 } }
+            if other { lastOther = now } else { lastClip = now }
+            clipAt = 0
         }
     }
     private func second() {

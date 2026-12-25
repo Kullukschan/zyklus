@@ -56,6 +56,25 @@ enum Analyse {
         private static func ok(_ d: Int) -> Bool { d >= perSec * 2 && d <= perSec * 7 }
     }
 
+    /// Erkennt, dass es im Zimmer deutlich lauter wird als sonst: mindestens etwa eine halbe Sekunde Lautes innerhalb weniger Sekunden.
+    struct Loud {
+        private var floor = -1.0, sum = 0.0
+        mutating func add(_ rms: Double) -> Bool {
+            if floor < 0 { floor = rms }
+            floor += (rms < floor ? 0.2 : 0.0015) * (rms - floor)
+            sum = sum * 0.97 + (rms > max(120, floor * 3.5) ? 1 : 0)
+            return sum >= 8
+        }
+    }
+
+    /// 16 Bit auf 8 Bit nach G.711 µ-law
+    static func ulaw(_ s: Int16) -> UInt8 {
+        let v = min(abs(Int(s)), 32635) + 132, sign = s < 0 ? 0x80 : 0
+        var e = 7, m = 0x4000
+        while v & m == 0, e > 0 { e -= 1; m >>= 1 }
+        return ~UInt8(sign | (e << 4) | ((v >> (e + 3)) & 15))
+    }
+
     /// Zählt Sekunden mit Bewegung; das Eigenrauschen des Sensors wird mitgelernt.
     struct Motion {
         private var mx = 0.0, my = 0.0, mz = 0.0, v = 0.0, noise = -1.0, n = 0
