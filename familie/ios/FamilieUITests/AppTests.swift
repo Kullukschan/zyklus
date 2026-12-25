@@ -39,11 +39,13 @@ final class AppTests: XCTestCase {
         tap(button("Mehr")); shot("2-mehr")
         let s = button("Schlaf und Wecker"); down(to: s); tap(s); shot("3-schlaf")
 
-        let p = button("Probewecker"); down(to: p); tap(p)
+        // Zuerst die Erlaubnis, dann erst der Probewecker: Sonst klingelt er auf langsamen Macs genau beim Wechsel zum Startbildschirm und iOS zeigt ihn nicht an.
+        let r = button("Wecker erlauben"); down(to: r); tap(r)
         // Auf langsamen Macs erscheinen die Fragen des Systems erst spät. Ohne Erlaubnis gibt es keinen Wecker.
         let asked = Date().addingTimeInterval(90); var allowed = false
         while !allowed, Date() < asked { allowed = allow(2) }
-        shot("4-gestellt"); XCTAssertTrue(allowed, "Die Frage nach dem Wecker kam nicht")
+        shot("4-erlaubt"); XCTAssertTrue(allowed, "Die Frage nach dem Wecker kam nicht")
+        let p = button("Probewecker"); down(to: p); tap(p)
         XCUIDevice.shared.press(.home)
         sleep(12) // der Wecker klingelt, bis jemand tippt
         let off = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ausschalten' OR label CONTAINS[c] 'Stop' OR label CONTAINS[c] 'Stopp'")).firstMatch
