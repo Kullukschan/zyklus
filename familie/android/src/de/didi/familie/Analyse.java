@@ -59,6 +59,24 @@ final class Analyse {
         private static boolean ok(long d) { return d >= PER_SEC * 2 && d <= PER_SEC * 7; }
     }
 
+    /** Erkennt, dass es im Zimmer deutlich lauter wird als sonst: mindestens etwa eine halbe Sekunde Lautes innerhalb weniger Sekunden. */
+    static final class Loud {
+        private double floor = -1, sum;
+        boolean frame(double rms) {
+            if (floor < 0) floor = rms;
+            floor += (rms < floor ? 0.2 : 0.0015) * (rms - floor);
+            sum = sum * 0.97 + (rms > Math.max(120, floor * 3.5) ? 1 : 0);
+            return sum >= 8;
+        }
+    }
+
+    /** 16 Bit auf 8 Bit nach G.711 µ-law: halbe Größe, klingt fast gleich */
+    static byte ulaw(short s) {
+        int v = s, sign = 0; if (v < 0) { v = -v; sign = 0x80; }
+        v = Math.min(v, 32635) + 132; int e = 7; for (int m = 0x4000; (v & m) == 0 && e > 0; m >>= 1) e--;
+        return (byte) ~(sign | (e << 4) | ((v >> (e + 3)) & 15));
+    }
+
     /** Zählt Sekunden mit Bewegung; das Eigenrauschen des Sensors wird mitgelernt. */
     static final class Motion {
         private double mx, my, mz, var, noise = -1;

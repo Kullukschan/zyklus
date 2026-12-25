@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
         long wake = o.optLong("wake"); boolean ok = Alarms.set(this, wake > System.currentTimeMillis() ? wake : 0);
         if (!ok) { msg("sleep", "Der Wecker konnte nicht gestellt werden. Erlaube „Wecker und Erinnerungen“ in den App-Einstellungen."); return; }
         if (!Steps.has(this, Manifest.permission.RECORD_AUDIO)) { msg("sleep", wake > 0 ? "Ohne Mikrofon läuft keine Messung. Der Wecker ist aber gestellt." : "Ohne Mikrofon läuft keine Messung."); return; }
-        try { startForegroundService(new Intent(this, SleepService.class).setAction("start").putExtra("win", o.optInt("win")).putExtra("snore", o.optBoolean("snore", true))); } catch (Exception e) { msg("sleep", "Die Messung konnte nicht starten." + (wake > 0 ? " Der Wecker ist gestellt." : "")); return; }
+        try { startForegroundService(new Intent(this, SleepService.class).setAction("start").putExtra("win", o.optInt("win")).putExtra("snore", o.optBoolean("snore", true)).putExtra("other", o.optBoolean("other"))); } catch (Exception e) { msg("sleep", "Die Messung konnte nicht starten." + (wake > 0 ? " Der Wecker ist gestellt." : "")); return; }
         getWindow().getDecorView().postDelayed(() -> { if (SleepService.running == null) msg("sleep", "Die Messung konnte nicht starten."); else msg("sleep", "Gute Nacht"); }, 900);
     }
     private void steps2() {
@@ -171,6 +171,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String nights() { return Nights.list(MainActivity.this, SleepService.running).toString(); }
         @JavascriptInterface public String night(String id) { return Nights.epochs(Nights.dir(MainActivity.this, id)).toString(); }
         @JavascriptInterface public void deleteNight(String id) { if (!id.equals(SleepService.running)) Nights.delete(Nights.dir(MainActivity.this, id)); }
+        @JavascriptInterface public void deleteClip(String id, String f) { Nights.deleteClip(Nights.dir(MainActivity.this, id), f); }
+        /** Fertiges PDF drucken; über den Druckdialog lässt es sich auch als Datei speichern. Maße in Millimetern. */
+        @JavascriptInterface public void print(String pdf, String name, double w, double h) { byte[] b; try { b = android.util.Base64.decode(pdf, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return; } runOnUiThread(() -> { if (!Printer.print(MainActivity.this, b, name, w, h)) msg("file", "Drucken ist auf diesem Handy nicht möglich."); }); }
         @JavascriptInterface public boolean alarm(double at, int win) { return Alarms.set(MainActivity.this, (long) at); }
         @JavascriptInterface public void testAlarm() { AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
             android.app.PendingIntent pi = android.app.PendingIntent.getForegroundService(MainActivity.this, 9, new Intent(MainActivity.this, AlarmService.class).setAction("klingeln"), android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
@@ -209,6 +212,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
         @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }
         @JavascriptInterface public void scanFetch() { Scans.fetch(o -> js("scan", o)); }
+        @JavascriptInterface public void plant(String id, String key, String jpg) { byte[] b; try { b = android.util.Base64.decode(jpg, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return; } Scans.plant(id, key, b, o -> js("plant", o)); }
         @JavascriptInterface public void lookup(String id, String url) { Scans.lookup(id, url, o -> js("lookup", o)); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(MainActivity.this, Steps.AR) || Steps.has(MainActivity.this, Steps.HC)) Steps.read(MainActivity.this, Math.min(30, days), o -> js("steps", o)); }
         @JavascriptInterface public void stepsRequest() { runOnUiThread(() -> { if (!(Build.VERSION.SDK_INT >= 34 && ask(REQ_STEPS, Steps.HC))) steps2(); }); }

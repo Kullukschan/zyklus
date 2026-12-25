@@ -271,3 +271,69 @@ test("Erinnerungen im Google Kalender: aus, eigene, Voreinstellung, gelöschter 
   sync([{ op: "evRem", id, cal, m: [60, 1440, -5, 99999] }]); A.equal(e.reminders.overrides.map(x => x.minutes).join(), "60,1440"); A.equal(e.summary, "Zahnarzt");
   sync([{ op: "evRem", id, cal, m: null }]); A.equal(e.reminders.useDefault, true); A.deepEqual(sync([{ op: "evRem", id: "b".repeat(20), cal, m: [] }]).errors, []);
 });
+
+const TB = require("../nacht.js"), PF = require("../pflanzen.js"), ET = require("../etikett.js");
+test("Rückblick: Zeiträume", () => {
+  const p = (k, o, t) => { const x = TB.period(k, o, t || "2026-12-25"); return [x.from, x.to, x.label]; };
+  A.deepEqual(p("w", 0), ["2026-12-21", "2026-12-27", "Woche 52"]); A.deepEqual(p("w", 1), ["2026-12-28", "2027-01-03", "Woche 53"]); A.deepEqual(p("w", 2), ["2027-01-04", "2027-01-10", "Woche 1"]);
+  A.deepEqual(p("m", -12), ["2025-12-01", "2025-12-31", "Dezember 2025"]); A.deepEqual(p("m", 2), ["2027-02-01", "2027-02-28", "Februar 2027"]); A.deepEqual(p("q", -4), ["2025-10-01", "2025-12-31", "4. Quartal 2025"]); A.deepEqual(p("h", -1), ["2026-01-01", "2026-06-30", "1. Halbjahr 2026"]); A.deepEqual(p("y", -1), ["2025-01-01", "2025-12-31", "2025"]);
+  for (const k of ["w", "m", "q", "h", "y"]) for (let o = -9; o < 3; o++) { const a = TB.period(k, o, "2026-12-25"), T = TB.parts(k, a); A.equal(L.addDays(a.to, 1), TB.period(k, o + 1, "2026-12-25").from); A.equal(T[0].from, a.from); A.equal(T[T.length - 1].to, a.to); T.forEach((x, i) => i && A.equal(x.from, L.addDays(T[i - 1].to, 1))); }
+});
+test("Rückblick: Durchschnitte über Mitternacht, abgebrochene Messung, Angaben zum Abend davor", () => {
+  const N = (day, on, off, asleep, x) => Object.assign({ day, on: new Date(on).getTime(), off: new Date(off).getTime(), asleep, q: 80, snore: 0, cats: [] }, x);
+  const D = { nights: [N("2026-12-22", "2026-12-21T23:30", "2026-12-22T06:30", 400, { cats: ["schnarch"] }), N("2026-12-23", "2026-12-23T00:30", "2026-12-23T07:30", 420), N("2026-12-23", "2026-12-23T08:00", "2026-12-23T08:30", 25)], steps: { "2026-12-22": 4000, "2026-12-23": 8000, "2026-12-25": 100 }, days: { "2026-12-22": { f: { alk: 1, sport: 0 } }, "2026-12-23": { f: { alk: 0 } } } };
+  const s = TB.sum(D, "2026-12-21", "2026-12-27", "2026-12-25"); A.deepEqual([s.n, s.asleep, s.bed, s.up, s.steps], [2, 422.5, 0, 450, 6000]); A.deepEqual(s.f.alk, { yes: 1, no: 1 }); A.deepEqual(s.cats, { schnarch: 1 });
+  A.equal(TB.eve(D.nights[0]), "2026-12-21"); A.equal(TB.eve(D.nights[1]), "2026-12-22"); A.equal(TB.sum(D, "2026-01-01", "2026-01-31").asleep, null);
+  const M = { nights: [], steps: {}, days: {} }; for (let i = 1; i <= 12; i++) { const d = L.addDays("2026-11-01", i), e = L.addDays(d, -1); M.nights.push(N(d, e + "T23:00", d + "T07:00", i % 2 ? 360 : 420)); M.days[e] = { f: { alk: i % 2 } }; } const l = TB.link(M, ["alk", "sport"], "2026-01-01"); A.equal(l.length, 1); A.deepEqual([l[0].yes, l[0].no, l[0].ny], [360, 420, 6]);
+});
+test("Fragen aus dem Kalender", () => {
+  const g = (t, f) => TB.guess([{ t }], f || []).map(x => x.k).join(); A.equal(g("Fußball Training"), "sport"); A.equal(g("Weihnachtsfeier Kollegium"), "sozial,alk"); A.equal(g("Kino mit Sam", ["Sam"]), "sozial"); A.equal(g("Samstag putzen", ["Sam"]), ""); A.equal(g("Elternsprechtag"), ""); A.equal(g("Feiertag"), ""); A.equal(g("Stammtisch abgesagt"), ""); A.equal(g("Barbara anrufen"), ""); A.equal(g("Gymnasium Konferenz"), ""); A.equal(g("Zahnarzt"), "");
+});
+test("Tonausschnitt lesen: 16 Bit und µ-law", () => {
+  const mk = (fmt, body) => { const b = Buffer.alloc((fmt === 7 ? 58 : 44) + body.length), x = fmt === 7 ? 18 : 16; b.write("RIFF", 0); b.write("WAVEfmt ", 8); b.writeUInt32LE(x, 16); b.writeUInt16LE(fmt, 20); let o = 20 + x; if (fmt === 7) { b.write("fact", o); b.writeUInt32LE(4, o + 4); o += 12; } b.write("data", o); b.writeUInt32LE(body.length, o + 4); body.copy(b, o + 8); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  const p = Buffer.alloc(4); p.writeInt16LE(16384, 0); p.writeInt16LE(-16384, 2); A.deepEqual([...TB.wav(mk(1, p))], [.5, -.5]); const u = TB.wav(mk(7, Buffer.from([0xff, 0x7f, 0x80, 0x00]))); A.ok(u[0] === 0 && Math.abs(u[1]) === 0 && u[2] > .97 && u[3] < -.97); A.equal(TB.wav(new ArrayBuffer(10)), null);
+});
+test("Pflanzen: Art, Jahreszeit und Heizungsluft", () => {
+  A.equal(PF.findSp("Efeutute Küche").k, "efeutute"); A.equal(PF.findSp("Efeu").k, "efeu"); A.equal(PF.findSp("Unsere Monstera").k, "monstera"); A.equal(PF.findSp("Monstera deliciosa").k, "monstera"); A.equal(PF.findSp("Schwertfarn").k, "farn"); A.equal(PF.findSp("Tisch"), null); A.equal(PF.findSp("Chinesischer Geldbaum").k, "pilea");
+  PF.SP.forEach(s => { A.ok(s.need >= 0 && s.need < 4 && "hmd".includes(s.li) && "gu?".includes(s.tox) && s.text, s.k); A.equal(PF.findSp(s.lat.split(", ")[0]).k.length > 0, true); });
+  const d = (x, t, h) => PF.plan(Object.assign({ sp: "monstera", w: [{ d: t, s: "" }] }, x), t, h).days; const so = d({}, "2026-07-01"), wi = d({}, "2027-01-10"), hz = d({ heat: true }, "2027-01-10"); A.ok(wi > so && hz < wi && hz <= so, [so, wi, hz].join()); A.ok(d({}, "2027-01-10", { v: 25, d: "2027-01-05" }) < wi); A.equal(d({}, "2027-01-10", { v: 25, d: "2026-10-01" }), wi); A.ok(d({ sp: "kaktus" }, "2027-01-10") > 2 * wi);
+});
+test("Pflanzen: lernt aus dem Gießen", () => {
+  const go = (step, s, n) => { let p = { sp: "monstera", w: [] }, t = "2026-11-10"; for (let i = 0; i < n; i++) { p = PF.log(p, t, s); t = L.addDays(t, step); } return PF.plan(p, p.w[p.w.length - 1].d).days; };
+  A.ok(Math.abs(go(4, "o", 8) - 4) <= 1, "4: " + go(4, "o", 8)); A.ok(Math.abs(go(14, "o", 8) - 14) <= 2, "14: " + go(14, "o", 8)); A.ok(go(7, "t", 6) < 7); A.ok(go(7, "f", 6) > 7);
+  let p = PF.log({ sp: "monstera", w: [] }, "2026-12-01", ""); A.equal(PF.plan({ w: [] }, "2026-12-25").next, null); const n = PF.plan(p, "2026-12-10").next; p = PF.log(p, "2026-12-10", "x"); const m = PF.plan(p, "2026-12-10"); A.ok(m.next > "2026-12-10" && m.next <= "2026-12-14"); A.equal(m.last, "2026-12-01"); A.ok(n <= m.next);
+  p = PF.log(p, "2026-12-10", "o"); A.equal(p.w.length, 2); A.equal(p.w[1].s, "o"); for (let i = 0; i < 100; i++) p = PF.log(p, L.addDays("2027-01-01", i), "o"); A.equal(p.w.length, 60);
+  A.match(PF.advice({ pot: { hole: "nein", fill: "erde" } }, "2026-12-25")[0], /kein Loch/); A.equal(PF.advice({}, "2026-12-25").length, 0);
+});
+test("Antwort von Pl@ntNet lesen", () => {
+  const R = PF.readNet(JSON.stringify({ results: [{ score: .83, species: { scientificNameWithoutAuthor: "Monstera deliciosa", commonNames: ["Fensterblatt"] }, images: [{ author: "A", license: "cc-by-sa", url: { s: "https://bs.plantnet.org/image/s/1" } }, { url: { s: "https://boese.example/x" } }] }, { score: .1, species: { scientificNameWithoutAuthor: "Rara avis" } }, { species: {} }] }));
+  A.equal(R.length, 2); A.deepEqual([R[0].n, R[0].sp, R[0].img.length], ["Fensterblatt", "monstera", 1]); A.deepEqual([R[1].n, R[1].sp], ["Rara avis", ""]); A.deepEqual(PF.readNet("{}"), []);
+});
+test("Etiketten: Kennung, Code und Seite", () => {
+  const s = new Set(); for (let i = 0; i < 3000; i++) { const t = ET.tag("pl" + (i * 7919).toString(16).padStart(32, "0")); A.equal(ET.read(t), t); s.add(t); } A.equal(s.size, 3000); A.equal(ET.read(" fam-222222 "), "FAM-222222"); A.equal(ET.read("4001234567890"), ""); A.equal(ET.read("FAM-22222O"), ""); A.equal(ET.cells("FAM-222222").n, 21);
+  ET.FORM.forEach(f => { A.ok(f.nx * f.w + (f.nx - 1) * f.gx <= 210.01 && f.ny * f.h <= 297, f.k); const l = ET.layout({ n: "Monstera im Wohnzimmer am großen Fenster", sub: ["Monstera deliciosa", "Wohnzimmer"], tag: "FAM-222222" }, f.w, f.h, (t, z) => t.length * z * .19); A.ok(l.q[2] / 21 >= .39, f.k + " " + l.q[2] / 21); l.T.forEach(t => A.ok(t.y <= f.h - .3 && t.y > 1, f.k + " " + t.y)); });
+  const p = ET.pdf(Array.from({ length: 70 }, () => ({ n: "Käthchen (rot)", tag: "FAM-222222" })), ET.FORM[2], { start: 5 }, (t, z) => t.length * z * .19); A.match(p, /\/Count 2 /); A.ok(p.includes("K\xe4thchen") && p.includes("\\(rot\\)")); A.ok(![...p].some(c => c.charCodeAt(0) > 255)); const x = +p.match(/startxref\n(\d+)/)[1]; A.equal(p.slice(x, x + 4), "xref");
+});
+
+const JB = require("../frei.js"), RT = require("../wach.js");
+test("Mehrere Schlafabschnitte an einem Tag", () => {
+  const T = x => new Date(x).getTime(), N = (on, off, x) => { const a = T(on), b = T(off); return Object.assign({ day: TB.dayOf(a, b), on: a, off: b, asleep: (b - a) / 6e4 }, x); };
+  const D = [N("2026-12-20T23:00", "2026-12-21T02:00"), N("2026-12-21T04:00", "2026-12-21T07:00", { q: 60 }), N("2026-12-21T14:00", "2026-12-21T14:45"), N("2026-12-21T21:00", "2026-12-21T23:30")]; A.deepEqual(D.map(n => n.day), ["2026-12-21", "2026-12-21", "2026-12-21", "2026-12-22"]);
+  const p = TB.perDay(D); A.equal(p.length, 2); A.equal(p[0].asleep, 405); A.equal(p[0].parts.length, 3); A.equal(p[0].on, T("2026-12-20T23:00")); A.equal(p[0].off, T("2026-12-21T07:00"));
+  const r = TB.times(D, "2026-12-22", 3); A.deepEqual(r.map(x => x.day), ["2026-12-20", "2026-12-21", "2026-12-22"]); A.equal(r[1].bars.length, 3); A.ok(Math.abs(r[1].bars[0].x - 5 / 24) < 1e-9 && Math.abs(r[1].bars[0].w - 3 / 24) < 1e-9);
+  const c = TB.times([N("2026-12-21T17:00", "2026-12-21T19:00")], "2026-12-22", 2); A.deepEqual(c.map(x => x.bars.length), [1, 1]); A.ok(Math.abs(c[0].bars[0].x + c[0].bars[0].w - 1) < 1e-9 && c[1].bars[0].x === 0);
+});
+test("Eine Messung mit langer Wachzeit: Abschnitte und Phasen", () => {
+  const st = "w".repeat(20) + "l".repeat(40) + "d".repeat(100) + "w".repeat(6) + "l".repeat(54) + "w".repeat(80) + "l".repeat(30) + "d".repeat(60) + "l".repeat(40) + "w".repeat(10), n = { from: 0, to: st.length * 3e4, on: 6e5, off: (st.length - 10) * 3e4, asleep: 1, st }, s = TB.segs(n);
+  A.deepEqual(s.map(x => [x.on / 6e4, x.off / 6e4, x.asleep]), [[10, 110, 97], [150, 215, 65]]); A.deepEqual(TB.phases(n, 0), { fall: 10, light: 20, deep: 50, awake: 0, rise: 30, first: 20 }); A.deepEqual(TB.phases(n, 1), { fall: 40, light: 15, deep: 30, awake: 0, rise: 25, first: 15 });
+  const a = TB.phases(n); A.equal(a.fall + a.light + a.deep + a.awake + a.rise, st.length / 2); A.equal(TB.phases({ on: 1, off: 2, asleep: 1 }), null); A.equal(TB.segs({ on: 1, off: 2, asleep: 1 }).length, 1);
+});
+test("Jubiläen und Rauchfrei", () => {
+  A.equal(JB.mon("2024-02-29", 12), "2025-02-28"); A.equal(JB.span("2023-10-20", "2026-12-25"), "3 Jahre, 2 Monate und 5 Tage"); A.equal(JB.span("2026-12-24", "2026-12-25"), "1 Tag"); A.equal(JB.span("2026-12-25", "2026-12-25"), "heute");
+  A.deepEqual(JB.marks("2026-12-20", "2026-12-25", "2027-04-01"), [{ k: "2026-12-27", t: "1 Woche" }, { k: "2027-01-20", t: "1 Monat" }, { k: "2027-03-20", t: "3 Monate" }, { k: "2027-03-30", t: "100 Tage" }]); A.equal(JB.next("2000-01-10", "2026-12-25").t, "27 Jahre"); A.equal(JB.marks("2020-01-01", "2022-09-27", "2022-09-27")[0].t, "1.000 Tage");
+  const a = new Date("2026-12-20T23:00").getTime(), at = x => new Date(x).getTime(); A.deepEqual(JB.run(a, at("2026-12-25T22:59")), { d: 4, h: 23 }); A.deepEqual(JB.run(a, at("2026-12-25T23:00")), { d: 5, h: 0 }); A.equal(JB.saved(a, at("2026-12-25T23:00"), 700), 3500); A.deepEqual(JB.run(at("2026-03-28T23:00"), at("2026-03-29T23:00")), { d: 1, h: 0 }); JB.BODY.reduce((x, b) => { A.ok(b.h > x); return b.h; }, 0);
+});
+test("Reaktionstest: Ablauf und Wertung", () => {
+  for (let i = 0; i < 300; i++) { const g = RT.KIND[i % 3][0], P = RT.plan(g); A.equal(P.length, 10); A.equal(P.filter(r => !r.ok).length, 2); A.ok(P[0].ok); P.forEach((r, j) => { A.notEqual(r.l, r.r); if (r.ok) A.equal(r[r.ok], g); else { A.ok(r.l !== g && r.r !== g); A.ok(P[j - 1].ok); } }); }
+  const R = Array.from({ length: 6 }, (_, i) => ({ ok: "l", tap: "l", ms: 400 + i * 10 })).concat({ ok: "r", tap: "l", ms: 300 }, { ok: "r", tap: "", ms: 0 }, { ok: "", tap: "", ms: 0 }, { ok: "", tap: "r", ms: 350 }); A.deepEqual(RT.score(R), { ms: 425, fast: 400, hit: 6, wrong: 1, miss: 1, fa: 1, right: 7 }); A.equal(RT.score([{ ok: "l", tap: "", ms: 0 }]).ms, null);
+});

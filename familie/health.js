@@ -32,7 +32,7 @@ window.HEALTH = (function () {
   function publishAll() {
     const c = G.cyc, lv = G.share.cyc;
     publish("cyc", !c || lv === "none" ? null : lv === "hint" ? { v: 1, hard: ownHard() } : { v: 1, s: c.setup, p: M.ranges(c.pd.filter(d => d > M.today() - 450)), l: c.lh, o: c.hard });
-    const n = nights().slice(-7).map(x => ({ d: x.day, a: x.asleep, q: x.q }));
+    const n = TB.perDay(nights()).slice(-7).map(x => ({ d: x.day, a: x.asleep, q: x.q == null ? 0 : x.q }));
     publish("sleep", G.share.sleep && n.length ? { v: 1, n } : null);
     const t = today(), st = {}; for (let i = 0; i < 7; i++) { const k = L.addDays(t, -i); if (G.steps[k] != null) st[k] = G.steps[k]; }
     publish("steps", G.share.steps && Object.keys(st).length ? { v: 1, s: st } : null);
@@ -102,44 +102,43 @@ window.HEALTH = (function () {
     listed.forEach(n => { const c = G.stats[n.id]; if (!n.done || (c && c.n === n.n)) return; const st = L.sleepStats(J(() => NATIVE.night(n.id), [])); G.stats[n.id] = { n: n.n, s: st && Object.assign({ day: L.keyOf(new Date(st.to)) }, st) }; ch = true; });
     if (ch) { keep(); later(); }
   }
-  const nights = () => demoN || Object.keys(G.stats).filter(k => G.stats[k].s).map(k => Object.assign({ id: k }, G.stats[k].s)).sort((a, b) => a.from - b.from);
+  /** Alle Schlafabschnitte, gemessen und nachgetragen */
+  const nights = () => (demoN || []).concat(Object.keys(G.stats).filter(k => G.stats[k].s).map(k => Object.assign({ id: k }, G.stats[k].s))).map(n => Object.assign(n, { day: TB.dayOf(n.on, n.off) })).sort((a, b) => a.on - b.on);
+  function addSleep(id, on, off) { id = id || String(Date.now()) + String(Math.floor(Math.random() * 900) + 100); G.stats[id] = { n: 0, s: { man: 1, day: TB.dayOf(on, off), on, off, asleep: Math.round((off - on) / 6e4) } }; keep(); later(); }
   function hyp(s) {
     const n = s.st.length, y = { w: 12, l: 52, d: 92 }, col = { w: "var(--acc)", l: "var(--link)", d: "var(--deep)" }; let r = "", i = 0;
     while (i < n) { let j = i; while (j < n && s.st[j] === s.st[i]) j++; const a = i / n * 640, w = Math.max(1.5, (j - i) / n * 640), k = s.st[i]; r += `<rect x="${a.toFixed(1)}" y="${y[k] - 9}" width="${w.toFixed(1)}" height="18" rx="3" fill="${k === "d" ? "#4a62b8" : col[k]}"/>`; i = j; }
-    return `<svg class="hyp" viewBox="0 0 640 110" preserveAspectRatio="none" role="img" aria-label="Verlauf der Nacht">${r}</svg><div class="key" style="justify-content:space-between"><span>${time(s.from)}</span><span><i style="background:var(--acc)"></i>wach</span><span><i style="background:var(--link)"></i>leicht</span><span><i style="background:#4a62b8"></i>ruhig</span><span>${time(s.to)}</span></div>`;
+    return `<svg class="hyp" viewBox="0 0 640 110" preserveAspectRatio="none" role="img" aria-label="Verlauf der Nacht">${r}</svg><div class="key" style="justify-content:space-between"><span>${time(s.from)}</span><span><i style="background:var(--acc)"></i>wach</span><span><i style="background:var(--link)"></i>leicht</span><span><i style="background:#4a62b8"></i>tief</span><span>${time(s.to)}</span></div>`;
   }
   const nightHtml = s => `<div class="big">${Math.floor(s.asleep / 60)}<small> Std. </small>${s.asleep % 60}<small> Min. geschlafen</small></div>${s.gap > 5 ? `<p class="late">Die Messung war ${s.gap} Minuten unterbrochen. Prüf unten die Einstellungen für die Nacht.</p>` : ""}${hyp(s)}<div class="nums"><div><b>${s.q} von 100</b><small>Schlafwert</small></div><div><b>${s.latency} Min.</b><small>bis eingeschlafen</small></div><div><b>${s.wakes}-mal</b><small>kurz wach</small></div><div><b>${s.snore} Min.</b><small>geschnarcht</small></div><div><b>${time(s.on)}</b><small>eingeschlafen</small></div><div><b>${time(s.off)}</b><small>aufgewacht</small></div></div>`;
   const week = (arr, val, txt) => { const max = Math.max(1, ...arr.map(val)); return `<div class="bars">${arr.map(x => `<div class="${x.now ? "now" : ""}">${txt(x)}<i style="height:${Math.round(val(x) / max * 100)}px"></i>${x.l}</div>`).join("")}</div>`; };
-  PAGES.schlaf = { t: "Schlaf und Wecker", s: () => { const n = nights(), l = n[n.length - 1]; return l ? "Zuletzt " + L.hm(l.asleep) : NATIVE ? "Wecker, Schlafdauer, Schnarchen" : "Messen geht in der Android-App"; }, r: v => {
-    readNights(); const N = nights(), last = N[N.length - 1], st = NATIVE ? J(() => NATIVE.sleepState(), {}) : {}, A = G.alarm, sh = shared("sleep");
+  PAGES.schlaf = { t: "Schlaf und Wecker", s: () => { const n = TB.perDay(nights()), l = n[n.length - 1]; return l ? "Zuletzt " + L.hm(l.asleep) : NATIVE ? "Wecker, Schlafdauer, Schnarchen" : "Messen geht in der Android-App"; }, r: v => {
+    readNights(); const N = TB.perDay(nights()), last = N[N.length - 1], lp = last && (last.parts.filter(x => !x.man).sort((a, b) => b.asleep - a.asleep)[0]), st = NATIVE ? J(() => NATIVE.sleepState(), {}) : {}, A = G.alarm, sh = shared("sleep");
     let h = "";
     if (NATIVE && st.running) h += `<section class="hint top1"><h3>Die Messung läuft seit ${time(st.since)}</h3><p>${st.wake ? "Der Wecker klingelt spätestens um " + time(st.wake) + "." : "Ohne Wecker."} Leg das Handy neben das Kopfkissen und steck es ans Ladegerät.</p><div class="row"><button class="btn main" id="sx">Aufgewacht, Messung beenden</button></div></section>`;
-    else if (NATIVE) h += `<h2>Wecker</h2><form id="sf"><label><span class="hidden">Weckzeit</span><input class="clock" type="time" name="time" required value="${A.time}" aria-label="Weckzeit"></label><label class="c"><input type="checkbox" name="on"${A.on ? " checked" : ""}> Wecken</label><label class="f">In leichter Schlafphase wecken<select name="win">${opts([[0, "Nein, genau zur Weckzeit"], [15, "bis zu 15 Minuten früher"], [30, "bis zu 30 Minuten früher"], [45, "bis zu 45 Minuten früher"]], A.win)}</select></label><label class="c"><input type="checkbox" name="snore"${A.snore ? " checked" : ""}> <span>Schnarchen aufnehmen<small class="mute">Kurze Ausschnitte, bleiben nur auf diesem Handy</small></span></label>
+    else if (NATIVE) h += `<h2>Wecker</h2><form id="sf"><label><span class="hidden">Weckzeit</span><input class="clock" type="time" name="time" required value="${A.time}" aria-label="Weckzeit"></label><label class="c"><input type="checkbox" name="on"${A.on ? " checked" : ""}> Wecken</label><label class="f">In leichter Schlafphase wecken<select name="win">${opts([[0, "Nein, genau zur Weckzeit"], [15, "bis zu 15 Minuten früher"], [30, "bis zu 30 Minuten früher"], [45, "bis zu 45 Minuten früher"]], A.win)}</select></label><label class="c"><input type="checkbox" name="snore"${A.snore ? " checked" : ""}> <span>Schnarchen aufnehmen<small class="mute">Kurze Ausschnitte, bleiben nur auf diesem Handy</small></span></label>${NATIVE.deleteClip ? `<label class="c"><input type="checkbox" name="other"${A.other ? " checked" : ""}> <span>Auch andere Geräusche aufnehmen<small class="mute">Zum Beispiel Fernseher, Husten oder Lärm von draußen. Darauf können auch Gespräche sein, sag also Bescheid, wenn jemand mit im Zimmer schläft.</small></span></label>` : ""}
       <button class="btn main wide">Schlafen gehen</button></form><div class="row"><button class="btn" id="sa">Nur Wecker stellen</button><button class="btn" id="sc">Zusätzlich in der Uhr-App stellen</button></div>${st.wake ? `<p>Gestellt: ${esc(rel(L.keyOf(new Date(st.wake))))} um ${time(st.wake)}. <button class="btn small bad" id="so">Ausschalten</button></p>` : ""}`;
     else if (!DEMO) h += `<p>Schlaf messen und wecken kann nur die Android-App. Eine Web-App auf dem iPhone darf nachts weder das Mikrofon noch die Bewegungssensoren benutzen.</p>`;
-    if (last) h += `<h2>Letzte Nacht</h2>${nightHtml(last)}${last.snore && NATIVE ? '<div class="row"><button class="btn" id="sl">Schnarchen anhören</button></div>' : ""}`;
-    if (N.length > 1) h += `<h2>Letzte Nächte</h2>${week(N.slice(-7).map(x => ({ l: W[L.wday(x.day)], a: x.asleep, now: x === last })), x => x.a, x => Math.floor(x.a / 60) + ":" + String(x.a % 60).padStart(2, "0"))}${NATIVE ? `<ul class="list">${N.slice().reverse().slice(0, 14).map(x => `<li><button class="body" data-n="${esc(x.id)}">${esc(L.wdm(x.day))}<small>${L.hm(x.asleep)}, Schlafwert ${x.q}</small></button></li>`).join("")}</ul>` : ""}`;
+    if (last) { const many = last.parts.flatMap(TB.segs).length > 1; h += `<h2>${last.day === today() ? "Letzte Nacht" : esc((lp ? "Nacht auf " : "Schlaf am ") + L.wdm(last.day))}</h2>${many ? `<p><b>Zusammen ${L.hm(last.asleep)}</b></p>${NACHT.partList(last)}` : ""}${lp ? nightHtml(lp) : many ? "" : NACHT.partList(last)}<div class="row">${lp ? '<button class="btn main" id="sl">Phasen und Einordnen</button>' : ""}<button class="btn" id="sd1">Heute eintragen</button></div>`; }
+    h += NACHT.times() + `<div class="row"><button class="btn small" id="sad">Schlaf nachtragen</button></div>`;
+    h += `<div class="menu"><button id="sg1">${badge("rueck")}<span>Rückblick<small>Woche, Monat, Quartal, Halbjahr und Jahr vergleichen</small></span></button><button id="swa">${badge("wach")}<span>Reaktionstest<small>Wie wach bist du nach dem Aufwachen?</small></span></button></div>`;
+    if (N.length > 1) h += `<h2>Letzte Nächte</h2>${week(N.slice(-7).map(x => ({ l: W[L.wday(x.day)], a: x.asleep, now: x === last })), x => x.a, x => Math.floor(x.a / 60) + ":" + String(x.a % 60).padStart(2, "0"))}${N.length ? `<ul class="list">${N.slice().reverse().slice(0, 14).map(x => `<li><button class="body" data-n="${x.day}">${esc(L.wdm(x.day))}<small>${L.hm(x.asleep)}${x.parts.length > 1 ? " in " + x.parts.length + " Abschnitten" : ""}, ${esc([x.q == null ? "nachgetragen" : "Schlafwert " + x.q].concat([...new Set(x.parts.flatMap(NACHT.catsOf))].map(NACHT.catName)).join(", "))}</small></button></li>`).join("")}</ul>` : ""}${NACHT.space()}`;
     sh.forEach(o => { const a = o.d.n[o.d.n.length - 1]; h += `<h2>${esc(pname(o.who))}</h2><p>${esc(L.wdm(a.d))}: ${L.hm(a.a)}, Schlafwert ${esc(a.q)}</p>`; });
     if (NATIVE) { const X = J(() => NATIVE.setup(), {}); const row = (k, ok, t, s) => `<li><button class="body" data-fix="${k}">${t}<small class="${ok ? "" : ok === false ? "late" : "mute"}">${ok ? "Erledigt" : s}</small></button></li>`;
       h += `<h2>Damit es nachts zuverlässig läuft</h2><p class="mute">Xiaomi beendet Apps im Hintergrund gern. Geh diese Punkte einmal durch.</p><ul class="list">${row("notif", X.notif, "Benachrichtigungen erlauben", "Fehlt noch, tippen")}${row("mic", X.mic, "Mikrofon erlauben", "Fehlt noch, tippen")}${row("full", X.full, "Wecker auf dem Sperrbildschirm zeigen", "Fehlt noch, tippen")}${row("battery", X.battery, "Akku: keine Einschränkungen", "Fehlt noch, tippen")}${row("auto", null, "Autostart einschalten", "Tippen und bei „Familie“ einschalten")}</ul><div class="row"><button class="btn" id="st">Probewecker in 10 Sekunden</button></div>`; }
     h += `<h2>Freigabe</h2><label class="c"><input type="checkbox" id="ss"${G.share.sleep ? " checked" : ""}> <span>Schlafdauer und Schlafwert mit der Familie teilen<small class="mute">Tonaufnahmen werden nie übertragen</small></span></label><p class="mute">Die Dauer ist brauchbar geschätzt, die Phasen nur grob. Ein Handy misst Bewegung und Geräusche, keine Hirnströme. Zur medizinischen Beurteilung taugt das nicht.</p>`;
     v.innerHTML = h;
     $("ss").onchange = e => { G.share.sleep = e.target.checked; keep(); later(); };
-    v.querySelectorAll("[data-fix]").forEach(b => { b.onclick = () => NATIVE.fix(b.dataset.fix); }); v.querySelectorAll("[data-n]").forEach(b => { b.onclick = () => nightSheet(b.dataset.n); });
-    if ($("sl")) $("sl").onclick = () => nightSheet(last.id); if ($("st")) $("st").onclick = () => { NATIVE.testAlarm(); toast("Sperr jetzt den Bildschirm. In 10 Sekunden klingelt es.", 6000); };
+    v.querySelectorAll("[data-fix]").forEach(b => { b.onclick = () => NATIVE.fix(b.dataset.fix); }); v.querySelectorAll("[data-n]").forEach(b => { b.onclick = () => { const d = TB.perDay(nights()).find(x => x.day === b.dataset.n); if (d.parts.length === 1) NACHT.night(d.id); else sheet(`<h2>Nacht auf ${esc(L.wdm(d.day))}</h2><p>Tippe einen Abschnitt an.</p>${NACHT.partList(d)}<div class="row"><button class="btn main" data-x>Fertig</button></div>`, NACHT.bindParts); }; }); NACHT.bindParts(v); NACHT.bindTimes(v); $("sad").onclick = () => NACHT.addSleep(today()); $("swa").onclick = () => go("mehr", "wach");
+    if ($("sl")) $("sl").onclick = () => NACHT.night(lp.id); if ($("sr1")) $("sr1").onclick = NACHT.tidy; $("sg1").onclick = () => go("mehr", "rueck"); if ($("sd1")) $("sd1").onclick = () => NACHT.day(today()); if ($("st")) $("st").onclick = () => { NATIVE.testAlarm(); toast("Sperr jetzt den Bildschirm. In 10 Sekunden klingelt es.", 6000); };
     if ($("sx")) $("sx").onclick = () => { NATIVE.sleepStop(); if (st.wake && confirm("Den Wecker um " + time(st.wake) + " auch ausschalten?")) NATIVE.alarm(0, 0); setTimeout(render, 700); }; if ($("so")) $("so").onclick = () => { NATIVE.alarm(0, 0); render(); };
     if ($("sf")) {
-      const f = $("sf"), read = () => { const d = fd(f); G.alarm = { time: d.time, on: !!d.on, win: +d.win, snore: !!d.snore }; keep(); const w = new Date(d.time ? today() + "T" + d.time : NaN); if (w <= new Date()) w.setDate(w.getDate() + 1); return w; };
-      f.onsubmit = e => { e.preventDefault(); const w = read(); NATIVE.sleepStart(JSON.stringify({ wake: G.alarm.on ? w.getTime() : 0, win: G.alarm.win, snore: G.alarm.snore })); };
+      const f = $("sf"), read = () => { const d = fd(f); G.alarm = { time: d.time, on: !!d.on, win: +d.win, snore: !!d.snore, other: !!d.other }; keep(); const w = new Date(d.time ? today() + "T" + d.time : NaN); if (w <= new Date()) w.setDate(w.getDate() + 1); return w; };
+      f.onsubmit = e => { e.preventDefault(); const w = read(); NATIVE.sleepStart(JSON.stringify({ wake: G.alarm.on ? w.getTime() : 0, win: G.alarm.win, snore: G.alarm.snore, other: G.alarm.other })); };
       $("sa").onclick = () => { const w = read(); if (isNaN(w)) return toast("Bitte eine Uhrzeit wählen"); if (NATIVE.alarm(w.getTime(), 0)) toast("Der Wecker klingelt um " + time(w)); else toast("Der Wecker konnte nicht gestellt werden", 5000); render(); };
       $("sc").onclick = () => { const w = new Date(read().getTime() + 3e5); if (!isNaN(w)) NATIVE.clockAlarm(w.getHours(), w.getMinutes()); };
     }
   } };
-  function nightSheet(id) {
-    const s = nights().find(x => x.id === id), n = listed.find(x => x.id === id) || {}, C = n.clips || [];
-    sheet(`<h2>Nacht auf ${esc(L.wdm(s.day))}</h2>${nightHtml(s)}${C.length ? `<h3>Schnarchen</h3>${C.map(c => `<p>${time(c.t)}<audio controls preload="none" style="width:100%" src="/native/clip/${esc(id)}/${esc(c.f)}"></audio></p>`).join("")}<p class="mute">Aufnahmen bleiben auf diesem Handy, bis du sie löschst.</p>` : ""}<div class="row"><button class="btn bad" id="nd">Nacht löschen</button><button class="btn" data-x>Schließen</button></div>`, () => { $("nd").onclick = () => { if (!confirm("Diese Nacht mit allen Aufnahmen löschen?")) return; NATIVE.deleteNight(id); delete G.stats[id]; keep(); later(); closeSheet(); render(); }; });
-  }
-
   // ---------------------------------------------------------------- Schritte
   const stepWeek = () => { const t = today(), r = []; for (let i = 6; i >= 0; i--) { const k = L.addDays(t, -i); r.push({ k, l: W[L.wday(k)], n: G.steps[k] || 0, now: i === 0 }); } return r; };
   PAGES.schritte = { t: "Schritte", s: () => G.steps[today()] != null ? G.steps[today()].toLocaleString("de-DE") + " heute" : NATIVE ? "Aus Health Connect oder vom Schrittzähler" : "Zählen geht in der Android-App", r: v => {
@@ -153,27 +152,35 @@ window.HEALTH = (function () {
 
   // ---------------------------------------------------------------- Heute, Rückmeldungen vom Handy
   function todayCard() {
-    const n = nights(), l = n[n.length - 1], t = today(), s = G.steps[t], a = [];
+    const n = TB.perDay(nights()), l = n[n.length - 1], t = today(), s = G.steps[t], a = [];
     if (l && l.day === t) a.push(`<button class="btn" data-go="schlaf">${L.hm(l.asleep)} Schlaf</button>`); if (s != null) a.push(`<button class="btn" data-go="schritte">${s.toLocaleString("de-DE")} Schritte</button>`);
     if (NATIVE && new Date().getHours() >= 20) a.push('<button class="btn main" data-go="schlaf">Schlafen gehen</button>');
-    return a.length ? `${sec("schritte", "Du")}<div class="row" style="margin-top:0">${a.join("")}</div>` : "";
+    a.push('<button class="btn" data-day>Tag eintragen</button>'); const Q = NACHT.ask(); return NATIVE || DEMO || a.length > 1 || Q || Object.keys(G.days || {}).length ? `${sec("schritte", "Du")}<div class="row" style="margin-top:0">${a.join("")}</div>${Q}` : "";
   }
   window.__onNative = (what, d) => {
     if (what === "speech") return SPEAK.native(d);
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = d.days[k]; }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
     if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); render(); }
+    if (what === "plant") PFLANZEN.native(d || {});
     if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
     if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); render(); }
   };
-  function resume() { if (DEMO) return; readNights(); if (NATIVE) NATIVE.steps(7); open(); later(); }
+  function resume() { if (DEMO) return; readNights(); if (NATIVE) NATIVE.steps(30); open(); later(); }
   function demo() {
     G = JSON.parse(JSON.stringify(EMPTYH)); const t = today(); [6120, 8430, 11020, 4890, 9230, 7340, 5210].forEach((n, i) => { G.steps[L.addDays(t, i - 6)] = n; });
-    demoN = []; for (let d = 6; d >= 0; d--) { const E = [], a = new Date(L.addDays(t, -d - 1) + "T22:50").getTime() + d * 5e5, n = 860 + (d * 37) % 90; for (let i = 0; i < n; i++) { const c = (i % 190) / 190, wake = i < 22 || i > n - 8 || i === 402 || i === 403 || i === 404; E.push([a + i * 3e4, wake ? 9 : c > 0.62 ? ((i * 7 + d) % 5 === 0 ? 2.2 : 0.3) : ((i * 13) % 41 === 0 ? 0.6 : 0), 30, i % 300 > 250 ? 1 : 0]); } const s = L.sleepStats(E); if (s) demoN.push(Object.assign({ id: "n" + d, day: L.keyOf(new Date(s.to)) }, s)); }
+    G.days = {}; G.nt = {}; demoN = []; for (let d = 7; d < 45; d++) G.steps[L.addDays(t, -d)] = 4200 + (d * 2137) % 7600;
+    for (let d = 1; d < 40; d++) if (d % 6) G.days[L.addDays(t, -d)] = { f: { alk: d % 5 === 0 ? 1 : 0, sport: d % 3 === 0 ? 1 : 0, sozial: d % 4 === 1 ? 1 : 0, rauch: 0 } };
+    for (let d = 44; d >= 0; d--) { const E = [], a = new Date(L.addDays(t, -d - 1) + "T22:50").getTime() + d * 5e5, n = 830 + (d * 37) % 90 - (d % 5 === 4 ? 70 : 0); for (let i = 0; i < n; i++) { const c = (i % 190) / 190, wake = (d === 2 && i > 420 && i < 500) || i < 22 || i > n - 8 || i === 402 || i === 403 || i === 404; E.push([a + i * 3e4, wake ? 9 : c > 0.62 ? ((i * 7 + d) % 5 === 0 ? 2.2 : 0.3) : ((i * 13) % 41 === 0 ? 0.6 : 0), 30, i % 300 > 250 ? 1 : 0]); } const s = L.sleepStats(E); if (s) demoN.push(Object.assign({ id: "n" + d, day: L.keyOf(new Date(s.to)) }, s)); }
+    demoN.push({ id: "m1", man: 1, on: new Date(L.addDays(t, -1) + "T14:10").getTime(), off: new Date(L.addDays(t, -1) + "T14:55").getTime(), asleep: 45 });
+    G.sf = { since: Date.now() - 9.3 * 864e5, cost: 700, n: 20, won: 6, runs: [], slips: [], notes: [{ d: L.addDays(t, -6), t: "Gerüche fallen mir viel stärker auf" }] }; G.jub = [];
+    G.rt = [520, 498, 540, 470, 455, 480, 462, 430, 447, 418, 436, 425].map((ms, i) => ({ at: new Date(L.addDays(t, i - 13) + "T07:20").getTime(), up: 25 + i, ms, fast: ms - 90, hit: 8, wrong: 0, miss: 0, fa: i % 4 ? 0 : 1, right: i % 4 ? 10 : 9, early: 0 }));
   }
   // nach jedem Abgleich neue Freigaben entschlüsseln
   let lastRev = -1;
   setInterval(() => { if (S.rev !== lastRev) { lastRev = S.rev; open(); } }, 1500);
   /** Das Handy gehört jetzt einer anderen Person: alte Freigaben zurückziehen, unter der neuen neu schreiben */
   function moved(old) { if (DEMO) return; Object.keys(G.pub || {}).forEach(k => { const id = "share-" + k + "-" + old; if (S.items[id]) del(id); }); G.pub = {}; keep(); later(); }
-  return { moved, hard, nights, todayCard, bindToday: v => v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }), resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
+  /** Nacht samt allem, was dazu eingetragen ist, löschen */
+  function dropNight(id) { if (NATIVE && !DEMO) NATIVE.deleteNight(id); delete G.stats[id]; if (G.nt) delete G.nt[id]; Object.keys(G.clips || {}).forEach(k => { if (k.startsWith(id + "/")) delete G.clips[k]; }); if (demoN) demoN = demoN.filter(n => n.id !== id); listed = listed.filter(n => n.id !== id); keep(); later(); }
+  return { moved, hard, nights, addSleep, todayCard, nightHtml, dropNight, data: () => G, keep, listed: () => listed, read: readNights, bindToday: v => { v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }); v.querySelectorAll("[data-day]").forEach(b => { b.onclick = () => NACHT.day(new Date().getHours() < 12 ? L.addDays(today(), -1) : today()); }); NACHT.bindAsk(v); }, resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
 })();

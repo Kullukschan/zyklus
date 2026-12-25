@@ -9,7 +9,7 @@ window.__onResume = () => { render(); SCAN.resume(); if (window.HEALTH) HEALTH.r
 window.__bg = () => sync().then(() => REMIND.push());
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.__onResume(); });
 window.addEventListener("online", () => syncSoon(500));
-setInterval(() => { if (document.visibilityState === "visible" && $("modal").classList.contains("hidden")) sync(); }, 45000);
+setInterval(() => { if (document.visibilityState === "visible" && $("modal").classList.contains("hidden") && !WACH.busy()) sync(); }, 45000);
 followPeople(); BACKUP.start(); sync(); if (window.HEALTH) HEALTH.resume(); geoPush(); REMIND.soon(); setInterval(REMIND.tick, 20000); if (NATIVE && NATIVE.takeGo) { const g = NATIVE.takeGo(); if (g) REMIND.open(g); }
 if (!NATIVE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
 }

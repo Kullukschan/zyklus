@@ -32,10 +32,16 @@ const SYM = {
   hinweis: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
   arzt: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
   sport: '<path d="M8.5 12h7M5.5 7.5v9M8.5 6v12M15.5 6v12M18.5 7.5v9M3 10.5v3M21 10.5v3"/>',
+  pflanzen: '<path d="M7 14h10l-1.3 6.5H8.3zM12 14V8.5M12 9.5C12 6 9.5 4 5.5 4c0 3.8 2.5 5.5 6.5 5.5zM12 11.5c0-3 2-5 6-5 0 3.4-2.2 5-6 5z"/>',
+  rauchfrei: '<path d="M12 20.5s-7.5-4.3-7.5-10A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.5 2.5c0 5.7-7.5 10-7.5 10z"/><path d="m9 12.8 2.2 2.2 4-4"/>',
+  wach: '<path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/>',
+  jubel: '<circle cx="12" cy="9.5" r="5.5"/><path d="m8.5 14-1.5 6.5 5-2.5 5 2.5-1.5-6.5M12 7v2.5l1.5 1"/>',
+  rueck: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>',
+  etikett: '<path d="M4 4h7.5L20 12.5 12.5 20 4 11.5zM8 8h.01"/>',
   geburtstag: '<path d="M4 20v-6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V20zM4 16c2 1.5 3.3 1.5 5.3 0 2 1.5 3.4 1.5 5.4 0 2 1.5 3.3 1.5 5.3 0M12 11.5V8M12 5.5V4"/>'
 };
 /** Bereich → Funktionen; daraus folgt die Farbe (style.css, Klassen a-…) */
-const AREA = { zeit: ["kal", "woche", "erinnern", "geburtstag"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "ausgabe", "arbeit", "steuer"], haus: ["heute", "auto", "inventar", "scan"], leute: ["freunde", "schlaf", "schritte", "zyklus", "arzt", "sport"], sys: ["mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
+const AREA = { zeit: ["kal", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "ausgabe", "arbeit", "steuer"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport"], sys: ["mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
 const areaOf = k => Object.keys(AREA).find(a => AREA[a].includes(k)) || "sys";
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SYM[k] || SYM.hinweis}</svg>`;
 /** Symbol auf getönter Fläche */
@@ -45,7 +51,7 @@ const mini = k => `<span class="mi a-${areaOf(k)}">${svg(k)}</span>`;
 /** Überschrift eines Abschnitts */
 const sec = (k, t) => `<h2 class="sec">${badge(k)}${t}</h2>`;
 /** Reihenfolge und Gruppen auf „Mehr“ */
-const GROUPS = [["Planen und erinnern", ["woche", "erinnern"]], ["Geld und Arbeit", ["geld", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "zyklus"]], ["Einrichten", ["familie", "google", "claude", "sicherung"]]];
+const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "jubel"]], ["Geld und Arbeit", ["geld", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "claude", "sicherung"]]];
 /** Symbol zu einem Hinweis oder einem Feld über dem Kalender */
 const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto" };
 const CHIPSYM = { shop: "einkauf", friend: "freunde", meal: "essen", todo: "todo", doc: "arzt", work: "arbeit", sport: "sport", bday: "geburtstag" };
