@@ -83,7 +83,7 @@ Sport ohne Aufzeichnung trägst du mit **Sport nachtragen** ein. Im Rückblick s
 
 **Kalorien:** Trage unter **Körperdaten** dein Gewicht ein. Größe, Geburtsjahr und Geschlecht sind freiwillig.
 
-Im Browser und auf dem iPhone misst die App nur, solange die Seite offen und der Bildschirm an ist.
+Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und der Bildschirm an ist. Die installierbare iPhone-App kann noch keine Strecken aufzeichnen, Sport nachtragen geht dort.
 
 ### Daten aus Google Fit
 
