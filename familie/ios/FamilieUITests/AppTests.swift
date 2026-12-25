@@ -38,13 +38,14 @@ final class AppTests: XCTestCase {
     }
 
     func testWeckerUndSchlaf() {
-        app.launch()
+        // Klingelt der Probewecker genau beim Wechsel zum Startbildschirm, zeigt der Simulator ihn manchmal nicht. Mit mehr Vorlauf ist der Wechsel sicher vorbei, wie morgens auch.
+        app.launchArguments = ["-spaet"]; app.launch()
         tap(button("Mit Beispieldaten"))
         XCTAssertTrue(button("Mehr").waitForExistence(timeout: 10)); shot("1-heute")
         tap(button("Mehr")); shot("2-mehr")
         let s = button("Schlaf und Wecker"); down(to: s); tap(s); shot("3-schlaf")
 
-        // Zuerst die Erlaubnis, dann erst der Probewecker: Sonst klingelt er auf langsamen Macs genau beim Wechsel zum Startbildschirm und iOS zeigt ihn nicht an.
+        // Zuerst die Erlaubnis, dann der Probewecker, damit die Fragen des Systems nichts verzögern
         let r = button("Wecker erlauben"); down(to: r); tap(r)
         // Auf langsamen Macs erscheinen die Fragen des Systems erst spät. Ohne Erlaubnis gibt es keinen Wecker.
         let asked = Date().addingTimeInterval(90); var allowed = false
@@ -52,7 +53,6 @@ final class AppTests: XCTestCase {
         shot("4-erlaubt"); XCTAssertTrue(allowed, "Die Frage nach dem Wecker kam nicht")
         let p = button("Probewecker"); down(to: p); tap(p)
         XCUIDevice.shared.press(.home)
-        sleep(12) // der Wecker klingelt, bis jemand tippt
         let off = home.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Ausschalten' OR label CONTAINS[c] 'Stop' OR label CONTAINS[c] 'Stopp'")).firstMatch
         // Auf überlasteten Macs braucht iOS mitunter über eine Minute, bis der Wecker zu sehen ist
         let rang = off.waitForExistence(timeout: 180); shot("5-wecker-klingelt")
