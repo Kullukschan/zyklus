@@ -26,8 +26,13 @@ final class AppTests: XCTestCase {
         let n = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'So sieht eine Erinnerung aus'")).firstMatch
         let came = n.waitForExistence(timeout: 60); shot("0-erinnerung")
         XCTAssertTrue(came, home.debugDescription)
-        n.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        if n.exists { n.tap() }
+        if !app.wait(for: .runningForeground, timeout: 20) {
+            // Auf langsamen Macs ist die Mitteilung schon wieder weg, bevor der Finger ankommt. In der Mitteilungszentrale steht sie weiter.
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.005)).press(forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+            tap(n)
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        }
         // Ohne eingerichtete Familie bleibt die App auf der Startseite
         XCTAssertTrue(button("Mit Beispieldaten").waitForExistence(timeout: 30))
     }

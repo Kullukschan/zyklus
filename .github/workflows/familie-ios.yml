@@ -1,6 +1,8 @@
 name: Familie iPhone, Test
 on:
   push:
+    # Nur hier, sonst läuft derselbe lange Test für jede Änderung doppelt. Von Hand geht er auf jedem Branch
+    branches: [main, "claude/project-thread-pqpz3q"]
     paths: ["familie/**", "!familie/android/**", "!familie/server/**", "!**.md", "model.js", "qrcode.js", ".github/workflows/familie-ios.yml"]
   workflow_dispatch:
 permissions:
