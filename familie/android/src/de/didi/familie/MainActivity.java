@@ -37,8 +37,8 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12;
-    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv, clips; private android.webkit.PermissionRequest cam;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12, REQ_RIDE = 13, REQ_HC = 14;
+    private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv, clips; private android.webkit.PermissionRequest cam; private String ride;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, ps, g);
         if (code == REQ_SLEEP) begin(); else if (code == REQ_STEPS) steps2();
         else if (code == REQ_CAM) { android.webkit.PermissionRequest r = cam; cam = null; if (r != null) { if (Steps.has(this, Manifest.permission.CAMERA)) r.grant(r.getResources()); else r.deny(); } }
-        else if (code == REQ_SHOT) shot();
+        else if (code == REQ_SHOT) shot(); else if (code == REQ_RIDE) ride(); else if (code == REQ_HC) workouts(true);
         else if (code == REQ_LOC) { if (geo != null) geo.invoke(geoFrom, Steps.has(this, Manifest.permission.ACCESS_COARSE_LOCATION), false); geo = null; }
         else if (code == REQ_GEO) geo2(true); else if (code == REQ_BG) geo2(false); else js("sleep", null);
     }
@@ -143,6 +143,17 @@ public class MainActivity extends Activity {
         if (!Steps.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) { msg("geo", "Dafür braucht die App den genauen Standort. Du kannst ihn in den App-Einstellungen erlauben."); return; }
         if (Build.VERSION.SDK_INT >= 29 && !Steps.has(this, Places.BG)) { if (more) requestPermissions(new String[]{Places.BG}, REQ_BG); else msg("geo", "Wähle in den App-Einstellungen unter Standort „Immer zulassen“ und schalte es hier noch einmal ein."); return; }
         Places.prefs(this).edit().putBoolean("on", true).apply(); Places.register(this); msg("geo", "Eingeschaltet. Das Handy merkt sich ab jetzt, wann du ankommst und gehst.");
+    }
+    private void ride() {
+        String k = ride; ride = null; if (k == null || RideService.running()) return;
+        if (!Steps.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) { msg("geo", "Ohne den genauen Standort lässt sich keine Strecke messen. Du kannst ihn in den App-Einstellungen erlauben."); return; }
+        android.location.LocationManager m = getSystemService(android.location.LocationManager.class); boolean gps = m != null && m.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER);
+        try { if (k.isEmpty()) RideService.go(this, "nochmal"); else RideService.begin(this, k); } catch (Exception e) { msg("geo", "Die Aufzeichnung konnte nicht starten."); return; }
+        if (!gps) { msg("geo", "Schalte am Handy noch den Standort ein."); try { startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); } catch (Exception ignored) { } }
+    }
+    private void workouts(boolean ask) {
+        if (!Steps.has(this, Workouts.EX) && !Steps.has(this, Workouts.W)) { if (ask) try { js("hc", new JSONObject().put("ok", false).put("msg", "Ohne Erlaubnis kann die App dort nichts lesen. Du findest sie in den App-Einstellungen.")); } catch (Exception ignored) { } return; }
+        Workouts.read(this, ask, o -> { try { o.put("ask", ask); if (!ask) o.remove("msg"); } catch (Exception ignored) { } js("hc", o); });
     }
     private void store(Uri u) {
         String t = csv; csv = null; if (u == null) return;
@@ -201,13 +212,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String setup() {
             try {
                 NotificationManager nm = getSystemService(NotificationManager.class);
-                return new JSONObject().put("notif", nm.areNotificationsEnabled()).put("mic", Steps.has(MainActivity.this, Manifest.permission.RECORD_AUDIO)).put("battery", ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()))
+                return new JSONObject().put("notif", nm.areNotificationsEnabled()).put("mic", Steps.has(MainActivity.this, Manifest.permission.RECORD_AUDIO)).put("battery", ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName())).put("loc", Steps.has(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION))
                         .put("full", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()).toString();
             } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface public void fix(String k) { runOnUiThread(() -> {
             Uri pkg = Uri.parse("package:" + getPackageName()); List<Intent> l = new ArrayList<>();
             if ("mic".equals(k) && ask(REQ_ANY, Manifest.permission.RECORD_AUDIO) && shouldAsk(Manifest.permission.RECORD_AUDIO)) return;
+            if ("loc".equals(k) && ask(REQ_ANY, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION) && shouldAsk(Manifest.permission.ACCESS_FINE_LOCATION)) return;
             if ("notif".equals(k)) { if (Build.VERSION.SDK_INT >= 33 && ask(REQ_ANY, Manifest.permission.POST_NOTIFICATIONS) && shouldAsk(Manifest.permission.POST_NOTIFICATIONS)) return; l.add(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }
             if ("full".equals(k)) { l.add(new Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", getPackageName())); if (Build.VERSION.SDK_INT >= 34) l.add(0, new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", pkg)); }
             if ("battery".equals(k)) { l.add(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)); }
@@ -226,8 +238,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String geoEvents() { return Places.events(MainActivity.this).toString(); }
         @JavascriptInterface public void geoOff() { Places.off(MainActivity.this); }
         @JavascriptInterface public void geoRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_GEO, l.toArray(new String[0]))) geo2(true); }); }
-        @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(name.endsWith(".json") ? "application/json" : "text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
+        @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(name.endsWith(".json") ? "application/json" : name.endsWith(".gpx") ? "application/gpx+xml" : "text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
         @JavascriptInterface public void saveClips(String name, String list) { runOnUiThread(() -> { clips = list; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), REQ_ZIP); } catch (Exception e) { clips = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
+        /** Sport: k ist die Sportart; leer setzt eine unterbrochene Aufzeichnung fort */
+        @JavascriptInterface public void sportStart(String k) { runOnUiThread(() -> { ride = k; List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_RIDE, l.toArray(new String[0]))) ride(); }); }
+        @JavascriptInterface public void sportAgain() { sportStart(""); }
+        @JavascriptInterface public String sportState() { return RideService.state(MainActivity.this); }
+        @JavascriptInterface public String sportPoints(String id, int from) { return RideService.points(MainActivity.this, id, from); }
+        @JavascriptInterface public void sportPause(boolean p) { if (RideService.running()) RideService.go(MainActivity.this, p ? "pause" : "nochmal"); }
+        @JavascriptInterface public void sportStop() { if (RideService.running()) RideService.go(MainActivity.this, "ende"); else RideService.prefs(MainActivity.this).edit().putBoolean("end", true).commit(); }
+        @JavascriptInterface public void sportClear() { if (!RideService.running()) RideService.prefs(MainActivity.this).edit().clear().commit(); }
+        @JavascriptInterface public void sportDelete(String id) { File f = RideService.file(MainActivity.this, id); if (f != null && !(RideService.running() && id.equals(RideService.prefs(MainActivity.this).getString("id", "")))) f.delete(); }
+        @JavascriptInterface public void keepOn(boolean y) { runOnUiThread(() -> { if (y) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
+        /** Aktivitäten und Gewicht aus Health Connect; ask: von Hand angetippt, dann darf nach der Erlaubnis gefragt werden */
+        @JavascriptInterface public void hcSport(boolean ask) { runOnUiThread(() -> { if (Build.VERSION.SDK_INT < 34) { if (ask) try { js("hc", new JSONObject().put("ok", false).put("msg", "Dafür braucht das Handy mindestens Android 14.")); } catch (Exception ignored) { } return; } if (!(ask && ask(REQ_HC, Workouts.ALL))) workouts(ask); }); }
         @JavascriptInterface public boolean scanReady() { return Scans.installed(MainActivity.this); }
         @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
         @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }
