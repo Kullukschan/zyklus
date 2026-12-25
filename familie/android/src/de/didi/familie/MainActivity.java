@@ -37,7 +37,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     /** Reservierte Adresse für App-eigene Dateien; Anfragen dorthin verlassen das Handy nie. */
     static final String HOST = "appassets.androidplatform.net";
-    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12, REQ_RIDE = 13, REQ_HC = 14, REQ_VOICE = 15;
+    static final int REQ_SLEEP = 1, REQ_STEPS = 2, REQ_FILE = 3, REQ_ANY = 4, REQ_PHOTO = 5, REQ_LOC = 6, REQ_GEO = 7, REQ_BG = 8, REQ_SAVE = 9, REQ_CAM = 10, REQ_SHOT = 11, REQ_ZIP = 12, REQ_RIDE = 13, REQ_HC = 14, REQ_VOICE = 15, REQ_WATCH = 16, REQ_WBG = 17;
     private WebView web; private ValueCallback<Uri[]> chooser; private JSONObject pending; private android.webkit.GeolocationPermissions.Callback geo; private String geoFrom, csv, clips; private android.webkit.PermissionRequest cam; private String ride;
 
     @Override protected void onCreate(Bundle b) {
@@ -137,13 +137,18 @@ public class MainActivity extends Activity {
         else if (code == REQ_CAM) { android.webkit.PermissionRequest r = cam; cam = null; if (r != null) { if (Steps.has(this, Manifest.permission.CAMERA)) r.grant(r.getResources()); else r.deny(); } }
         else if (code == REQ_SHOT) shot(); else if (code == REQ_RIDE) ride(); else if (code == REQ_HC) workouts(true); else if (code == REQ_VOICE) hear();
         else if (code == REQ_LOC) { if (geo != null) geo.invoke(geoFrom, Steps.has(this, Manifest.permission.ACCESS_COARSE_LOCATION), false); geo = null; }
-        else if (code == REQ_GEO) geo2(true); else if (code == REQ_BG) geo2(false); else js("sleep", null);
+        else if (code == REQ_GEO) geo2(true); else if (code == REQ_BG) geo2(false); else if (code == REQ_WATCH) watch2(true); else if (code == REQ_WBG) watch2(false); else js("sleep", null);
     }
     /** Standort im Hintergrund: Android verlangt dafür eine zweite, eigene Erlaubnis. */
     private void geo2(boolean more) {
         if (!Steps.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) { msg("geo", "Dafür braucht die App den genauen Standort. Du kannst ihn in den App-Einstellungen erlauben."); return; }
         if (Build.VERSION.SDK_INT >= 29 && !Steps.has(this, Places.BG)) { if (more) requestPermissions(new String[]{Places.BG}, REQ_BG); else msg("geo", "Wähle in den App-Einstellungen unter Standort „Immer zulassen“ und schalte es hier noch einmal ein."); return; }
         Places.prefs(this).edit().putBoolean("on", true).apply(); Places.register(this); msg("geo", "Eingeschaltet. Das Handy merkt sich ab jetzt, wann du ankommst und gehst.");
+    }
+    private void watch2(boolean more) {
+        if (!Steps.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) { msg("geo", "Dafür braucht die App den genauen Standort. Du kannst ihn in den App-Einstellungen erlauben."); return; }
+        if (Build.VERSION.SDK_INT >= 29 && !Steps.has(this, Places.BG)) { if (more) requestPermissions(new String[]{Places.BG}, REQ_WBG); else msg("geo", "Wähle in den App-Einstellungen unter Standort „Immer zulassen“ und schalte es hier noch einmal ein."); return; }
+        Watch.on(this); msg("geo", "Eingeschaltet. Zu geplanten Zeiten sieht das Handy nach, ob du dort bist.");
     }
     private void ride() {
         String k = ride; ride = null; if (k == null || RideService.running()) return;
@@ -251,6 +256,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String geoState() { return Places.state(MainActivity.this); }
         @JavascriptInterface public void geoSet(String list) { Places.set(MainActivity.this, list); }
         @JavascriptInterface public String geoEvents() { return Places.events(MainActivity.this).toString(); }
+        @JavascriptInterface public String watchState() { return Watch.state(MainActivity.this); }
+        @JavascriptInterface public String watchData() { return Watch.data(MainActivity.this); }
+        @JavascriptInterface public void watchSet(String json) { Watch.set(MainActivity.this, json); }
+        @JavascriptInterface public void watchOff() { Watch.off(MainActivity.this); }
+        @JavascriptInterface public void watchRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_WATCH, l.toArray(new String[0]))) watch2(true); }); }
         @JavascriptInterface public void geoOff() { Places.off(MainActivity.this); }
         @JavascriptInterface public void geoRequest() { runOnUiThread(() -> { List<String> l = new ArrayList<>(); l.add(Manifest.permission.ACCESS_FINE_LOCATION); l.add(Manifest.permission.ACCESS_COARSE_LOCATION); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); if (!ask(REQ_GEO, l.toArray(new String[0]))) geo2(true); }); }
         @JavascriptInterface public void saveFile(String name, String text) { runOnUiThread(() -> { csv = text; try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(name.endsWith(".json") ? "application/json" : name.endsWith(".gpx") ? "application/gpx+xml" : "text/csv").putExtra(Intent.EXTRA_TITLE, name), REQ_SAVE); } catch (Exception e) { csv = null; msg("file", "Auf diesem Handy lässt sich keine Datei speichern."); } }); }
