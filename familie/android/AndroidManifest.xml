@@ -41,6 +41,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- „Teilen“ aus einer anderen App: Kassenbons als Bild oder PDF -->
+            <intent-filter android:label="Kassenbon in Familie">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
         </activity>
         <!-- Pflicht für Health Connect: erklärt, wofür die Daten gelesen werden -->
         <activity android:name=".PrivacyActivity" android:exported="true" android:label="Gesundheitsdaten in der Familien-App">
@@ -62,6 +70,7 @@
         <service android:name=".SyncJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".RemindReceiver" android:exported="false" />
         <receiver android:name=".PlaceReceiver" android:exported="false" />
+        <receiver android:name=".WatchReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -75,6 +84,7 @@
         <package android:name="com.google.android.googlequicksearchbox" />
         <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
 </manifest>

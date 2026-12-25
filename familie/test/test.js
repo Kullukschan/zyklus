@@ -197,6 +197,19 @@ test("Import: Tagesprotokolle, Steuer-Markierungen und JSON", () => {
   A.equal(I.fromText("Hallo", io), null); const f = I.fresh(r.work, [r.work[0]], I.wKey); A.equal(f.length, 4);
   A.equal(L.workYear(c.work.map(w => Object.assign(w, { nd: w.kind === "home" })), 2026).home, 1);
 });
+test("Import: Familien-Datei mit mehreren Personen, Erstattung und festen Posten", () => {
+  const o = Object.assign({}, io, { whoOf: n => ({ robin: "p1", kim: "p2" })[n.toLowerCase()] }), J = {
+    familie_import: 2, kein_eigener_arbeitsplatz: true, offen: ["Beleg suchen"],
+    arbeitstage: [{ person: "Robin", datum: "2026-03-02", beginn: "08:00", ende: "12:00", art: "erste Tätigkeitsstätte" }, { person: "Kim", datum: "2026-03-02", art: "erste Tätigkeitsstätte", ort: "Praxis" }, { person: "gemeinsam", datum: "2026-03-03", art: "Homeoffice" }],
+    buchungen: [{ person: "Robin", datum: "2026-03-04", betrag: 20.5, art: "ausgabe", text: "Hefte", bereich: "Bildung", steuer: "Arbeitsmittel", anteil_prozent: 50, beleg: "ja" }, { person: "Kim", datum: "2026-03-05", betrag: 5, art: "erstattung", text: "Rückgabe", steuer: "" }, { person: "gemeinsam", datum: "2026-03-06", betrag: 9, art: "ausgabe", text: "Brot", steuer: null }, { person: "Alex", datum: "2026-03-07", betrag: 100, art: "einnahme", text: "Honorar" }, { person: "Kim", datum: "", betrag: 1, text: "x" }],
+    feste_posten: [{ person: "gemeinsam", text: "Strom", betrag: 80, alle_monate: 1, faellig_ab: "2026-01-15", endet_am: "2026-06-30" }, { person: "Kim", text: "Verein", betrag: 30, alle_monate: 5, faellig_ab: "2026-01-01" }] };
+  const r = I.fromText(JSON.stringify(J), o); A.deepEqual(r.work.map(w => [w.who, w.km]), [["p1", 12], ["p2", null]]); A.deepEqual(r.names, ["Alex"]);
+  A.deepEqual(r.money.map(m => [m.who, m.c, !!m.in, m.tx, m.txp]), [["p1", 2050, false, "Arbeitsmittel", 50], ["p2", -500, false, "", null], [null, 900, false, undefined, undefined], ["?Alex", 10000, true, undefined, undefined]]);
+  A.deepEqual(r.bills.map(b => [b.t, b.c, b.every, b.due, b.end, b.who]), [["Strom", 8000, 1, "2026-01-15", "2026-06-30", null]]); A.equal(r.bad.length, 4);
+  A.equal(I.fresh(r.money, r.money, I.mKey).length, 0); A.equal(I.fresh(r.bills, r.bills, I.bKey).length, 0);
+  const m = L.money({ today: "2026-03-31", money: r.money, bills: r.bills }, "2026-03"); A.deepEqual([m.in, m.out], [10000, 2050 - 500 + 900 + 8000]);
+  A.throws(() => I.fromText('{"familie_import":3}', o), /neuer als die App/);
+});
 test("Mehrere Tätigkeitsstätten: Zuordnung im Import und längster Weg", () => {
   const places = [{ id: "a", n: "Schule Nord", kind: "erste", km: 12, job: "Unterricht" }, { id: "b", n: "Verein", kind: "erste", km: 30 }, { id: "c", n: "Schule Süd", kind: "aus", km: 18, auto: true }], o = { who: "p1", places, defKind: "erste", head: 0, map: ["d", "a", "b", "ort"] };
   const R = [["Datum", "Beginn", "Ende", "Ort"], ["2026-10-05", "08:00", "10:00", "schule nord"], ["2026-10-05", "11:00", "12:00", "Raum 7"], ["2026-10-05", "14:00", "15:00", "Verein"], ["2026-10-06", "08:00", "10:00", "Schule Süd"], ["2026-10-07", "08:00", "10:00", "Aula"]];
@@ -423,6 +436,26 @@ test("Google Fit: eine Datei mit vielen Abschnitten ist eine Aktivität", () => 
   let z = 5; const rnd = m => (z = z * 16807 % 2147483647) % m, mk = c => Array.from({ length: c }, () => { const s = rnd(9000) * 6e4; return { a: s, b: s + (5 + rnd(90)) * 6e4, k: "rad", km: rnd(9999) }; }), N = mk(150), O = mk(40), f = FI.fresh(N, O), g = SPT.fresh(N, O), sort = q => q.take.map(x => x.a + "/" + x.b + "/" + x.km).sort(); A.deepEqual(sort(f), sort(g)); A.equal(f.dup, g.dup);
 });
 const TGT = require("../tags.js");
+const OW = require("../geraete.js");
+test("Meine Geräte: Angaben zerlegen und wieder zusammensetzen", () => {
+  const D1 = Date.parse("2026-05-04T08:00:00Z"), G = { steps: { "2026-05-04": 5000 }, days: { "2026-05-04": { f: { alk: 1 } } }, sp: { a: { a: D1, b: D1 + 36e5, k: "rad", tr: [1, 2] } }, stats: { n1: { n: 3, s: { on: D1, off: D1 + 3e7, asleep: 400 } }, leer: { n: 1, s: null } }, nt: { n1: { note: "x" } }, body: { h: 180, w: { "2026-05-04": 80 } }, rt: [{ at: 5, ms: 1 }], jub: [{ id: "j", t: "x" }], sf: { since: 1 }, cyc: { pd: [1] }, fimp: [{ b: "1", ids: ["a"], st: {}, w: [] }] };
+  const alle = OW.PARTS.map(p => p[0]), B = OW.flat(G, alle), N = { steps: {}, stats: {} }; const X1 = Object.assign({}, ...Object.values(B)); Object.keys(X1).sort((a, c) => a.startsWith("tr/") - c.startsWith("tr/")).forEach(k => OW.put(N, k, X1[k])); A.deepEqual(OW.flat(N, alle), B); A.ok(B["schlaf-2026q2"]["st/n1"] && !JSON.stringify(B).includes("leer"));
+  const std = alle.filter(p => !OW.OFF.includes(p)); A.ok(!JSON.stringify(OW.flat(G, std)).match(/tr\/|cyc/)); OW.put(G, "sp/a", JSON.stringify({ a: D1, b: D1 + 36e5, k: "lauf" })); A.deepEqual(G.sp.a.tr, [1, 2]); // Strecke bleibt, wenn sie nicht abgeglichen wird
+  OW.put(G, "st/n1", null, true); A.deepEqual(G.stats.n1, { n: 3, s: null }); OW.put(G, "s/2026-05-04", null); A.deepEqual(G.steps, {});
+});
+test("Meine Geräte: Reihenfolge ist egal, Gelöschtes bleibt gelöscht", () => {
+  let z = 11; const rnd = m => (z = z * 16807 % 2147483647) % m, dev = [{}, {}, {}].map(() => ({ G: { steps: {}, stats: {}, days: {} }, e: {} })), mrg = (a, b) => { const o = Object.assign({}, a); Object.keys(b).forEach(k => { o[k] = OW.join(k, o[k], b[k]); }); return o; };
+  let t = 100; for (let r = 0; r < 300; r++) { const d = dev[rnd(3)], k = "2026-01-0" + (1 + rnd(5)); if (rnd(4) === 0) delete d.G.steps[k]; else d.G.steps[k] = rnd(999); OW.note(d.e, OW.flat(d.G, ["tage"])["tage-2026q1"] || {}, t += rnd(2), false, true); if (rnd(3) === 0) { const o = dev[rnd(3)]; d.e = mrg(d.e, o.e); Object.keys(d.e).forEach(x => OW.put(d.G, x, d.e[x][1])); } }
+  const x = mrg(mrg(dev[0].e, dev[1].e), dev[2].e), y = mrg(dev[2].e, mrg(dev[1].e, dev[0].e)); A.equal(OW.canon(x), OW.canon(y)); A.deepEqual(OW.parse(OW.canon(x)), Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])));
+  A.equal(OW.tie("s/x", "5", "10"), "10"); A.equal(OW.tie("s/x", "10", "5"), "10"); A.deepEqual(JSON.parse(OW.tie("dy/x", '{"f":{"a":1}}', '{"f":{"b":0}}')), { f: { a: 1, b: 0 } });
+  const e = { "s/1": [5, "1"], "s/2": [5, "2"] }; OW.note(e, { "s/1": "9" }, 50, false, false); A.deepEqual(e, { "s/1": [5, "1"], "s/2": [5, "2"] }); // passt der gemerkte Stand nicht zum Gerät, geht nichts verloren
+  A.ok(OW.note(e, { "s/1": "9" }, 50, false, true)); A.deepEqual(e, { "s/1": [50, "9"], "s/2": [50, null] });
+});
+test("Meine Geräte: Doppeltes entfällt, eigene Aufzeichnungen bleiben", () => {
+  const H = 36e5, G = { sp: { f1: { a: 0, b: H, src: "fit" }, r1: { a: 60e3, b: H }, h1: { a: 5 * H, b: 6 * H, src: "hc" }, f2: { a: 5 * H, b: 6 * H, src: "fit" }, f3: { a: 9 * H, b: 10 * H, src: "fit" }, m1: { a: 9 * H, b: 10 * H }, m2: { a: 9 * H, b: 10 * H } }, stats: { n: { n: 5, s: { on: 0, off: 8 * H } }, sc: { n: 0, s: { on: 0, off: 7 * H, src: "sc" } } }, nt: { sc: { note: "a" } }, fimp: [{ b: "2", ids: ["y", "x"], st: { "2026-01-01": [null, 5] }, w: [] }, { b: "1", ids: ["x", "y"], st: { "2026-01-01": [3, 5] }, w: [] }] };
+  A.equal(OW.tidy(G, SPT.same), true); A.deepEqual(Object.keys(G.sp).sort(), ["h1", "m1", "m2", "r1"]); A.deepEqual(Object.keys(G.stats), ["n"]); A.deepEqual(G.fimp.map(x => x.b), ["1"]); A.equal(OW.tidy(G, SPT.same), false);
+  A.equal(OW.whole([{ i: 0, n: 2, h: "a" }, { i: 1, n: 2, h: "b" }]), null); A.equal(OW.whole([{ i: 1, n: 2, h: "a" }, { i: 0, n: 2, h: "a" }, { i: 2, n: 3, h: "alt" }]).L.length, 2);
+});
 test("Tags: Stichwörter lernen", () => {
   const T = [{ id: "s", w: "zeugnis" }, { id: "f", w: "" }, { id: "k", w: "", t: ["Chorprobe Alt", "Chorprobe Sopran"] }], X = (t, g, o) => ({ t, g, o }), go = (E, tags) => TGT.learn(E, tags || T, ["Robin Muster"]);
   A.deepEqual(TGT.words("Elternabend 5b: AG mit Robin, am"), ["elternabend", "ag", "robin"]); A.equal(TGT.place("Turnhalle Nord, Weg 1"), "@turnhalle nord"); A.equal(TGT.place("https://zoom.example/j/1"), "");
@@ -456,4 +489,71 @@ test("To-dos in Google Kalender: anlegen, ändern, abhaken, löschen, ohne Doppe
   const old = TGT.gid(td.id, td.gc.n); td.due = null; run(W); A.equal(L1(W).length, 0); td.due = "2027-02-01"; run(W); A.equal(L1(W).length, 1); A.notEqual(TGT.gid(td.id, td.gc.n), old); // Google nimmt gelöschte Kennungen nicht wieder an
   A.equal(TGT.mirror({ id: "a1", title: "x", due: "2027-01-01", done: true }, P, "", true), null); A.match(TGT.gid("Zufall_ä-1", 3), /^famtd3v[a-v0-9]{8,64}$/);
   A.ok(TGT.own({ id: "famtd0v123", t: "x" })); A.ok(TGT.own({ t: "☐ Paket" })); A.ok(!TGT.own({ id: "abc", t: "☐ Paket" }));
+});
+
+const SPR = require("../sprache.js");
+test("Sprachknopf: Zahlwörter und Uhrzeiten", () => {
+  A.deepEqual(["dreißig", "einundzwanzig", "dreihundertfünfundzwanzig", "tausendzweihundert", "zwei", "Schule", "Hund", "Wunder"].map(SPR.word), [30, 21, 325, 1200, 2, null, null, null]);
+  const o = { today: "2026-12-25" }, t = s => { const w = SPR.when(s, o); return [w.d || "", w.t1 || "", w.t2 || "", w.rest]; };
+  A.deepEqual(t("Arzt am Dienstag um halb vier"), ["2026-12-29", "15:30", "", "Arzt"]); A.deepEqual(t("Elternabend am dritten Februar von 19 bis 21 Uhr"), ["2027-02-03", "19:00", "21:00", "Elternabend"]); A.deepEqual(t("Kurs am ersten März 8.30 Uhr"), ["2027-03-01", "08:30", "", "Kurs"]);
+  A.deepEqual(t("Bus viertel vor acht morgen früh"), ["2026-12-26", "07:45", "", "Bus"]); A.deepEqual(t("Chor morgen Abend um acht"), ["2026-12-26", "20:00", "", "Chor"]); A.deepEqual(t("Flug 31.12. 6:15 Uhr"), ["2026-12-31", "06:15", "", "Flug"]); A.deepEqual(t("Drei Fragezeichen Kino in zwei Wochen"), ["2027-01-08", "", "", "Drei Fragezeichen Kino"]);
+  A.equal(SPR.when("x 31.2.", o).bad, true); A.equal(SPR.when("Montag", { today: "2026-12-25", past: true }).d, "2026-12-21"); A.equal(SPR.when("Freitag", { today: "2026-12-25", past: true }).d, "2026-12-25");
+});
+test("Sprachknopf: vom Satz zum Entwurf", () => {
+  const o = { today: "2026-12-25", now: "10:00", me: "p1", persons: [{ id: "p1", name: "Robin" }, { id: "p2", name: "Aylin", also: ["Eileen"] }], money: [{ t: "Tusche", tx: "Sonstiges", cat: "Freizeit", d: "2026-01-01", c: 1 }], plants: [{ id: "m", n: "Monstera" }], places: [{ id: "s", n: "Schule Nord", kind: "erste" }] }, r = (s, a) => SPR.read(s, Object.assign({ area: a }, o));
+  A.deepEqual(r("Steuer"), { k: "steuer", text: "", empty: true });
+  for (const s of ["Steuer Ausgabe Aylin 30€ Schule Zeichenmaterial", "Steuer, Ausgabe Ailin dreißig Euro Schule Zeichenmaterial.", "Steuer Ausgabe Eileen 30 Euro Schule Zeichenmaterial"]) { const x = r(s); A.deepEqual([x.k, x.who, x.c, x.t, x.tx, x.d, x.in, x.warn.length], ["steuer", "p2", 3000, "Schule Zeichenmaterial", "Arbeitsmittel", "2026-12-25", false, 1]); }
+  A.deepEqual((x => [x.k, x.who, x.c])(r("Ausgabe Aylin 30 Euro Papier", "steuer")), ["steuer", "p2", 3000]); A.deepEqual((x => [x.tx, x.cat, x.warn.length])(r("Steuer Tusche 5 Euro")), ["Sonstiges", "Freizeit", 0]); A.equal(r("Steuer gemeinsam Handwerker 80 Euro").who, null); A.equal(r("Steuer Papier 80 Euro").who, undefined);
+  A.deepEqual((x => [x.c, x.d, x.txp, x.bl, x.tx])(r("Steuer Fortbildung 120 Euro 50 vorgestern 50 Prozent mit Beleg")), [12050, "2026-12-23", 50, "ja", "Fortbildung"]); A.match(r("Steuer Papier").warn[0], /Betrag/); A.equal(r("Einnahme 1.200 € Gehalt").in, true); A.equal(r("Rewe 45,30 €").k, "ausgabe");
+  A.deepEqual((x => [x.k, x.who, x.t])(r("Termin Aylin Friseur morgen 15 Uhr 30")), ["termin", "p2", "Friseur"]); A.equal(r("Termin Geburtstag von Aylin am 3. Januar").t, "Geburtstag von Aylin"); A.equal(r("Todo Steuer machen").t, "Steuer machen"); A.deepEqual((x => [x.t, x.rep.wd[0], x.t1])(r("Erinnere mich an Müll jeden Montag um 19 Uhr")), ["Müll", 0, "19:00"]);
+  A.deepEqual(r("Einkauf zwei Liter Milch Brot und eine Packung Butter").items, ["2 l Milch", "Brot", "1 Packung Butter"]); A.deepEqual(r("rote Linsen auf die Einkaufsliste").items, ["rote Linsen"]); A.deepEqual((x => [x.place.id, x.t1, x.t2, x.t])(r("Arbeitszeit heute von 8 bis 4 Schule Nord Korrekturen")), ["s", "08:00", "16:00", "Korrekturen"]);
+  A.deepEqual(r("die Monstera gegossen").ids, ["m"]); A.equal(r("Schönes Wetter").k, ""); A.equal(SPR.near("robin", "aylin"), false);
+});
+
+const BONT = require("../bons.js"), BEL = require("../beleg.js");
+test("Digitale Bons: Bildschirmfotos zusammensetzen und trennen", () => {
+  const W = ["Milch", "Butter", "Gouda", "Tomaten", "Haferflocken", "Joghurt", "Spaghetti", "Zwiebeln", "Vollkornbrot", "Schokolade", "Kaffee", "Paprika"], it = W.map((n, i) => `${n} 1,${10 + i} A`), sum = W.reduce((a, _, i) => a + 110 + i, 0), eu = (sum / 100).toFixed(2).replace(".", ",");
+  const top = ["18:42 87%", "Kassenbon", "LIDL", "Musterstrasse 12", "12345 Musterstadt", "EUR"], end = [`zu zahlen ${eu}`, `Karte ${eu}`, "MWST% MWST + Netto = Brutto", "1234 567890/12 03.12.26 18:42"], bar = ["18:42 87%", "Kassenbon"];
+  const a = top.concat(it.slice(0, 7), ["Start Angebote Coupons"]).join("\n"), b = bar.concat(it.slice(4).map(l => l.replace("Joghurt", "Joghurf")), end).join("\n"), other = top.concat(it.slice(0, 2), ["zu zahlen 2,21", "1234 567890/13 05.12.26 09:10"]).join("\n");
+  const G = BONT.group([a, b, other, top.concat(it.slice(0, 3), ["zu zahlen 3,33", "06.12.26"]).join("\n")], "2026-12-25"); A.deepEqual(G.map(g => g.length), [2, 1, 1]);
+  const r = BEL.parse(BONT.whole(G[0]), "2026-12-25"); A.deepEqual([r.store, r.date, r.total, r.items.length, r.items.reduce((x, y) => x + y.c, 0)], ["Lidl", "2026-12-03", sum, 12, sum]);
+  A.deepEqual(BONT.group([top.concat(it.slice(0, 5)).join("\n"), it.slice(5).concat(end).join("\n")], "2026-12-25").map(g => g.length), [2]); // ohne Überlappung
+});
+test("Digitale Bons: vorhandenen Ausgaben zuordnen, nichts doppelt", () => {
+  const m = [{ id: "a", d: "2026-12-03", c: 500, t: "Lidl" }, { id: "b", d: "2026-12-03", c: 900, t: "Lidl", pos: [{ n: "Käse", c: 900 }] }], r = (c, n) => ({ store: "Lidl", date: "2026-12-03", total: c, items: [{ n, c }] });
+  const X = BONT.assign([r(500, "Brot"), r(500, "Brot"), r(900, "Käse"), r(123, "Milch")], m); A.deepEqual(X.map(x => [x.id, x.full]), [["a", false], ["", false], ["b", true], ["", false]]);
+  A.equal(BEL.join([{ n: "Käse", c: 900 }], [{ n: "Käse", c: 900 }, { n: "Brot", c: 200 }]).length, 2);
+  A.equal(BONT.plain("<style>x</style><table><tr><td>Milch</td><td>1,19&nbsp;&euro;</td></tr></table>").trim(), "Milch  1,19 €"); A.equal(BONT.lines([{ s: "1,19", x: 200, y: 50, w: 20 }, { s: "Milch", x: 10, y: 51, w: 30 }, { s: "LIDL", x: 90, y: 80, w: 30 }]), "LIDL\nMilch   1,19");
+});
+
+test("Version: überall dieselbe Nummer, Vergleich und Erkennen", () => {
+  const { VERSION, VER } = require("../version.js"), fs = require("fs"), f = p => fs.readFileSync(require("path").join(__dirname, "..", p), "utf8");
+  A.ok(f("sw.js").includes(`"familie-${VERSION.n}"`), "sw.js"); A.ok(f("android/src/de/didi/familie/Scans.java").includes("FamilienApp/" + VERSION.n + " "), "Scans.java"); A.deepEqual(VER.parse(f("version.js")), VERSION);
+  A.deepEqual([["1.10", "1.9"], ["1.27", "1.27"], ["1.27", "1.28"], ["2.0", "1.99"], ["1.27.1", "1.27"]].map(x => VER.newer(...x)), [true, false, false, true, true]); A.equal(VER.parse("<html>"), null);
+  const own = [...f("index.html").matchAll(/src="([^"]+\.js)\?v=([\d.]+)"/g)].map(m => { A.equal(m[2], VERSION.n); return m[1]; }); A.ok(own.length > 30); A.ok(f("index.html").includes(`style.css?v=${VERSION.n}"`)); own.forEach(x => { A.ok(f("sw.js").includes(`"${x}"`), "sw.js: " + x); if (!x.startsWith("../")) A.ok(f("android/build.sh").includes(x), "build.sh: " + x); });
+});
+
+const FPL = require("../fahrplan.js");
+test("Fahrplan: Feiertage, Ferien und Regeln", () => {
+  A.deepEqual([2024, 2026, 2027, 2038].map(FPL.easter), ["2024-03-31", "2026-04-05", "2027-03-28", "2038-04-25"]); A.deepEqual(["2027-05-27", "2027-05-06", "2027-05-17", "2027-03-26", "2027-11-01", "2027-06-01"].map(d => FPL.feast(d, true)), ["Fronleichnam", "Christi Himmelfahrt", "Pfingstmontag", "Karfreitag", "Allerheiligen", ""]); A.equal(FPL.feast("2027-05-27"), "");
+  A.deepEqual(["2026-12-31", "2027-01-03", "2027-01-04", "2024-12-30", "2020-12-31"].map(FPL.kw), [53, 53, 1, 1, 53]);
+  const wp = { orte: [{ id: "a", n: "Schule Nord", kind: "erste", km: 14 }, { id: "b", n: "Schule Süd", kind: "aus", auto: true }], legs: { "a|b": 6, "b|h": 11 }, rules: [{ id: "r", wd: [0, 2], from: "2027-01-01", to: "2027-06-30", st: [{ p: "a", a: "08:00", b: "11:00" }, { p: "b", a: "12:00", b: "15:00" }] }, { id: "q", wd: [4], every: 1, from: "2027-01-01", st: [{ p: "b", a: "08:00", b: "10:00" }] }], free: [["2027-01-18", "2027-01-20", "Krank"]], skip: ["2027-01-25"] };
+  const n = d => FPL.plan(wp, d).map(s => s.p.id).join(""); A.deepEqual(["2027-01-06", "2027-01-11", "2027-01-12", "2027-01-18", "2027-03-29", "2027-07-05", "2027-01-15", "2027-01-22"].map(n), ["", "ab", "", "", "", "", "b", ""]); A.equal(FPL.off(wp, "2027-01-18"), "Krank"); A.equal(FPL.plan(Object.assign({}, wp, { hol: "" }), "2027-01-06").length, 2); A.equal(FPL.off(Object.assign({}, wp, { hol: "F" }), "2027-01-05"), "");
+  const o = { today: "2027-01-27", now: "14:00", work: [{ d: "2027-01-11", kind: "erste", ort: "schule nord" }, { d: "2027-01-13", kind: "aus", ort: "Museum" }, { d: "2027-01-15", kind: "home", ort: "Zu Hause" }] };
+  A.deepEqual(FPL.pending(wp, o).map(x => [x.d, x.st.map(s => s.have)]), [["2027-01-11", [true, false]], ["2027-01-15", [false]]]); A.equal(FPL.pending(wp, Object.assign({}, o, { now: "15:01" })).pop().d, "2027-01-27");
+});
+test("Fahrplan: Wege nach Reihenfolge und halbe Entfernungspauschale", () => {
+  const a = { id: "a", n: "Nord", kind: "erste", km: 14 }, b = { id: "b", n: "Süd", kind: "aus", auto: true }, c = { id: "c", n: "West", kind: "aus", km: 30 }, h = { id: "z", n: "Zu Hause", kind: "home" }, wp = { orte: [a, b, c, h], legs: { "a|b": 6, "b|h": 11 } }, t = (...S) => FPL.tour(wp, S).map(r => [r.km, r.way, r.miss]);
+  A.deepEqual(t(a, b), [[14, 1, false], [17, 0, false]]); A.deepEqual(t(b, a), [[17, 0, false], [14, 1, false]]); A.deepEqual(t(a, b, a), [[14, 2, false], [12, 0, false], [14, 2, false]]); A.deepEqual(t(b, a, b), [[17, 0, false], [14, 0, false], [17, 0, false]]); A.deepEqual(t(b), [[22, 0, false]]); A.deepEqual(t(a, h, b), [[14, 2, false], [null, 0, false], [22, 0, false]]);
+  A.deepEqual(t(c), [[30, 0, false]]); A.deepEqual(t(a, c).map(x => x[2]), [false, true]);
+  const S = FPL.tour(wp, [a, b]).map((r, i) => Object.assign({ a: ["08:00", "12:00"][i], b: ["11:00", "17:00"][i] }, r)), W = S.map(s => FPL.entry(s, "2027-01-11", "p", S)); A.deepEqual(W.map(w => [w.kind, w.km, w.way, w.auto, w.h8]), [["erste", 14, 1, false, undefined], ["aus", 17, undefined, true, false]]);
+  const y = L.workYear(W, 2027); A.deepEqual([y.ersteC, y.kmC, y.one, y.noKm], [266, 510, 1, 0]); A.equal(FPL.entry(Object.assign({ a: "08:00", b: "17:00" }, FPL.tour(wp, [b])[0]), "2027-01-11", "p").h8, true);
+  A.equal(L.workYear([{ d: "2027-01-11", kind: "erste", ort: "X", a: "08:00", b: "09:00", km: 10, way: 0 }], 2027).ersteC, 0); A.equal(L.workYear([{ d: "2027-01-11", kind: "erste", ort: "X", a: "08:00", b: "09:00", km: 10, way: 1 }, { d: "2027-01-11", kind: "erste", ort: "Y", a: "10:00", b: "11:00", km: 20, way: 1 }], 2027).ersteC, 570);
+  const m = [{ id: 1, d: "2027-01-11", kind: "erste", ort: "Nord", a: "08:00", b: "11:00", km: 14 }, { id: 2, d: "2027-01-11", kind: "aus", ort: "Süd", a: "12:00", b: "15:00", km: 22 }]; A.deepEqual(FPL.ways(wp, m, "2027-01-01")[0].set.map(s => [s.w.id, s.way, s.km]), [[1, 1, 14], [2, undefined, 17]]); A.equal(FPL.ways(wp, m.map(w => Object.assign({ tk: 1 }, w)), "2027-01-01").length, 0);
+});
+test("Fahrplan: Standort und Ausflüge", () => {
+  const p = { id: "a", kind: "erste" }, at = h => new Date("2027-01-11T" + h).getTime(), M = (...x) => x.map(z => Object.assign({ at: at(z[0]), acc: 20 }, z[1])), th = (m, v) => FPL.there(p, "2027-01-11", "08:00", "11:00", m, v);
+  A.equal(th([]), null); A.equal(th(M(["08:20", { x: 1 }], ["08:40", { x: 1 }])), null); A.equal(th(M(["08:20", { lat: 1, lon: 1 }])), null); A.equal(th(M(["08:20", { lat: 1, lon: 1 }], ["08:40", { p: "b" }])), false); A.equal(th(M(["08:20", { lat: 1, lon: 1 }], ["08:40", { lat: 1, lon: 1 }], ["09:00", { p: "a" }])), true); A.equal(th(M(["08:20", { p: "b" }], ["08:40", { p: "b" }]), [{ p: "a", from: at("09:00"), to: at("10:00") }]), true); A.equal(th(M(["08:20", { acc: 900, lat: 1, lon: 1 }], ["08:40", { acc: 900, lat: 1, lon: 1 }])), null);
+  A.equal(FPL.stays(M(["08:20", { lat: 51, lon: 7 }], ["08:40", { lat: 51.0005, lon: 7 }], ["09:00", { lat: 51.0004, lon: 7 }], ["09:20", { p: "a" }], ["09:40", { lat: 51.2, lon: 7 }])).length, 1); A.equal(FPL.stays(M(["08:20", { lat: 51, lon: 7 }], ["08:40", { lat: 51.1, lon: 7 }])).length, 0);
+  const O = [{ n: "Schule Nord", kind: "erste" }]; A.deepEqual([{ t: "Ausflug Klasse 6" }, { t: "Konferenz" }, { t: "Konferenz", loc: "Rathaus" }, { t: "Wandertag", loc: "Schule Nord, Weg 1" }, { t: "Elternabend", loc: "https://x.example" }, { t: "Museumsbesuch" }].map(e => FPL.trip(e, O)), [true, false, true, false, false, true]);
 });

@@ -105,8 +105,9 @@ function todoAts(x) {
 }
 
 // ---------------------------------------------------------------- Seite
-function remSheet(r) {
-  const x = r || { rm: 1, t: "", d: today(), h: String(Math.min(23, new Date().getHours() + 1)).padStart(2, "0") + ":00", who: S.me }, p = x.rep, mode = !p ? (x.more || []).length ? "list" : "" : p.u === "w" && p.n === 1 ? "w" : p.u !== "w" && p.n === 1 ? p.u : "n", wd = p && p.wd || [L.wday(x.d)]; let more = (x.more || []).slice();
+/** pre: Vorgaben für eine neue Erinnerung */
+function remSheet(r, pre) {
+  const x = r || Object.assign({ rm: 1, t: "", d: today(), h: String(Math.min(23, new Date().getHours() + 1)).padStart(2, "0") + ":00", who: S.me }, pre), p = x.rep, mode = !p ? (x.more || []).length ? "list" : "" : p.u === "w" && p.n === 1 ? "w" : p.u !== "w" && p.n === 1 ? p.u : "n", wd = p && p.wd || [L.wday(x.d)]; let more = (x.more || []).slice();
   form(r ? "Erinnerung ändern" : "Neue Erinnerung", `<label class="f">Woran<input type="text" name="t" id="rt" required maxlength="200" autocomplete="off" value="${esc(x.t)}"></label>
     <div class="two"><label class="f">Tag<input type="date" name="d" required value="${esc(x.d)}"></label><label class="f">Uhrzeit<input type="time" name="h" required value="${esc(x.h)}"></label></div>
     <label class="f">Wiederholen<select name="mode">${opts([["", "Einmal"], ["d", "Täglich"], ["w", "Wöchentlich, an bestimmten Tagen"], ["m", "Jeden Monat"], ["y", "Jedes Jahr"], ["n", "In eigenem Abstand"], ["list", "An einzelnen Tagen"]], mode)}</select></label>
@@ -121,7 +122,7 @@ function remSheet(r) {
     }, r ? () => del(r.id) : null);
   const F = $("ff").elements, days = () => { $("r4").innerHTML = more.sort().map(k => `<button type="button" class="chip" data-off="${k}" aria-label="${esc(L.wdm(k))} entfernen">${esc(L.wdm(k))} ×</button>`).join(""); $("r4").querySelectorAll("[data-off]").forEach(b => { b.onclick = () => { more = more.filter(k => k !== b.dataset.off); days(); }; }); };
   const up = () => { const m = F.mode.value; [["r1", m === "w"], ["r2", m === "n"], ["r3", m === "list"], ["r6", m && m !== "list"]].forEach(a => $(a[0]).classList.toggle("hidden", !a[1])); };
-  let own = !!r; $("r1").querySelectorAll("button").forEach(b => { b.onclick = () => { own = true; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); }; });
+  let own = !!r || !!pre; $("r1").querySelectorAll("button").forEach(b => { b.onclick = () => { own = true; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); }; });
   F.d.onchange = () => { if (!own && F.d.value) $("r1").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.wd === L.wday(F.d.value))); };
   $("r5").onchange = () => { const k = $("r5").value; if (k && !more.includes(k)) more.push(k); $("r5").value = ""; days(); }; F.mode.onchange = up; up(); days(); if (!r) $("rt").focus();
 }

@@ -45,7 +45,7 @@ function followPeople() {
   if (S.conn && S.me && !person(S.me) && persons().length) { S.me = null; save(); }
 }
 /** Dieses Gerät gehört ab jetzt der anderen Person */
-function useAs(id) { const was = S.me; if (id === was) return; S.me = id; save(); if (window.HEALTH) HEALTH.moved(was); render(); toast("Dieses Gerät benutzt jetzt " + pname(id)); }
+function useAs(id) { const was = S.me; if (id === was) return; if (window.OWN) OWN.quit(); S.me = id; save(); if (window.HEALTH) HEALTH.moved(was); render(); toast("Dieses Gerät benutzt jetzt " + pname(id)); }
 
 function whoSheet() {
   const A = adults(), me = person(S.me), pre = s => L.fold(s).slice(0, 2); // gleicher Wortanfang ist nur ein Vorschlag, entschieden wird im Fenster

@@ -6,7 +6,7 @@ window.HEALTH = (function () {
   const EMPTYH = { cyc: null, steps: {}, share: { cyc: "none", sleep: false, steps: false }, alarm: { time: "06:30", on: true, win: 30, snore: true }, stats: {} };
   let G = JSON.parse(JSON.stringify(EMPTYH)), OPEN = {}, sel = new Set(), cv = null;
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer beginnen */ }
-  const keep = () => { if (DEMO) return true; try { localStorage.setItem(KEY, JSON.stringify(G)); return true; } catch (e) { toast("Der Speicher ist voll"); return false; } };
+  const keep = () => { if (DEMO) return true; if (window.OWN) OWN.touch(); try { localStorage.setItem(KEY, JSON.stringify(G)); return true; } catch (e) { toast("Der Speicher ist voll"); return false; } };
   // Sport und Strecken kamen später dazu: Wer vorher für die ganze Familie freigegeben hat, soll sie nicht ungefragt mit freigeben
   if (!G.shv) { G.shv = 1; const c = G.share.save; if (c && c.who === "all") c.off = [...new Set((c.off || []).concat("sport", "wege"))]; }
   const KIND = { per: "Periode", perp: "Periode (erwartet)", fol: "Follikelphase", fer: "Fruchtbare Tage", ovu: "Eisprung", lut: "Lutealphase", pms: "Tage vor der Periode" };
@@ -28,7 +28,7 @@ window.HEALTH = (function () {
   /** Freigaben der anderen entschlüsseln */
   async function open() {
     if (DEMO || !S.conn) return; let neu = false; const ids = {};
-    for (const s of all("share")) { if (s.who === S.me || s.kind === "save") continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
+    for (const s of all("share")) { if (s.who === S.me || s.kind === "save" || s.kind === "own") continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
     Object.keys(OPEN).forEach(k => { if (!ids[k]) { delete OPEN[k]; neu = true; } });
     if (neu) render();
   }
@@ -86,7 +86,7 @@ window.HEALTH = (function () {
   const releases = () => { const by = {}; all("share").filter(s => s.kind === "save" && person(s.who)).forEach(s => { const k = s.who + s.dev, o = by[k] = by[k] || { who: s.who, dev: s.dev, all: !!s.all, at: 0, mine: s.dev === G.dev }; o.at = Math.max(o.at, s.at || 0); }); return Object.values(by).sort((a, b) => b.at - a.at); };
   const dropRelease = dev => putMany(all("share").filter(s => s.kind === "save" && s.dev === dev && s.who === S.me).map(s => ({ id: s.id, del: true })));
   const hasOwn = () => Object.keys(bundle()).length > 0;
-  let shT; const later = () => { clearTimeout(shT); shT = setTimeout(publishAll, 1200); };
+  let shT; const later = () => { clearTimeout(shT); shT = setTimeout(publishAll, 1200); if (window.OWN) OWN.soon(); };
 
   // ---------------------------------------------------------------- Zyklus
   const result = c => c ? M.compute({ setup: c.setup, pd: c.pd, lh: c.lh }, M.today()) : null;
@@ -211,7 +211,7 @@ window.HEALTH = (function () {
     a.push('<button class="btn" data-day>Tag eintragen</button>'); const Q = NACHT.ask(); return NATIVE || DEMO || a.length > 1 || Q || Object.keys(G.days || {}).length ? `${sec("schritte", "Du")}<div class="row" style="margin-top:0">${a.join("")}</div>${Q}` : "";
   }
   window.__onNative = (what, d) => {
-    if (what === "speech") return SPEAK.native(d);
+    if (what === "speech") return SPEAK.native(d); if (what === "voice") return VOICE.native(d || {});
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; Object.keys(d.days || {}).forEach(k => { G.steps[k] = Math.max(G.steps[k] || 0, d.days[k]); }); keep(); later(); if (d.msg) toast(d.msg, 5000); render(); }
     if (what === "hc") { SPORT.hc(d || {}); return; }
     if (what === "clips") { BACKUP.clipsDone(d); return; }

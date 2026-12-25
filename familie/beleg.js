@@ -22,6 +22,7 @@
     return D[0] || null;
   }
   function shop(lines) {
+    if (/\blidl\s?plus\b|\blidl\b/i.test(lines.join(" "))) return "Lidl"; lines = lines.filter(l => !/mwst|brutto/i.test(l)); // die Steuertabelle nennt „Netto“
     const flat = z => z.replace(/ä/gi, "a").replace(/ö/gi, "o").replace(/ü/gi, "u"), s = flat(lines.slice(0, 12).join(" ") + " " + lines.slice(-6).join(" ")), k = SHOPS.find(x => new RegExp("(^|[^a-zäöüß])" + flat(x).replace(" ", "\\s?") + "([^a-zäöüß]|$)", "i").test(s)); if (k) return k;
     const l = lines.slice(0, 6).find(x => words(x).length >= 4 && !prices(x).length && !/\d{5}|str\.|stra(ß|ss)e|\b(tel|uid|rechnung|quittung|beleg|kassenbon|willkommen)\b/i.test(x)); return l ? tidy(l).slice(0, 40) : "";
   }
@@ -73,6 +74,12 @@
   function category(items, store) { const S = {}; items.filter(x => x.take && x.c > 0).forEach(x => { const k = L.taxOf(x.n) || (/\bbuch\b|buecher|bücher|isbn/i.test(x.n) ? "Fachliteratur" : ""); if (k) S[k] = (S[k] || 0) + x.c; }); const k = Object.keys(S).sort((a, b) => S[b] - S[a])[0]; return k || (/thalia|hugendubel|mayersche|osiander|buchhandlung/i.test(store) ? "Fachliteratur" : L.taxOf(store) || "Arbeitsmittel"); }
   /** kurzer Text für die Liste, zum Beispiel "Staples: Toner HP 305, Kopierpapier" */
   function label(items, store) { const T = items.filter(x => x.take && x.n && !(x.c < 0)).sort((a, b) => (b.c || 0) - (a.c || 0)), n = T.slice(0, 2).map(x => x.n).join(", ") + (T.length > 2 ? " und mehr" : ""); return ([store, n].filter(Boolean).join(": ") || "Kassenbon").slice(0, 120); }
-  const api = { parse, answer, split, category, label };
+  /** Zu welcher vorhandenen Ausgabe passt der Bon? → [{ m, sure }], beste zuerst. sure: gleicher Betrag, am selben Tag oder wenige Tage später gebucht */
+  function match(list, c, d, store) {
+    const s = L.fold(store); return (list || []).filter(m => !m.in && !m.goal && m.c > 0).map(m => { const n = L.diff(d, m.d), same = m.c === c, sure = same && n >= -1 && n <= 5, shop = s.length > 1 && (" " + L.fold(m.t) + " ").includes(" " + s + " "), a = Math.abs(n), near = c && Math.abs(m.c - c) <= Math.max(100, c * .05); return { m, sure, s: sure ? a : same && a <= 31 ? 100 + a : shop && a <= 7 ? 200 + a : near && a <= 3 ? 300 + a : -1 }; }).filter(x => x.s >= 0).sort((a, b) => a.s - b.s).slice(0, 8).map(x => ({ m: x.m, sure: x.sure }));
+  }
+  /** Posten ergänzen; was mit Name und Preis schon dasteht, kommt nicht noch einmal dazu */
+  function join(old, add1) { const K = x => L.fold(x.n) + "|" + (x.c == null ? "" : x.c), n = {}; (old || []).forEach(x => { n[K(x)] = (n[K(x)] || 0) + 1; }); return (old || []).concat((add1 || []).filter(x => { if (n[K(x)]) { n[K(x)]--; return false; } return true; })); }
+  const api = { parse, answer, split, category, label, match, join };
   if (typeof module === "object" && module.exports) module.exports = api; else root.BELEG = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

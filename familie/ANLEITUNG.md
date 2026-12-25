@@ -2,6 +2,14 @@
 
 Reihenfolge: erst Google (einmal, am Computer), dann dein Xiaomi, dann das zweite Handy. Claude und die Schlafmessung kannst du später dazunehmen.
 
+## Welche Version läuft?
+
+Oben rechts steht auf jeder Seite die Version, zum Beispiel **Version 1.27**. Gibt es eine neuere, erscheint darunter ein farbiger Hinweis.
+
+- **Im Browser:** Tippe auf **Jetzt laden**. Eure Einträge bleiben erhalten.
+- **Android:** Installiere die neue `Familie.apk` über die vorhandene App. Lösch die alte vorher nicht.
+- **iPhone-App:** Sie zeigt ihre Version, einen Hinweis auf neuere gibt es dort nicht.
+
 ## Wegweiser: Farben und Symbole
 
 Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).
@@ -122,6 +130,21 @@ Sind durch verschiedene Namen zu viele Personen entstanden, erscheint auf **Heut
 
 Unter **Steuer** wählst du oben, ob du alles, eine Person oder nur Gemeinsames sehen möchtest. Beim Kassenbon steht dabei, für wen er zählt.
 
+### Private Angaben auf allen eigenen Geräten
+
+Schlaf, Schritte, Sport, Gewicht, Tagesprotokoll, Rauchfrei, Reaktionstest und private Jubiläen liegen zunächst nur auf dem Gerät, auf dem du sie einträgst. So siehst du sie überall, auch bei ausgeschaltetem PC:
+
+1. Fang mit dem Gerät an, auf dem das meiste liegt: **Mehr**, **Meine Geräte**, **Einschalten**.
+2. Wähle auf dem nächsten Gerät dich als Person und tippe dort auf **Mehr**, **Meine Geräte**, **Dieses Gerät dazunehmen**. Es zeigt eine Zahl.
+3. Dieselbe Zahl erscheint auf dem ersten Gerät. Tippe dort auf **Dieselbe Zahl, freigeben**.
+
+Kamera und Tastatur brauchst du dafür nicht. Übertragen wird verschlüsselt über eure Google-Tabelle. Den Schlüssel haben nur deine Geräte, die andere Person und Google können nichts davon lesen. Jede Person schaltet das für sich ein. Ein neues Code.gs ist nicht nötig.
+
+- Hast du auf zwei Geräten dieselbe Datei importiert, steht trotzdem alles nur einmal da. **Rückgängig** wirkt auf allen Geräten.
+- Änderst du etwas auf zwei Geräten, gilt die neuere Angabe. Was du löschst, verschwindet überall. Löschst du auf dem Tablet eine Nacht, die das Handy gemessen hat, bleiben ihre Tonaufnahmen auf dem Handy liegen.
+- **Sportstrecken** mit genauem Standort und **Zyklus** sind nur dabei, wenn du sie anhakst. Hake sie dann auf jedem Gerät an. Tonaufnahmen werden nicht übertragen.
+- Geht ein Gerät verloren: auf einem anderen **Auf allen Geräten** beenden und neu einschalten. Auf dem verlorenen Gerät kommt dann nichts Neues mehr an. Was schon darauf ist, bleibt dort. Erneuere dann auch den Familiencode.
+
 ## 4. Felder in den Kalender ziehen
 
 Über dem Monat stehen Felder wie „Einkaufen“, „Arzt“ oder „Freunde“. Zieh eins mit dem Finger auf einen Tag, dann öffnet sich die Maske schon ausgefüllt. Die App nimmt übliche Uhrzeit, Dauer, Ort und Kalender aus euren früheren Terminen und weicht aus, wenn dort schon etwas steht. Am unteren Rand rollt die Seite mit, und über den Pfeilen neben dem Monat wechselt sie den Monat. Du kannst auch erst das Feld und dann den Tag antippen.
@@ -144,7 +167,9 @@ Ein Tag ist ein Etikett für Termine und To-dos, zum Beispiel „Arbeit“ in Gr
 
 **Mehrere Tags:** Der oberste in der Liste bestimmt die Farbe. Mit dem Pfeil änderst du die Reihenfolge. Im Termin oder To-do kannst du Tags ändern und eine eigene Farbe wählen, die dann vorgeht. Bei Serien gilt das für alle Termine der Serie.
 
-**Ein- und Ausblenden:** Tippe über dem Monat auf einen Tag. Hat ein Termin mehrere Tags, verschwindet er, sobald einer davon ausgeblendet ist. Die Auswahl gilt nur auf diesem Gerät und nur im Kalender. „Heute“, Überblick und Erinnerungen bleiben vollständig.
+**Nur einen Tag ansehen:** Tippe über dem Monat auf **Alle Tags ausblenden** und dann auf den einen Tag. Du siehst alles, was ihn trägt, auch wenn ein Termin noch andere Tags hat. **Alle Tags einblenden** holt alles zurück. Der Knopf **To-dos** bleibt dabei, wie er ist.
+
+**Einzeln ein- und ausblenden:** Tippe über dem Monat auf einen Tag. Hat ein Termin mehrere Tags, verschwindet er, sobald einer davon ausgeblendet ist. Die Auswahl gilt nur auf diesem Gerät und nur im Kalender. „Heute“, Überblick und Erinnerungen bleiben vollständig.
 
 Tags und Farben gelten in der App auf allen euren Geräten. Google Kalender zeigt sie nicht.
 
@@ -191,9 +216,32 @@ Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen 
 
 **Du, die andere Person oder gemeinsam:** Bei jeder Ausgabe, jedem festen Posten, Budget und Sparziel wählst du, wem es gehört. Oben filterst du danach. Ein gemeinsames Budget zählt alle Ausgaben des Bereichs, ein persönliches nur die der Person. **Gemeinsam** teilt nichts auf: Bei der Steuer steht eine gemeinsame Ausgabe für sich, wer sie ansetzt, entscheidet ihr. Alte Einträge bleiben, wie sie sind, und lassen sich ändern.
 
+### Posten nachtragen
+
+Zu jeder Ausgabe kannst du später einzelne Posten ergänzen, auch zu importierten. Tippe auf die Ausgabe und dann auf **Posten und Kassenbon**. Dort schreibst du Posten von Hand dazu oder tippst auf **Kassenbon scannen**. Der Betrag der Ausgabe bleibt, wie er ist. Steht auf dem Bon ein anderer, sagt die App es, und du übernimmst ihn mit **Betrag vom Bon nehmen**.
+
+### Digitale Kassenbons
+
+Unter **Mehr**, **Kassenbons** liest die App bis zu 100 Dateien auf einmal: Bildschirmfotos, PDF, Bilder, Text und gespeicherte Mails (.eml).
+
+**Aus Lidl Plus:**
+
+1. Öffne in Lidl Plus den Kassenbon und mach ein Bildschirmfoto. Ist er länger als der Bildschirm, mach mehrere und lass jedes Mal zwei oder drei Zeilen vom vorigen Bild stehen. Kann dein Handy lange Bildschirmfotos, reicht eines.
+2. Wiederhole das für alle Bons, der Reihe nach.
+3. Tippe in der Familien-App auf **Dateien wählen** und nimm alle Bilder zusammen. Auf Android kannst du sie auch in der Galerie markieren, auf **Teilen** tippen und **Familie** wählen.
+
+Die App setzt zusammengehörende Bilder zu einem Bon zusammen und sucht zu jedem Bon die passende Ausgabe. Du prüfst die Liste:
+
+- **Gibt es die Ausgabe schon,** kommen nur die Posten dazu. Der Betrag zählt nicht doppelt.
+- **Gibt es sie nicht,** trägt die App den Bon als neue Ausgabe ein.
+- **Falsch zusammengesetzt?** Dafür gibt es **Bilder trennen** und **Gehört zum Bon darüber**.
+- Ergeben die Posten nicht die Summe, steht es dabei. Dann fehlt meist ein Bild, oder ein Preis ist falsch gelesen.
+
+Gespeichert wird erst, wenn du auf **übernehmen** tippst. Das lässt sich direkt danach zurücknehmen. Die Bilder selbst speichert die App nicht.
+
 ### Scannen und fotografieren
 
-Der Knopf **Scannen** steht oben auf jeder Seite, auf schmalen Handys nur als Kamera, und als Erstes unter **Mehr**. Dort wählst du, wohin es geht: Kassenbon für die Steuer (Abschnitt 8), Kassenbon vom Einkauf und Produkte für die Speisekammer (Abschnitt 7) oder Sachen fürs Inventar (Abschnitt 9).
+Der Knopf **Scannen** steht oben auf jeder Seite, auf schmalen Handys nur als Kamera, und als Erstes unter **Mehr**. Dort wählst du, wohin es geht: digitale Kassenbons (Abschnitt 6), Kassenbon für die Steuer (Abschnitt 8), Kassenbon vom Einkauf und Produkte für die Speisekammer (Abschnitt 7) oder Sachen fürs Inventar (Abschnitt 9).
 
 ## 7. Speisekammer
 
@@ -229,15 +277,36 @@ Unter **Mehr**, **Arbeitszeit**:
 
 Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Markieren kannst du jede Ausgabe und jeden festen Posten im Feld **Steuer**, mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
 
+### Tätigkeitsstätten je Person und Strecken
+
+Oben auf der Seite **Arbeitszeit** wählst du die Person. Jede hat eigene Tätigkeitsstätten, ein eigenes Zuhause und einen eigenen Fahrplan. Was du vor Version 1.28 eingetragen hast, gehört danach automatisch dir.
+
+Die Entfernungen zwischen zwei Orten kennt die App nicht von selbst. Trag sie **einmal** ein: Tippe auf einen Ort, dort stehen unter **Einfache Strecken in km** das Zuhause und alle anderen Orte. Sind beide Standorte bekannt, führt ein Link zur Route in Google Maps. Danach rechnet die App jeden Tag selbst aus. Fährst du von zu Hause zur ersten Schule, dann zur zweiten und nach Hause, zählt:
+
+- zur ersten Tätigkeitsstätte **nur ein Weg**, also die halbe Entfernungspauschale,
+- für die zweite Schule die Strecke dorthin und von dort nach Hause, je gefahrenem Kilometer.
+
+Passen schon eingetragene Tage nicht dazu, schlägt die App die Berichtigung vor. Die App rechnet nur vor, sie ersetzt keine Steuerberatung.
+
+### Fahrplan: planmäßig wohin
+
+1. Unter **Fahrplan** auf **Regel hinzufügen**: Wochentage, jede Woche oder nur gerade oder ungerade Kalenderwochen, und die Orte der Reihe nach mit Uhrzeit.
+2. An Feiertagen und in den Schulferien in Nordrhein-Westfalen ist nichts geplant. Das kannst du umstellen. Eigene freie Tage trägst du unter **Freie Zeit eintragen** ein.
+3. Vergangene geplante Tage erscheinen unter **Heute** und auf der Seite. **Durchgehen** zeigt sie, und du sagst: ja, nein oder später. **Ohne deine Bestätigung zählt kein Tag.**
+
+**Mit dem Standort vergleichen** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Zu geplanten Zeiten und kurz davor und danach sieht das Handy etwa alle 20 Minuten nach. Bist du nicht am geplanten Ort, meldet es sich. Bist du länger an einem Ort, den die App nicht kennt, fragt sie, ob du dort gearbeitet hast. Kann das Handy den Standort nicht bestimmen, gilt das **nicht** als „nicht dort“. Verglichen wird nur auf deinem eigenen Handy, und nur mit Orten, deren Standort du eingetragen hast. Android kann Messungen verschieben, wenn das Handy lange ruht.
+
+**Ausflüge aus dem Kalender:** Hat ein vergangener Termin den Tag **Schultermine** und klingt nach Ausflug, Fortbildung oder Ähnlichem, oder steht ein fremder Ort dabei, schlägt die App ihn als Arbeit auswärts vor. Eingetragen wird er erst, wenn du zustimmst. Der Tag muss genau so heißen, sonst wählst du ihn auf der Seite aus.
+
 ### Kassenbon für die Steuer
 
 Unter **Steuer** auf **Kassenbon fotografieren** tippen. Die App liest Geschäft, Datum, Posten und Summe auf dem Handy. Der ganze Bon zählt für die Steuer, in die Speisekammer kommt nichts davon.
 
-1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten**.
+1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten und Kassenbon**.
 2. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Posten nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
 3. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
 4. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
-5. **Schon eingetragen?** Steht in den Tagen danach eine Ausgabe mit demselben Betrag, schlägt die App vor, sie zu ergänzen, damit nichts doppelt zählt.
+5. **Schon eingetragen?** Gibt es eine passende Ausgabe, schlägt die App vor, die Posten dort zu ergänzen, damit nichts doppelt zählt. Du kannst auch eine andere wählen.
 
 Das Foto speichert die App nicht. Heb den Bon auf.
 
@@ -246,6 +315,7 @@ Das Foto speichert die App nicht. Heb den Bon auf.
 Unter **Arbeitszeit** oder **Steuer** auf **Importieren** tippen. Termine und Schlafdaten gehen dort auch (Abschnitte 4 und 2). Die App liest nur, deine Dateien bleiben unverändert.
 
 - **Fertige Importdatei (.json):** Datei auswählen, Vorschau prüfen, eintragen.
+- **Importdatei für mehrere Personen:** Die Vorschau zeigt je Person Arbeitstage, Ausgaben, Einnahmen und Erstattungen. Du ordnest die Namen einmal euren Personen zu. Was schon da ist, überspringt die App.
 - **Excel oder CSV:** Die App schlägt vor, welche Spalte was bedeutet. Zeilen ohne Datum und Uhrzeit gehören zum Eintrag darüber. Orte, die sie nicht kennt, ordnest du einmal zu, auch direkt deinen Tätigkeitsstätten. Hat die Datei mehrere Tabellenblätter mit denselben Tagen, nimm nur eines.
 - **IT-Protokolle** (Text oder JSON): auch viele Dateien auf einmal.
 - **Andere Dokumentation in Claude:** **Auftrag kopieren**, im passenden Claude-Projekt einfügen, die Antwort in der App einfügen.
@@ -338,6 +408,19 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 
 **Jubiläen:** Unter **Mehr**, **Jubiläen** trägst du beliebige Anlässe mit Datum ein. Die App zählt mit und meldet sich an runden Tagen und Jahrestagen. Mit **Nur für mich** bleibt ein Jubiläum auf deinem Gerät.
 
+### Sprachknopf
+
+Auf jeder Seite liegt ein kleiner Mikrofonknopf. Du kannst ihn verschieben, er bleibt dort.
+
+1. Antippen und sprechen, entweder in einem Satz oder in zwei Schritten: erst „Steuer“, dann „Ausgabe, Name, 30 Euro, Schule, Zeichenmaterial“.
+2. Die App füllt den passenden Eintrag aus. **Gespeichert wird er erst, wenn du ihn bestätigst.**
+
+Es geht für Steuer, Ausgaben und Einnahmen, Termine, To-dos, Erinnerungen, Einkauf, Essen, Haushalt, Arbeitszeit und Pflanzen, zum Beispiel „Termin Zahnarzt am Dienstag um halb vier“ oder „Einkauf Milch, Brot und Butter“. Statt zu sprechen, kannst du auch tippen.
+
+**Wohin geht deine Stimme?** Kann das Gerät Deutsch selbst erkennen, bleibt alles darauf. Auf Android lädt es dafür einmal ein Sprachpaket. Geht das nicht, nennt dir die App vor der ersten Aufnahme den Dienst, der den Ton bekäme, und fragt nach. Den Text wertet immer die App auf dem Gerät aus.
+
+Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der Aufnahme und trägst ein, wie Namen beim Sprechen noch geschrieben werden, wenn einer oft falsch ankommt.
+
 ## 14. Was ist wo gespeichert?
 
 | Daten | Ort |
@@ -345,15 +428,18 @@ Auf dem Xiaomi brauchst du dafür Autostart und **Akku ohne Beschränkung** aus 
 | Termine und To-dos mit Frist | euer Google Kalender |
 | Tags und Farben | Google-Tabelle „Familie – Daten“. Was ausgeblendet ist, merkt sich jedes Gerät selbst |
 | Einkauf, To-dos, Essen, Haushalt, Freunde und Familie, Geld, Speisekammer, Inventar, Pflanzen, Auto, Erinnerungen, Jubiläen, gegessene Kalorien, Arbeitszeiten mit Ortsnamen | Google-Tabelle „Familie – Daten“ in deinem Konto |
-| Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Handy |
+| Zyklus, Schlaf, Schritte, Sport, Sportstrecken, Körperdaten, Tagesprotokoll, Rauchfrei, Reaktionstest, private Jubiläen | nur auf dem jeweiligen Gerät. Mit **Meine Geräte** auch auf deinen anderen, verschlüsselt über die Google-Tabelle |
 | davon Freigegebenes | verschlüsselt in der Tabelle, lesbar nur auf euren Geräten. Nach der Freigabe für die Sicherung auch lesbar im Sicherungsordner |
+| Tätigkeitsstätten (Name, Strecken) und Fahrplan je Person | eure Google-Tabelle, alle verbundenen Handys sehen sie |
+| Standortvergleich zum Fahrplan | nur auf dem jeweiligen Handy, wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Handy, außer du gibst sie für die Sicherung frei |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
-| Fotos von Kassenbons | werden auf dem Handy gelesen, die App speichert sie nicht dauerhaft |
+| Fotos, Bildschirmfotos und PDF von Kassenbons | werden auf dem Gerät gelesen, die App speichert sie nicht dauerhaft |
+| Aufnahme beim Sprachknopf | wird nicht gespeichert. Bleibt auf dem Gerät oder geht, nur nach deiner Zustimmung, an den Dienst, den die App nennt, etwa Google, Microsoft oder Apple |
 
 Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
 
@@ -369,4 +455,5 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
 - **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
 - **Sport:** Strecke und Tempo kommen vom GPS und schwanken zwischen Häusern und im Wald. Höhenmeter misst die App über den Luftdruck, wenn das Handy einen Sensor dafür hat, sonst grob über GPS. Kleine Wellen zählen nicht mit. Kalorien sind aus Sportart, Tempo, Dauer und Gewicht geschätzt und enthalten den Ruheumsatz. Sie können leicht um ein Viertel danebenliegen. Grundlage ist das [Compendium of Physical Activities 2024](https://pacompendium.com/).
+- **Kassenbons:** Bei Bildschirmfotos liest die App meist sauber, bei zerknittertem Papier schlechter. Prüf vor dem Übernehmen Datum und Summe.
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.

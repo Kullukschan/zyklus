@@ -66,12 +66,12 @@ async function sync(manual) {
     S.out = S.out.filter(o => ops.indexOf(o) < 0);
     const open = {}; S.out.forEach(o => { if (o.op === "put") open[o.id] = 1; });
     if (r.full) Object.keys(S.items).forEach(k => { if (!open[k]) delete S.items[k]; });
-    r.items.forEach(i => { if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
+    r.items.forEach(i => { if (window.OWN) OWN.take(i); if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
     S.rev = r.rev; S.tz = r.tz; S.types = r.types || null; const fresh = r.rem && !cfg().gv; S.srvRem = !!r.rem;
     if (ops.some(o => o.op !== "put")) Object.values(S.arch).forEach(x => { x.at = 0; });
     if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
-    followPeople(); S.err = r.calError || ""; S.synced = Date.now();
+    followPeople(); S.err = r.calError || ""; S.synced = Date.now(); movePlaces();
     const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step(); TAGS.seed();
     if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); }
     if (manual) toast("Alles auf dem neuesten Stand");
@@ -80,6 +80,7 @@ async function sync(manual) {
     S.err = navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung. Änderungen werden später übertragen." : e.message;
     if (manual) toast(S.err, 5000);
   }
+  if (window.OWN && Date.now() - S.synced < 3000) { save(); await OWN.run(); }
   busy = false; save(); render(); if (Date.now() - S.synced < 9000) BACKUP.tick();
   if (again || (ready().length && !S.err)) { again = false; syncSoon(200); } // große Importe gehen in mehreren Paketen
 }
@@ -140,7 +141,7 @@ function sheet(html, mount) {
   $("sheet").querySelectorAll("[data-x]").forEach(b => { b.onclick = leaveSheet; });
   if (mount) mount($("sheet"));
 }
-function closeSheet() { sheetGuard = false; $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
+function closeSheet() { sheetGuard = false; if (window.VOICE) VOICE.stop(); $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
 $("modal").addEventListener("click", e => { if (e.target === $("modal")) leaveSheet(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modal").classList.contains("hidden")) leaveSheet(); });
 const fd = f => Object.fromEntries(new FormData(f));
@@ -178,7 +179,7 @@ function head(title, extra) {
   if (BG) return;
   if (title) { head.t = title; head.x = extra || ""; head.k = V.tab === "mehr" && V.sub || ""; }
   const n = S.out.length, st = DEMO ? "Beispieldaten" : !S.conn ? "Nur auf diesem Gerät" : busy ? "Wird abgeglichen …" : S.err ? esc(S.err) : S.synced ? "Abgeglichen um " + time(S.synced) : "";
-  $("top").innerHTML = `<div class="hd">${head.k ? badge(head.k) : ""}<h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren">${svg("scan")}<span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}</div>${head.x || ""}`;
+  $("top").innerHTML = `<div class="hd">${head.k ? badge(head.k) : ""}<h1>${esc(head.t || "Familie")}</h1>${DEMO || S.me ? `<button id="hs" aria-label="Scannen und fotografieren">${svg("scan")}<span>Scannen</span></button>` : ""}</div><div class="sub"><span>${st}${n && !busy && S.conn ? " · " + n + " offen" : ""}</span>${S.conn && !busy && !DEMO ? '<button id="now">Jetzt abgleichen</button>' : ""}<button id="vn" aria-label="Version ${VERSION.n}, mehr dazu">Version ${VERSION.n}</button></div>${UPD.band()}${head.x || ""}`; UPD.bind();
   if ($("now")) $("now").onclick = () => sync(true); if ($("hs")) $("hs").onclick = () => scanMenu();
   $("top").querySelectorAll("[data-food]").forEach(b => { b.onclick = () => { V.food = b.dataset.food; render(); scrollTo(0, 0); }; });
   $("top").querySelectorAll("[data-list]").forEach(b => { b.onclick = () => { V.list = b.dataset.list; render(); }; });
@@ -188,7 +189,7 @@ function render() {
   if (DRAG) { DRAG.late = true; return; } // während des Ziehens nichts umbauen
   const v = $("view"), a = document.activeElement, keep = a && a.id && v.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, val: a.value, s: a.selectionStart } : null;
   if (!DEMO && !S.me) { $("tabs").classList.add("hidden"); welcome(); return; }
-  $("tabs").classList.remove("hidden");
+  $("tabs").classList.remove("hidden"); if (window.VOICE) VOICE.show();
   $("tabs").innerHTML = TABS.map(t => `<button data-t="${t[0]}"${t[0] === V.tab ? ' aria-current="page"' : ""} class="a-${areaOf(t[0])}"><span class="ti">${svg(t[0])}</span>${t[1]}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => { b.onclick = () => go(b.dataset.t); });
   ({ heute: vToday, kal: vCal, listen: vLists, essen: vMeals, mehr: vMore })[V.tab](v);
@@ -225,7 +226,7 @@ function vToday(v) {
   const ch = all("chore").filter(c => { const k = L.choreDue(c), w = L.choreWho(c); return k && k <= t && (!w || w === S.me); });
   // Das Dringendste steht vor den Terminen, die übrigen Hinweise am Ende
   const n1 = H.length && H[0].pr >= 6 ? 1 : 0, quick = `<div class="quick" role="group" aria-label="Neu eintragen">${[["nev", "kal", "Termin"], ["ntd", "todo", "To-do"], ["nrm", "erinnern", "Erinnerung"], ["nsp", "ausgabe", "Ausgabe"]].map(x => `<button id="${x[0]}" aria-label="${x[2]} eintragen">${badge(x[1])}${x[2]}</button>`).join("")}</div>`;
-  v.innerHTML = whoCard() + FREI.card() + WACH.card() + JUBEL.card() + BACKUP.card() + weekCard() + quick + hintCards(H.slice(0, n1)) +
+  v.innerHTML = whoCard() + (window.OWN ? OWN.cardHtml() : "") + FREI.card() + WACH.card() + JUBEL.card() + BACKUP.card() + weekCard() + quick + hintCards(H.slice(0, n1)) +
     `${sec("kal", "Termine")}${ev.map(e => evRow(e, t)).join("") || '<p class="empty">Heute steht nichts an.</p>'}` +
     (meals.length ? `${sec("essen", "Essen")}${meals.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}` : "") +
     (todo.length || ch.length ? `${sec("todo", "Zu tun")}<ul class="list">${todo.map(todoRow).join("")}${ch.map(choreRow).join("")}</ul>` : "") +
@@ -235,7 +236,7 @@ function vToday(v) {
     (H.length > n1 ? `${sec("hinweis", "Hinweise")}<div id="hrest">${hintCards(H.slice(n1, n1 + 3)).replaceAll(" top1", "")}</div>` : "") + (H.length > n1 + 3 ? `<button class="btn small" id="allh">Alle ${H.length} Hinweise</button>` : "");
   $("ntd").onclick = () => todoSheet({ title: "", who: null, due: termDay("m"), done: false });
   $("nsp").onclick = () => spendSheet(null); $("nrm").onclick = () => remSheet(null); bindRems(v); v.querySelectorAll("[data-open]").forEach(b => { b.onclick = () => REMIND.open(b.dataset.open); });
-  bindWho(v); v.querySelectorAll("[data-sb]").forEach(b => { b.onclick = () => BACKUP.run(true); }); bindHints(v, H.slice(0, n1)); if ($("hrest")) bindHints($("hrest"), H.slice(n1)); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); PFLANZEN.bind(v); FREI.bind(v); WACH.bind(v); if (window.HEALTH) HEALTH.bindToday(v);
+  bindWho(v); if (window.OWN) OWN.bindCard(v); v.querySelectorAll("[data-sb]").forEach(b => { b.onclick = () => BACKUP.run(true); }); bindHints(v, H.slice(0, n1)); if ($("hrest")) bindHints($("hrest"), H.slice(n1)); bindEv(v); bindLists(v); bindMeals(v); bindWork(v); PFLANZEN.bind(v); FREI.bind(v); WACH.bind(v); if (window.HEALTH) HEALTH.bindToday(v);
   $("nev").onclick = () => eventSheet(null, { d1: t, d2: t });
   if ($("allh")) $("allh").onclick = () => { sheet(`<h2>Hinweise</h2>${hintCards(H)}<div class="row"><button class="btn" data-x>Fertig</button></div>`, s => bindHints(s, H)); };
 }
@@ -320,7 +321,7 @@ function eventSheet(e, pre) {
   const can = !e || rw.some(c => c.id === e.cal) && !e.bg, h = n => String(n).padStart(2, "0") + ":00", nh = Math.min(22, new Date().getHours() + 1);
   if (!rw.length && !DEMO && !e) { sheet(`<h2>Noch kein Kalender</h2><p>Termine werden im Google Kalender gespeichert. Verbinde die App dafür zuerst mit eurem Google-Konto.</p><div class="row"><button class="btn" data-x>Später</button><button class="btn main" id="cn">Verbinden</button></div>`, () => { $("cn").onclick = () => { closeSheet(); go("mehr", "google"); }; }); return; }
   const v = e ? { t: e.t, d1: L.evFrom(e), d2: L.evTo(e), t1: e.ad ? "" : time(e.s), t2: e.ad ? "" : (L.keyOf(new Date(e.e)) > L.evTo(e) ? "23:59" : time(e.e)), loc: e.loc, desc: e.desc, cal: e.cal } : Object.assign({ t: "", t1: h(nh), t2: h(nh + 1), cal: mine || (rw.find(c => on.includes(c.id)) || rw[0] || {}).id }, pre);
-  const more = e && evMore(evKey(e)), who0 = e ? evWho(e) : calWho(v.cal), ad = !v.t1, dis = can ? "" : " disabled";
+  const more = e && evMore(evKey(e)), who0 = e ? evWho(e) : v.who !== undefined ? v.who : calWho(v.cal), ad = !v.t1, dis = can ? "" : " disabled";
   sheet(`<h2>${e ? (can ? "Termin ändern" : "Termin") : "Neuer Termin"}</h2>${v.why ? `<p class="hint">${esc(v.why)}</p>` : ""}<form id="ef">
     <label class="f">Titel<input type="text" name="t" required maxlength="300" autocomplete="off" list="en" value="${esc(v.t)}"${dis}></label><datalist id="en">${(v.names || []).map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     <label class="c"><input type="checkbox" name="ad" id="ad"${ad ? " checked" : ""}${dis}> Ganztägig</label>
@@ -334,7 +335,7 @@ function eventSheet(e, pre) {
     ${e && e.rec && can ? '<label class="c"><input type="checkbox" name="all"> <span>Für die ganze Serie<small>Titel, Ort, Notiz und Uhrzeit ändern sich überall, die Tage bleiben.</small></span></label>' : ""}
     ${can ? "" : '<p class="mute">Dieser Kalender ist für euch nur lesbar. Erinnerung, Person, Tags und Farbe kannst du trotzdem festlegen.</p>'}
     <div class="row">${e && can ? '<button type="button" class="btn bad" id="ed">Löschen</button>' : ""}<button type="button" class="btn" data-x>${can ? "Abbrechen" : "Schließen"}</button><button class="btn main">Speichern</button></div></form>`, s => {
-    const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); const rf = bindRem(f, e ? more ? more.m : [] : v.m || remDef(ad), () => f.ad.checked); f.ad.onchange = () => { tm(); rf(); }; let wOwn = !!e; f.who.onchange = () => { wOwn = true; }; const TB1 = TAGS.bind(f, more || {}, () => f.t.value, () => f.cal.value, () => f.loc.value); f.t.oninput = f.loc.oninput = TB1.again; f.cal.onchange = () => { if (!wOwn) f.who.value = calWho(f.cal.value); TB1.again(); };
+    const f = $("ef"), tm = () => s.querySelectorAll(".tm").forEach(x => { x.style.visibility = f.ad.checked ? "hidden" : ""; }); tm(); const rf = bindRem(f, e ? more ? more.m : [] : v.m || remDef(ad), () => f.ad.checked); f.ad.onchange = () => { tm(); rf(); }; let wOwn = !!e || v.who !== undefined; f.who.onchange = () => { wOwn = true; }; const TB1 = TAGS.bind(f, more || {}, () => f.t.value, () => f.cal.value, () => f.loc.value); f.t.oninput = f.loc.oninput = TB1.again; f.cal.onchange = () => { if (!wOwn) f.who.value = calWho(f.cal.value); TB1.again(); };
     if (pre && pre.why != null && !/\S$/.test(v.t)) { f.t.focus(); f.t.setSelectionRange(v.t.length, v.t.length); }
     f.d1.onchange = () => { if (f.d2.value < f.d1.value) f.d2.value = f.d1.value; };
     f.t1.onchange = () => { if (f.d1.value === f.d2.value && f.t2.value <= f.t1.value) { const H = +f.t1.value.slice(0, 2) + 1; f.t2.value = H > 23 ? "23:59" : String(H).padStart(2, "0") + f.t1.value.slice(2); } };
@@ -415,8 +416,8 @@ function todoSheet(x) {
   const TB1 = TAGS.bind($("ff").elements, x, () => $("ff").elements.title.value, () => ""); $("ff").elements.title.oninput = TB1.again;
   const F = $("ff").elements, B = [...$("tt2").querySelectorAll("button")], up = () => B.forEach(b => b.setAttribute("aria-pressed", F.due.value === termDay(b.dataset.tm))); B.forEach(b => { b.onclick = () => { F.due.value = termDay(b.dataset.tm); up(); }; }); F.due.onchange = up;
 }
-function choreSheet(c) {
-  const x = c || { title: "", every: 7, who: persons().filter(p => !p.kid).map(p => p.id) };
+function choreSheet(c, pre) {
+  const x = c || Object.assign({ title: "", every: 7, who: persons().filter(p => !p.kid).map(p => p.id) }, pre);
   form(c ? "Aufgabe ändern" : "Neue Aufgabe", `<label class="f">Aufgabe<input type="text" name="title" required value="${esc(x.title)}" placeholder="z. B. Bad putzen"></label><div class="two"><label class="f">Alle … Tage<input type="number" name="every" min="1" max="365" required value="${x.every}"></label><label class="f">Zuletzt erledigt<input type="date" name="last" max="${today()}" value="${esc(x.last)}"></label></div>
     <p><b>Wer wechselt sich ab?</b></p>${persons().map(p => `<label class="c"><input type="checkbox" name="w_${esc(p.id)}"${(x.who || []).includes(p.id) ? " checked" : ""}> ${esc(p.name)}</label>`).join("")}`,
     d => { put("chore", Object.assign(x, { title: d.title.trim(), every: +d.every, last: d.last || null, start: x.start || today(), who: persons().map(p => p.id).filter(i => d["w_" + i]) }), c ? undefined : uid()); }, c ? () => del(c.id) : null);
