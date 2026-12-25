@@ -29,7 +29,7 @@ Prüfe unter **Projekteinstellungen** (Zahnrad links), ob die Zeitzone Berlin ei
 
 ## 2. Xiaomi
 
-1. Kopiere `Familie.apk` auf das Handy und tippe sie an. Erlaube einmal die Installation aus dieser Quelle. Die Warnung kommt, weil die App nicht aus dem Play Store stammt.
+1. Kopiere `Familie.apk` auf das Handy und tippe sie an. Erlaube einmal die Installation aus dieser Quelle. Die Warnung kommt, weil die App nicht aus dem Play Store stammt. Machst du später das erste Foto von einer Sache ohne Barcode, fragt die App, ob sie die Bilderkennung laden darf (einmalig rund 28 MB, am besten im WLAN). Danach geht auch das ohne Internet.
 2. Öffne **Mehr**, **Google und zweites Handy**, trage Web-App-Adresse und Familiencode ein und tippe auf **Verbinden**.
 3. **Schritte:** Mehr, Schritte, **Schritte zählen**. Erlaube zuerst Health Connect, danach den Schrittzähler. Zählt schon eine andere App deine Schritte (zum Beispiel Google Fit), schalte in deren Einstellungen „Mit Health Connect synchronisieren“ ein, dann kommen auch ältere Tage mit. Direkt bei Google Fit anmelden geht nicht mehr, Google nimmt dort seit Mai 2024 keine neuen Apps an.
 

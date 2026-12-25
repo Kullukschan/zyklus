@@ -5,11 +5,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${SDK:?SDK fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-familie}; OUT=${OUT:-out}; WEB=../..; BT=$SDK/android-15; JAR=$SDK/android-35/android.jar
-CODE=${CODE:-18}; NAME=${NAME:-1.17}
+CODE=${CODE:-19}; NAME=${NAME:-1.18}
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex,assets/web/familie}
 cp "$WEB"/{model.js,qrcode.js} "$OUT/assets/web/"
 cp ../{index.html,style.css,logic.js,demo.js,zeichen.js,app.js,leute.js,geld.js,ocr.js,vorrat.js,beleg.js,arbeit.js,import.js,produkt.js,bild.js,scan.js,auto.js,sicherung.js,erinnern.js,woche.js,health.js,nacht.js,wach.js,frei.js,pflanzen.js,etikett.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
-cp -r ../ocr ../scan ../bild ../ton "$OUT/assets/web/familie/"; rm "$OUT/assets/web/familie/bild/"{werkzeug.py,begriffe.txt}
+cp -r ../ocr ../scan ../bild ../ton "$OUT/assets/web/familie/"; rm "$OUT/assets/web/familie/bild/"{werkzeug.py,begriffe.txt,bild-1.onnx} # das Bildmodell lädt die App beim ersten Foto nach
 cp ../icon-512.png res/drawable/icon.png
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code "$CODE" --version-name "$NAME" -A "$OUT/assets" --java "$OUT/gen" -o "$OUT/base.apk" "$OUT/res.zip"
@@ -19,4 +19,6 @@ java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib "
 "$BT/zipalign" -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
 java -jar "$BT/lib/apksigner.jar" sign --ks "$KEY" --ks-key-alias familie --ks-pass "pass:$PASS" --out "$OUT/Familie.apk" "$OUT/aligned.apk"
 java -jar "$BT/lib/apksigner.jar" verify --min-sdk-version 26 "$OUT/Familie.apk"
+# Größere Dateien lassen sich in der Claude-App auf Tablet und Handy nicht herunterladen
+[ "$(stat -c %s "$OUT/Familie.apk")" -lt 25000000 ] || { echo "Familie.apk ist größer als 25 MB"; exit 1; }
 echo "Fertig: $OUT/Familie.apk"

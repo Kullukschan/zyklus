@@ -65,10 +65,10 @@ const SCAN = (() => {
   function seePic(c) {
     const s = st, x = { c: { kind: "bild" }, code: "", n: "", q: 1, u: "Packung", place: "Vorrat", take: true, own: {}, by: "", state: "such", pic: BILD.shrink(c, c.width, c.height, 160).toDataURL("image/jpeg", .8), big: BILD.shrink(c, c.width, c.height, 1024).toDataURL("image/jpeg", .85) }, i = st.rows.push(x) - 1;
     x.info = NATIVE || localStorage.getItem(KEY + "-bild") ? "Wird erkannt …" : "Wird erkannt … Beim ersten Mal lädt die App dafür rund 45 MB."; paint(i); $("sl2").firstChild.scrollIntoView({ block: "nearest" });
-    return BILD.read(c).then(r => {
+    return BILD.read(c, p => { const b = Math.floor(p / 5); if (b === x.got) return; x.got = b; const n = live(s) && $("sl2").querySelector(`[data-i="${i}"]`); if (n) { x.info = p < 100 ? "Die Bilderkennung wird einmalig geladen: " + p + " %" : "Wird erkannt …"; paint(i); } }).then(r => {
       localStorage.setItem(KEY + "-bild", "1"); if (!live(s)) return; x.state = ""; x.sug = r.list; const sure = r.none < .5 && r.list[0].p >= .3;
       if (sure && !x.own.n) take(x, r.list[0]); x.info = x.own.n ? "" : sure ? "Vorschlag der App. Passt etwas anderes besser, tippe es an oder schreib es hin." : "Hier ist sich die App nicht sicher. Tippe einen Vorschlag an oder schreib hin, was es ist."; paint(i);
-    }).catch(() => { if (!live(s)) return; x.state = ""; x.warn = true; x.info = NATIVE ? "Das Foto ließ sich nicht erkennen. Bitte den Namen eintragen." : "Die Bilderkennung ließ sich nicht laden. Beim ersten Mal braucht sie Internet. Bitte den Namen eintragen."; paint(i); });
+    }).catch(e => { if (!live(s)) return; x.state = ""; x.warn = true; x.info = e.message === "Später" ? "Ohne die Bilderkennung bitte den Namen eintragen. Beim nächsten Foto fragt die App wieder." : NATIVE && e.message !== "Netz" ? "Das Foto ließ sich nicht erkennen. Bitte den Namen eintragen." : "Die Bilderkennung ließ sich nicht laden. Beim ersten Mal braucht sie Internet. Bitte den Namen eintragen."; paint(i); });
   }
   async function lens(x) {
     if (NATIVE && NATIVE.lens) { if (!NATIVE.lens(x.big.split(",")[1])) toast("Google Lens ließ sich nicht öffnen", 5000); return; }
