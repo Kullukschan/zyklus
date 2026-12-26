@@ -501,10 +501,28 @@
     const s = b.due.slice(0, 7), n = (+ym.slice(0, 4) - +s.slice(0, 4)) * 12 + +ym.slice(5, 7) - +s.slice(5, 7); if (n < 0 || n % (+b.every || 1)) return null;
     const e = mEnd(ym), k = ym + "-" + b.due.slice(8); const d = k > e ? e : k; return b.end && d > b.end ? null : d;
   }
+  /** Gezählt wird nur, was wirklich bezahlt ist: nichts mit Datum in der Zukunft und nichts, was beim Import noch bevorstand (pl) */
+  const real = (x, t) => !x.pl && x.d <= t;
+  /** Frühere Versionen rechnen feste Posten von selbst als Ausgabe mit. Mit einem Ende vor dem Beginn tun sie das nicht mehr, sonst zählte eine bestätigte Zahlung dort doppelt. Das echte Ende steht in p. */
+  const BOFF = "2000-01-01", billOut = d => d.end === BOFF && d.p ? d : Object.assign({}, d, { p: { end: d.end || null }, end: BOFF }), billIn = d => { const o = Object.assign({}, d); if (o.p) { if (o.end === BOFF) o.end = o.p.end; delete o.p; } return o; };
+  /** Fällige Zahlungen fester Posten, zu denen noch niemand etwas gesagt hat → [{ b, d, hit }], älteste zuerst.
+      Bestätigt ist ein Monat, wenn eine Buchung bi (fester Posten) und bd (Fälligkeit) trägt; b.no: Monate ohne Zahlung. hit: Buchung, die es schon sein könnte. */
+  function dues(ctx) {
+    const M = (ctx.money || []).filter(x => !x.goal), have = new Set(M.filter(x => x.bi).map(x => x.bi + "|" + String(x.bd).slice(0, 7))), used = new Set(), O = [], t = ctx.today, word = s => fold(s).split(" ").filter(w => w.length > 2);
+    (ctx.bills || []).forEach(b => {
+      const no = new Set(b.no || []), W = word(b.t); for (let ym = b.due.slice(0, 7); ym <= t.slice(0, 7); ym = mAdd(ym, 1)) {
+        const d = billDay(b, ym); if (!d || d > t || no.has(ym) || have.has(b.id + "|" + ym)) continue;
+        const hit = M.filter(x => !x.bi && !used.has(x.id) && !!x.in === !!b.in && Math.abs(diff(d, x.d)) <= 15 && word(x.t).some(w => W.includes(w))).sort((x, y) => Math.abs(x.c - b.c) - Math.abs(y.c - b.c) || Math.abs(diff(d, x.d)) - Math.abs(diff(d, y.d)))[0] || null; if (hit) used.add(hit.id); O.push({ b, d, hit });
+      }
+    }); return O.sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0);
+  }
+  /** Tags einer Ausgabe: Hauptkategorie, weitere Tags und „Steuer“ */
+  const tagsOf = x => [...new Set([x.in ? "Einnahme" : x.cat].concat(x.tags || [], x.tx ? ["Steuer"] : []).filter(Boolean))];
+  /** Einnahmen und Ausgaben eines Monats, nur tatsächlich erfolgte */
   function money(ctx, ym) {
-    const L = (ctx.money || []).filter(x => x.d.slice(0, 7) === ym).concat((ctx.bills || []).map(b => { const d = billDay(b, ym); return d && Object.assign({}, b, { d, bill: b.id }); }).filter(Boolean)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
-    const r = { list: L, in: 0, out: 0, soon: 0, cat: {}, who: {} };
-    L.forEach(x => { if (x.in) { r.in += x.c; return; } r.out += x.c; if (x.d > ctx.today) r.soon += x.c; r.cat[x.cat] = (r.cat[x.cat] || 0) + x.c; if (x.who) r.who[x.who] = (r.who[x.who] || 0) + x.c; });
+    const L = (ctx.money || []).filter(x => x.d.slice(0, 7) === ym && real(x, ctx.today)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+    const r = { list: L, in: 0, out: 0, cat: {}, who: {} };
+    L.forEach(x => { if (x.in) { r.in += x.c; return; } r.out += x.c; r.cat[x.cat] = (r.cat[x.cat] || 0) + x.c; if (x.who) r.who[x.who] = (r.who[x.who] || 0) + x.c; });
     r.left = r.in - r.out; const e = mEnd(ym); r.days = ym === ctx.today.slice(0, 7) ? diff(ctx.today, e) + 1 : 0;
     r.budgets = (ctx.budgets || []).map(b => ({ id: b.id, cat: b.cat, c: b.c, used: budCats(b, ctx.budgets).reduce((a, k) => a + (r.cat[k] || 0), 0) })).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat));
     return r;
@@ -576,11 +594,11 @@
   const taxOf = s => { const x = " " + norm(s) + " "; const h = TAX.find(t => t[2] && t[2].split("|").some(w => new RegExp("[^a-zäöüß0-9]" + w + (w.length < 6 ? "[^a-zäöüß0-9]" : "")).test(x))); return h ? h[0] : ""; };
   /** Vorschlag für eine Ausgabe: erst, wie derselbe Text früher eingeordnet wurde, dann Stichwörter */
   function taxGuess(t, old) { const k = norm(t); if (!k) return ""; const o = (old || []).filter(m => !m.in && m.tx != null && norm(m.t) === k).sort((a, b) => a.d < b.d ? 1 : -1)[0]; return o ? o.tx : taxOf(t); }
-  /** Alle Ausgaben eines Jahres, die für die Steuer markiert sind, feste Posten je Fälligkeit; dazu Unmarkiertes, das passen könnte */
+  /** Alle Ausgaben eines Jahres, die für die Steuer markiert sind, nur tatsächlich erfolgte; dazu Unmarkiertes, das passen könnte */
   function taxYear(ctx, year) {
-    const X = []; for (let i = 1; i <= 12; i++) { const ym = year + "-" + String(i).padStart(2, "0"); money(ctx, ym).list.forEach(x => { if (!x.in && !x.goal && x.d <= ctx.today) X.push(x); }); }
-    const tagged = X.filter(x => x.tx).map(x => Object.assign({}, x, { part: Math.round(x.c * (x.txp == null ? 100 : x.txp) / 100) })), seenB = {};
-    const maybe = X.filter(x => x.tx == null && taxGuess(x.t, ctx.money) && !(x.bill && seenB[x.bill]) && (!x.bill || (seenB[x.bill] = 1)));
+    const X = []; for (let i = 1; i <= 12; i++) { const ym = year + "-" + String(i).padStart(2, "0"); money(ctx, ym).list.forEach(x => { if (!x.in && !x.goal) X.push(x); }); }
+    const tagged = X.filter(x => x.tx).map(x => Object.assign({}, x, { part: Math.round(x.c * (x.txp == null ? 100 : x.txp) / 100) }));
+    const maybe = X.filter(x => x.tx == null && taxGuess(x.t, ctx.money));
     return { groups: TAX.map(t => { const l = tagged.filter(x => x.tx === t[0]).sort((a, b) => a.d < b.d ? -1 : 1); return { n: t[0], area: t[1], list: l, c: l.reduce((a, x) => a + x.part, 0) }; }).filter(g => g.list.length), c: tagged.reduce((a, x) => a + x.part, 0), open: tagged.filter(x => !x.bl).length, maybe, tagged };
   }
   /** Tabelle für Excel: Strichpunkt, deutsches Komma. Formeln aus Texten werden entschärft. */
@@ -588,8 +606,8 @@
 
   function moneyHints(ctx) {
     const H = [], t = ctx.today, ym = t.slice(0, 7), m = money(ctx, ym);
-    m.budgets.filter(b => b.used >= b.c * 0.9 && b.c > 0).forEach(b => { const o = b.used - b.c; H.push({ k: "money", pr: o > 0 ? 6 : 5, title: "Budget für " + b.cat + (o > 0 ? " überschritten" : o === 0 ? " aufgebraucht" : " fast aufgebraucht"), text: euro(b.used) + " von " + euro(b.c) + " in diesem Monat, feste Posten eingerechnet. " + (m.days === 1 ? "Heute ist der letzte Tag." : "Der Monat hat noch " + m.days + " Tage.") }); });
-    if (m.in && m.left < 0) H.push({ k: "money", pr: 7, title: "Diesen Monat reicht das Geld nicht ganz", text: "Mit allen festen Posten gebt ihr " + euro(-m.left) + " mehr aus, als an Einnahmen eingetragen ist." });
+    m.budgets.filter(b => b.used >= b.c * 0.9 && b.c > 0).forEach(b => { const o = b.used - b.c; H.push({ k: "money", pr: o > 0 ? 6 : 5, title: "Budget für " + b.cat + (o > 0 ? " überschritten" : o === 0 ? " aufgebraucht" : " fast aufgebraucht"), text: euro(b.used) + " von " + euro(b.c) + " in diesem Monat. " + (m.days === 1 ? "Heute ist der letzte Tag." : "Der Monat hat noch " + m.days + " Tage.") }); });
+    if (m.in && m.left < 0) H.push({ k: "money", pr: 7, title: "Diesen Monat reicht das Geld nicht ganz", text: "Ihr habt bisher " + euro(-m.left) + " mehr ausgegeben, als an Einnahmen eingetragen ist." });
     // große, seltene Rechnungen früh ankündigen
     (ctx.bills || []).filter(b => !b.in && +b.every >= 3).forEach(b => { for (let i = 0; i < 2; i++) { const d = billDay(b, mAdd(ym, i)); if (d && d >= t && d <= addDays(t, 21)) { H.push({ k: "money", pr: 5, day: d, title: b.t + " wird bald fällig", text: euro(b.c) + " am " + wdm(d).replace(/\.$/, "") + "." }); break; } } });
     return H;
@@ -623,6 +641,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, OLDCAT, NONFOOD, catNow, catHit, shopKey, taxCat, budCats, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
+    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, OLDCAT, NONFOOD, catNow, catHit, shopKey, taxCat, budCats, cents, euro, catOf, parseSpend, mAdd, billDay, billIn, billOut, dues, real, tagsOf, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -186,7 +186,7 @@ function bonSheet(r, to0) {
     $("bf").onsubmit = e => {
       e.preventDefault(); const for1 = to0 ? null : $("bw").value || null, cat = to0 ? "" : $("bf").elements.cat.value || "Lebensmittel", T = X.filter(x => x.take && String(x.n).trim()); const bad = T.find(x => !(L.num(x.q) > 0)); if (bad) return toast("Bei " + bad.n + " fehlt die Menge", 4000);
       let c = null; if (!to0 && $("be").checked) { c = readAmount($("bt").value); if (c == null) return; }
-      const to = $("bz") && $("bz").value ? get($("bz").value) : null; if (to) put("money", Object.assign(to, { rab: BELEG.moreRab(to, posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c }))), rab), pos: BELEG.join(to.pos, posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c })))) }, { bl: "ja" }));
+      const to = $("bz") && $("bz").value ? get($("bz").value) : null; if (to) put("money", Object.assign(to, { rab: BELEG.moreRab(to, posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c }))), rab), pos: BELEG.join(to.pos, posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c })))) }, { bl: "ja", sp: SRC(r.way || "bon") }));
       closeSheet(); const st = all("stock"), al = all("alias");
       T.forEach(x => { const same = L.fold(x.n) === L.fold((orig[X.indexOf(x)] || {}).n), u0 = (orig[X.indexOf(x)] || {}).u === x.u, z = L.stockItem({ n: x.n, q: L.num(x.q), u: x.u, g: same && u0 ? x.g : null, k: same ? x.k : null, place: x.place, d: same ? x.d : null, c: x.c, day });
         addStock(z, st); });
@@ -194,7 +194,7 @@ function bonSheet(r, to0) {
       X.forEach((x, i) => { const o = orig[i]; if (!o || !x.raw || (x.n === o.n && x.place === o.place && x.take === o.take)) return; const a = al.find(y => y.raw === x.raw), f = L.stockItem({ n: x.n, q: 1, u: x.u }); put("alias", { raw: x.raw, n: String(x.n).trim() || o.n, place: x.place, d: f.d, k: x.n === o.n ? x.k : f.k, g: x.n === o.n ? x.g : f.g, u: L.isWeight(x.u) ? "" : x.u, skip: !x.take }, a ? a.id : uid()); });
       // Gekauftes auf der Einkaufsliste abhaken
       let n = 0; all("shop").filter(s => !s.done).forEach(s => { if (L.findStock(T.map(x => ({ n: x.n, q: 1 })), s.n)) { n++; put("shop", Object.assign(s, { done: true, doneAt: Date.now() })); } });
-      if (c) put("money", { d: day, c, t: label, cat, cs: 1, bl: "ja", in: false, who: for1, rab: rab || null, pos: posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c }))) }, uid());
+      if (c) put("money", { d: day, c, t: label, cat, cs: 1, bl: "ja", in: false, who: for1, src: SRC(r.way || "bon"), rab: rab || null, pos: posList(X.filter(x => String(x.n).trim()).map(x => ({ n: String(x.n), c: x.c == null ? null : x.c }))) }, uid());
       V.tab = "essen"; V.food = "stock"; render(); toast([T.length + " Sachen in der Speisekammer", n ? n + " auf der Einkaufsliste abgehakt" : "", c ? L.euro(c) + " als Ausgabe eingetragen" : to ? "Posten bei „" + (to.t || to.cat) + "“ ergänzt" : ""].filter(Boolean).join(", "), 5000);
     };
   });
