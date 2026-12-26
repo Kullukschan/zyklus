@@ -1,6 +1,6 @@
 "use strict";
 /* Version der App. Bei jeder neuen Version hier hochzählen; index.html, sw.js, build.sh und Scans.java prüft der Test mit. Die Nummer hinter jeder Datei in index.html sorgt dafür, dass der Browser nie alte und neue Teile mischt. */
-const VERSION = { n: "1.32", d: "2026-12-26" };
+const VERSION = { n: "1.33", d: "2026-12-26" };
 const VER = {
   /** 1.10 ist neuer als 1.9 */
   newer: (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; },

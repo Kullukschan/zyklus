@@ -166,6 +166,11 @@ test("Steuer: Pauschalen und markierte Ausgaben", () => {
   A.deepEqual([y.c, y.open, y.groups.map(g => [g.n, g.c]), y.maybe.map(x => x.t).sort()], [6000, 0, [["Arbeitsmittel", 6000]], ["Seminar"]]);
   A.equal(L.taxGuess("claude", M), ""); A.equal(L.csv([["=1+1", 1.5, 'a;"b"', null]]), "\ufeff'=1+1;1,5;\"a;\"\"b\"\"\";\r\n");
 });
+test("Steuer: Tage ohne Entfernung sind dieselben, die als fehlend gezählt werden", () => {
+  const w = (id, d, ort, km, x) => Object.assign({ id, d, kind: "erste", a: "", b: null, min: 0, km, ort }, x), X = [w("a", "2026-03-02", "Raum 1", null), w("b", "2026-03-02", "Raum 2", null), w("c", "2026-03-03", "Raum 1", null), w("d", "2026-03-03", "Schule", 12), w("e", "2026-03-04", "Schule", null, { way: 0 }), w("f", "2025-03-04", "Schule", null), w("g", "2026-03-05", "Zu Hause", null, { kind: "home" }), w("h", "2026-03-06", "Schule", null, { min: null, a: "08:00" }), w("i", "2026-03-09", "Schule", 0)];
+  const M = L.kmMissing(X, 2026); A.deepEqual(M.map(x => x.id), ["a", "b", "i"]); A.equal(new Set(M.map(x => x.d)).size, L.workYear(X, 2026).noKm);
+  const Y = X.map(x => M.includes(x) ? Object.assign({}, x, { km: 14 }) : x), r = L.workYear(Y, 2026); A.equal(r.noKm, 0); A.equal(r.ersteC, 2 * 14 * 38 + 12 * 38); A.equal(L.kmMissing(Y, 2026).length, 0);
+});
 test("Arbeitsorte: Koordinaten und Umzug", () => {
   A.deepEqual(L.coords("51.12345, 7.5432"), { lat: 51.12345, lon: 7.5432 }); A.deepEqual(L.coords("https://www.google.com/maps/@-33.8567,151.2152,17z"), { lat: -33.8567, lon: 151.2152 }); A.deepEqual(["Musterweg 5", "", "95.1234, 7.1234", "51,12345, 7,1"].map(L.coords), [null, null, null, null]);
   const w = (d, km) => ({ d, kind: "erste", a: "08:00", b: "13:00", pause: 0, km }); A.equal(L.workYear([w("2026-03-02", 14), w("2026-09-01", 30)], 2026).ersteC, 44 * 38);
