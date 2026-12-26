@@ -218,12 +218,28 @@ Jeder Computer wird einzeln eingerichtet. Am Handy, am Tablet und im Browser geh
 
 Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 
-1. **Feste Posten:** Gehalt, Miete, Strom, Versicherungen und Abos einmal eintragen. Sie zählen danach von selbst mit, auch Rechnungen, die nur alle paar Monate kommen.
+1. **Feste Posten:** Gehalt, Miete, Strom, Versicherungen und Abos einmal eintragen. Die App erinnert dich an sie, zählt sie aber erst, wenn du die Zahlung bestätigst (siehe „Zahlungen prüfen“).
 2. **Budgets festlegen:** zum Beispiel 600 Euro für Lebensmittel. Leere Felder heißen ohne Budget.
 3. **Ausgaben:** Bon aufnehmen, **Ohne Kassenbon** antippen oder „12,50 Rewe“ eintippen. Kennt die App das Geschäft nicht, fragt sie nach der Kategorie. Tippe auf eine Buchung, um sie zu ändern.
 4. **Sparziele:** Ziel und Datum eintragen, die App rechnet aus, wie viel im Monat nötig ist.
 
 Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
+
+### Alle Ausgaben in einer Liste
+
+Unter **Mehr**, **Alle Ausgaben** steht jede Ausgabe, die wirklich erfolgt ist. Steuer, Diagramme, Budgets und Auto zeigen dieselben Einträge. Was du hier änderst, gilt dort sofort.
+
+- **Steuer:** Tippe in der Zeile auf **Steuer**, fertig. Der Tag hängt nicht an „Arbeit & Schule“, du kannst ihn bei jeder Kategorie setzen. Bereich und Anteil änderst du unter **+ Tag** oder in der Buchung.
+- **Mehrere Tags:** Tippe auf **+ Tag** und wähle so viele, wie du magst, auch eigene wie „Balkon“. In den Diagrammen zählt nur die Hauptkategorie, damit kein Betrag doppelt vorkommt.
+- **Viele auf einmal:** **Mehrere auswählen**, Einträge anhaken, **ändern**. Vorher kannst du nach Text, Zeitraum, Person, Tag oder Herkunft filtern.
+- **Vertippt?** **Letzte Änderung zurücknehmen** steht oben in der Liste.
+- **Herkunft:** Unter jedem Eintrag steht, woher er kommt, zum Beispiel „Kassenbon gefilmt“, „Von Hand eingetragen“ oder „Import“ mit dem Namen der Datei. Vor Version 1.32 hat die App das nicht gespeichert. Dann steht dort, dass der Weg nicht vermerkt ist.
+
+### Zahlungen prüfen
+
+Feste Posten, geplante und zukünftige Beträge zählen nicht mit. Unter **Mehr**, **Zahlungen prüfen** steht, was fällig war. Hak an, was wirklich abgebucht wurde, und tippe auf **bezahlt**. Tag und Betrag kannst du vorher ändern. **Nicht bezahlt** nimmt den Monat von der Liste. Steht die Zahlung schon als Buchung in der App, schlägt sie das vor. Mit **Ja, das ist sie** entsteht keine zweite.
+
+**Alle Geräte aktualisieren:** Geräte mit einer Version vor 1.32 rechnen feste Posten noch so lange von selbst mit, bis du auf einem neuen Gerät etwas an dem Posten bestätigst oder änderst.
 
 **Du, die andere Person oder gemeinsam:** Bei jeder Ausgabe, jedem festen Posten, Budget und Sparziel wählst du, wem es gehört. Oben filterst du danach. Ein gemeinsames Budget zählt alle Ausgaben des Bereichs, ein persönliches nur die der Person. **Gemeinsam** teilt nichts auf: Bei der Steuer steht eine gemeinsame Ausgabe für sich, wer sie ansetzt, entscheidet ihr. Alte Einträge bleiben, wie sie sind, und lassen sich ändern.
 
@@ -322,7 +338,7 @@ Unter **Mehr**, **Arbeitszeit**:
 3. **Vergessen?** Mit **Nachtragen** geht es auch später.
 4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).
 
-Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Markieren kannst du jede Ausgabe und jeden festen Posten im Feld **Steuer**, mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
+Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Am schnellsten markierst du unter **Alle Ausgaben** mit einem Tipp auf **Steuer**. In der Buchung selbst geht es auch, dort mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
 
 ### Tätigkeitsstätten je Person und Strecken
 
@@ -405,7 +421,7 @@ Unter **Mehr**, **Freunde und Familie** legst du Personen an und trägst ein, al
 
 Unter **Mehr**, **Auto** legst du ein Auto an und trägst ein, wann Hauptuntersuchung, Inspektion, Reifenwechsel oder ein Werkstatttermin anstehen. Die App zeigt, wie viele Monate oder Tage noch bleiben, und schreibt den Termin auf Wunsch in den Google Kalender. Tippst du auf **Erledigt**, trägt sie den nächsten Termin und auf Wunsch die Kosten ein.
 
-Darunter stehen alle Autokosten des Jahres nach Art, zum Beispiel Tanken, Versicherung und Werkstatt. Ausgaben, die nach Auto klingen, schlägt die App dort vor. Versicherung und Kfz-Steuer trägst du als festen Posten ein.
+Darunter stehen alle Autokosten des Jahres nach Art, zum Beispiel Tanken, Versicherung und Werkstatt. Ausgaben, die nach Auto klingen, schlägt die App dort vor. Versicherung und Kfz-Steuer trägst du als festen Posten ein und bestätigst jede Zahlung.
 
 ## 12. Sicherung nach OneDrive
 

@@ -93,8 +93,8 @@ test("Geld: Beträge, feste Posten, Budgets, Sparziele", () => {
   const y = { id: "b", t: "Kfz", c: 40000, cat: "Versicherungen", every: 12, due: "2025-12-31" };
   A.equal(L.billDay(y, "2026-12"), "2026-12-31"); A.equal(L.billDay(y, "2026-11"), null); A.equal(L.billDay(y, "2024-12"), null);
   A.equal(L.billDay({ every: 1, due: "2026-01-31" }, "2026-02"), "2026-02-28"); A.equal(L.billDay({ every: 1, due: "2026-01-31", end: "2026-02-10" }, "2026-02"), null); A.equal(L.mAdd("2026-12", 1), "2027-01"); A.equal(L.mAdd("2026-01", -1), "2025-12");
-  const ctx = { today: "2026-12-23", events: [], bills: [y, { id: "g", t: "Gehalt", c: 200000, in: true, cat: "Einnahme", every: 1, due: "2026-01-01" }], money: [{ id: "1", d: "2026-12-02", c: 47000, cat: "Lebensmittel" }, { id: "2", d: "2026-11-30", c: 999, cat: "Lebensmittel" }, { id: "3", d: "2026-12-05", c: 1000, cat: "Sparen", goal: "z" }], budgets: [{ cat: "Lebensmittel", c: 50000 }] };
-  const m = L.money(ctx, "2026-12"); A.deepEqual([m.in, m.out, m.soon, m.left, m.days, m.budgets[0].used], [200000, 88000, 40000, 112000, 9, 47000]);
+  const ctx = { today: "2026-12-23", events: [], bills: [y, { id: "g", t: "Gehalt", c: 200000, in: true, cat: "Einnahme", every: 1, due: "2026-01-01" }], money: [{ id: "1", d: "2026-12-02", c: 47000, cat: "Lebensmittel" }, { id: "g1", d: "2026-12-01", c: 200000, in: true, bi: "g", bd: "2026-12-01" }, { id: "f", d: "2026-12-30", c: 7777, cat: "Lebensmittel" }, { id: "p", d: "2026-12-03", c: 7777, cat: "Lebensmittel", pl: 1 }, { id: "2", d: "2026-11-30", c: 999, cat: "Lebensmittel" }, { id: "3", d: "2026-12-05", c: 1000, cat: "Sparen", goal: "z" }], budgets: [{ cat: "Lebensmittel", c: 50000 }] };
+  const m = L.money(ctx, "2026-12"); A.deepEqual([m.in, m.out, m.left, m.days, m.budgets[0].used], [200000, 48000, 152000, 9, 47000]); // feste Posten, Zukünftiges und Unbestätigtes zählen nicht
   const h = L.hints(ctx).filter(x => x.k === "money").map(x => x.title); A.deepEqual(h.sort(), ["Budget für Lebensmittel fast aufgebraucht", "Kfz wird bald fällig"]);
   A.deepEqual(L.goal({ id: "z", target: 10000, saved: 3000, by: "2027-03-01" }, ctx.money, "2026-12-23"), { saved: 4000, rest: 6000, per: 2000 });
 });
@@ -163,7 +163,7 @@ test("Steuer: Pauschalen und markierte Ausgaben", () => {
   A.deepEqual(["Toner für Drucker", "Rewe", "normaler Einkauf", "GEW Beitrag", "gewürze", "Kita Januar", "Kfz-Haftpflicht", "Sonnenbrille", "1&1 Internet"].map(L.taxOf), ["Arbeitsmittel", "", "", "Berufsverband", "", "Kinderbetreuung", "Versicherungen", "", "Telefon und Internet"]);
   const M = [{ id: "a", d: "2026-03-01", c: 10000, t: "Laptop", tx: "Arbeitsmittel", txp: 60, bl: "ja" }, { id: "b", d: "2026-03-02", c: 500, t: "Seminar" }, { id: "c", d: "2026-03-03", c: 999, t: "Claude", tx: "" }, { id: "d", d: "2025-03-03", c: 1, t: "Laptop", tx: "Arbeitsmittel" }];
   const y = L.taxYear({ today: "2026-04-10", money: M, bills: [{ id: "k", t: "Kita", c: 20000, every: 1, due: "2026-01-05", tx: "Kinderbetreuung" }, { id: "i", t: "Internet", c: 3000, every: 1, due: "2026-01-05" }] }, "2026");
-  A.deepEqual([y.c, y.open, y.groups.map(g => [g.n, g.c]), y.maybe.map(x => x.t).sort()], [86000, 4, [["Arbeitsmittel", 6000], ["Kinderbetreuung", 80000]], ["Internet", "Seminar"]]);
+  A.deepEqual([y.c, y.open, y.groups.map(g => [g.n, g.c]), y.maybe.map(x => x.t).sort()], [6000, 0, [["Arbeitsmittel", 6000]], ["Seminar"]]);
   A.equal(L.taxGuess("claude", M), ""); A.equal(L.csv([["=1+1", 1.5, 'a;"b"', null]]), "\ufeff'=1+1;1,5;\"a;\"\"b\"\"\";\r\n");
 });
 test("Arbeitsorte: Koordinaten und Umzug", () => {
@@ -207,7 +207,7 @@ test("Import: Familien-Datei mit mehreren Personen, Erstattung und festen Posten
   A.deepEqual(r.money.map(m => [m.who, m.c, !!m.in, m.tx, m.txp]), [["p1", 2050, false, "Arbeitsmittel", 50], ["p2", -500, false, "", null], [null, 900, false, undefined, undefined], ["?Alex", 10000, true, undefined, undefined]]);
   A.deepEqual(r.bills.map(b => [b.t, b.c, b.every, b.due, b.end, b.who]), [["Strom", 8000, 1, "2026-01-15", "2026-06-30", null]]); A.equal(r.bad.length, 4);
   A.equal(I.fresh(r.money, r.money, I.mKey).length, 0); A.equal(I.fresh(r.bills, r.bills, I.bKey).length, 0);
-  const m = L.money({ today: "2026-03-31", money: r.money, bills: r.bills }, "2026-03"); A.deepEqual([m.in, m.out], [10000, 2050 - 500 + 900 + 8000]);
+  const m = L.money({ today: "2026-03-31", money: r.money, bills: r.bills }, "2026-03"); A.deepEqual([m.in, m.out], [10000, 2050 - 500 + 900]);
   A.throws(() => I.fromText('{"familie_import":3}', o), /neuer als die App/);
 });
 test("Mehrere Tätigkeitsstätten: Zuordnung im Import und längster Weg", () => {
@@ -598,7 +598,7 @@ test("Bon filmen: Abschnitte wachsen zusammen, Lesefehler fallen heraus", () => 
 });
 test("Ausgaben: Summen je Kategorie und Person, Zeiträume, Sortiergruppen", () => {
   const T = require("../ausgaben.js"), m = (id, d, t, c, cat, o) => Object.assign({ id, d, t, c, cat }, o), money = [m("a", "2026-12-01", "Lidl", 2000, "Wocheneinkauf", { who: "1", rab: 100 }), m("b", "2026-12-05", "Lidl", 1000, "Lebensmittel", {}), m("c", "2026-12-06", "Zoo", 3000, "Unternehmungen", { who: "2" }), m("d", "2026-11-06", "Zoo", 500, "Unternehmungen", {}), m("e", "2026-12-07", "Gehalt", 9999, "Einnahme", { in: true })], ctx = { money, bills: [{ id: "f", t: "Miete", c: 50000, cat: "Wohnen", every: 1, due: "2026-01-02" }], today: "2026-12-26" };
-  const all = T.sums(T.list(ctx, ["2026-12"], true), x => x.who || ""), few = T.sums(T.list(ctx, ["2026-12"], false), x => x.who || ""); A.equal(all.out, 56000); A.equal(few.out, 6000); A.equal(few.rab, 100); A.deepEqual(few.cat.map(c => c.k), ["Unternehmungen", "Wocheneinkauf", "Lebensmittel"]); A.deepEqual(few.who, { 1: 2000, "": 1000, 2: 3000 }); A.equal(few.shop.find(s => s.n === "Lidl").z, 2);
+  const all = T.sums(T.list(ctx, ["2026-12"], true), x => x.who || ""), few = T.sums(T.list(ctx, ["2026-12"], false), x => x.who || ""); A.equal(all.out, 6000); A.equal(few.out, 6000); A.equal(few.rab, 100); A.deepEqual(few.cat.map(c => c.k), ["Unternehmungen", "Wocheneinkauf", "Lebensmittel"]); A.deepEqual(few.who, { 1: 2000, "": 1000, 2: 3000 }); A.equal(few.shop.find(s => s.n === "Lidl").z, 2);
   A.equal(few.cat.reduce((n, c) => n + c.c, 0), few.out);
   A.equal(T.months("j", "2026-12", "2026-05").length, 5); A.equal(T.months("z", "2026-12", "2026-12")[0], "2026-01"); A.deepEqual(T.before("m", ["2026-01"]), ["2025-12"]); A.deepEqual(T.before("j", ["2026-01"]), ["2025-01"]);
   const G = T.groups([m("a", "2026-12-01", "Qwertz", 500, "Lebensmittel", { pos: [{ n: "Zahnpasta", c: 200 }, { n: "Shampoo", c: 300 }] }), m("b", "2026-12-02", "Qwertz", 700, "Lebensmittel", {}), m("c", "2026-12-02", "Zoo", 700, "Unternehmungen", { cs: 1 })]); A.equal(G.length, 1); A.equal(G[0].X.length, 2); A.equal(G[0].cat, "Drogerie & Kosmetik");
@@ -621,4 +621,26 @@ test("Kassenbons verschiedener Händler: Aufbau, Minuszeilen, Summe als Prüfung
 test("Antwort von Claude mit mehreren Bons", () => {
   const B = require("../beleg.js"), o = (l, s) => JSON.stringify({ laden: l, datum: "2026-12-12", summe: s, posten: [{ name: "Ding {rot}", preis: s }] }), k = s => "```json\n" + s + "\n```", now = "2026-12-26", S = t => B.answers(t, now).map(r => r.store + r.total);
   A.deepEqual(S("## 1\n" + k(o("Rewe", 5)) + "\nText\n" + k(o("dm", 7.5))), ["Rewe500", "dm750"]); A.deepEqual(S(o("Rewe", 5) + "\n\n" + o("dm", 7.5)), ["Rewe500", "dm750"]); A.deepEqual(S("[" + o("Rewe", 5) + "," + o("dm", 7.5) + "]"), ["Rewe500", "dm750"]); A.throws(() => B.answers("nichts", now));
+});
+test("Gesamtliste: Tags, Steuer unabhängig von der Kategorie, Herkunft, Suche", () => {
+  const T = require("../liste.js"), x = { id: "a", d: "2026-05-02", t: "Laden Eins", c: 1250, cat: "Kleidung", tags: ["Balkon"], pos: [{ n: "Handschuhe", c: 1250 }] };
+  const s = T.toggle(x, "Steuer", null, []); A.ok(s.tx); A.equal(s.txp, 100); A.equal(s.cat, "Kleidung"); A.deepEqual(L.tagsOf(s).slice().sort(), ["Balkon", "Kleidung", "Steuer"]); const n = T.toggle(s, "Steuer", null, []); A.equal(n.tx, ""); A.equal(x.tx, undefined);
+  A.deepEqual(T.toggle(x, "Garten", true, []).tags, ["Balkon", "Garten"]); A.deepEqual(T.toggle(x, "Balkon", null, []).tags, []); A.deepEqual(T.toggle(x, "Balkon", true, []).tags, ["Balkon"]); A.equal(T.toggle(x, "Kleidung", false, []).cat, "Kleidung"); const m = T.main(x, "Balkon"); A.deepEqual([m.cat, m.cs, m.tags], ["Balkon", 1, []]);
+  const O = y => T.origin(y); A.equal(O({ src: { k: "import", n: "Liste.xlsx, Zeile 3", at: "2026-06-01" } }).t, "Import: Liste.xlsx, Zeile 3, am 01.06.2026"); A.equal(O({ src: { k: "film", at: "2026-06-01" } }).g, "bon"); A.equal(O({ imp: "1" }).g, "import"); A.equal(O({}).g, "alt"); A.match(O({}).t, /nicht vermerkt/); A.match(O({ src: { k: "hand" }, sp: { k: "foto", at: "2026-06-02" } }).more, /fotografiert am 02\.06\.2026/);
+  const M = [s, x, { id: "b", d: "2026-06-02", t: "Laden Zwei", c: 999, cat: "Lebensmittel" }, { id: "c", d: "2026-06-03", t: "Lohn", c: 5, in: true }].map((y, i) => Object.assign({}, y, { id: "abcd"[i] })), F = o => T.find(M, o).map(y => y.id).join("");
+  A.equal(F({}), "cba"); A.equal(F({ tag: "Steuer" }), "a"); A.equal(F({ tag: "-" }), "cb"); A.equal(F({ tag: "Balkon" }), "ba"); A.equal(F({ tag: "+" }), "d"); A.equal(F({ q: "handsch eins" }), "ba"); A.equal(F({ q: "9,99" }), "c"); A.equal(F({ per: "2026-06" }), "c"); A.equal(F({ g: "import" }), "");
+});
+test("Feste Posten: zählen erst nach Bestätigung, auch neben Geräten mit älterer Version", () => {
+  const T = require("../liste.js"), b = { id: "miete", t: "Miete Wohnung", c: 50000, cat: "Wohnen", every: 1, due: "2026-08-31", end: "2026-11-30", who: null }, today = "2026-12-26", ctx = { today, bills: [b], money: [], events: [] };
+  A.deepEqual(L.dues(ctx).map(x => x.d), ["2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30"]); A.equal(L.money(ctx, "2026-09").out, 0);
+  const p = T.pay(b, "2026-09-30", "2026-10-01", 51000, { k: "fest" }); A.equal(p.id, "fpmiete-2026-09"); A.match(p.id, /^[A-Za-z0-9_-]{1,64}$/); const c2 = Object.assign({}, ctx, { money: [Object.assign({ id: p.id }, p.data)], bills: [Object.assign({}, b, { no: ["2026-08"] })] });
+  A.deepEqual(L.dues(c2).map(x => x.d), ["2026-10-31", "2026-11-30"]); A.equal(L.money(c2, "2026-10").out, 51000);
+  A.equal(L.dues(Object.assign({}, ctx, { money: [{ id: "m", d: "2026-09-02", t: "Miete", c: 49000, cat: "Wohnen" }] })).filter(x => x.hit).length, 1); // vorhandene Buchung wird vorgeschlagen, nicht verdoppelt
+  const o = L.billOut(b); A.deepEqual(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map(m => L.billDay(o, m)), [null, null, null, null, null]); A.deepEqual(L.billIn(o), b); A.deepEqual(L.billOut(o), o); const f = Object.assign({}, b); delete f.end; A.equal(L.billIn(L.billOut(f)).end, null);
+});
+test("Import: Herkunft je Eintrag und Datei, die nur die Herkunft nachträgt", () => {
+  const I = require("../import.js"), o = { places: [], acts: [], now: "2026-12-26", whoOf: () => "p1" }, J = { familie_import: 2, nur_herkunft: true, buchungen: [1, 2, 3].map(n => ({ person: "Robin", datum: "2026-03-04", betrag: n < 3 ? 5 : 7, art: "ausgabe", text: "Hefte", quelle: "Liste, Zeile " + n })), feste_posten: [{ person: "Robin", text: "Strom", betrag: 80, alle_monate: 1, faellig_ab: "2026-01-15", quelle: "Liste 2, Zeile 1" }] };
+  const r = I.fromText(JSON.stringify(J), o); A.equal(r.nur, true); A.deepEqual(r.names, []); A.deepEqual(r.money.map(x => x.q), ["Liste, Zeile 1", "Liste, Zeile 2", "Liste, Zeile 3"]); A.equal(r.bills[0].q, "Liste 2, Zeile 1"); A.equal(I.fromText(JSON.stringify(Object.assign({}, J, { nur_herkunft: false })), o).nur, false);
+  const old = r.money.slice(0, 2).map((x, i) => { const y = Object.assign({}, x, { id: "e" + i }); delete y.q; return y; }); A.deepEqual(I.origins(r.money, old, I.mKey), [{ id: "e0", q: "Liste, Zeile 1" }, { id: "e1", q: "Liste, Zeile 2" }]);
+  old[0].src = { k: "import", n: "schon da" }; A.deepEqual(I.origins(r.money, old, I.mKey).map(x => x.id), ["e1"]);
 });
