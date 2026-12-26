@@ -88,7 +88,7 @@ test("Zugang für Claude", () => {
 test("Geld: Beträge, feste Posten, Budgets, Sparziele", () => {
   A.deepEqual(["1.234,56 €", "12,5", "12.50", "1.200", "0", "abc", "-5", "12,345"].map(L.cents), [123456, 1250, 1250, 120000, 0, null, null, null]);
   A.deepEqual([L.euro(123456), L.euro(-5), L.euro(0), L.euro(123456, true), L.euro(100000000)], ["1.234,56 €", "−0,05 €", "0,00 €", "1.235 €", "1.000.000,00 €"]);
-  A.deepEqual(L.parseSpend("12,50 Rewe"), { c: 1250, t: "Rewe", cat: "Lebensmittel" }); A.deepEqual(L.parseSpend("Kino 9 €"), { c: 900, t: "Kino", cat: "Freizeit" }); A.equal(L.parseSpend("7,20").c, 720); A.equal(L.parseSpend("Rewe"), null); A.equal(L.parseSpend("0 Rewe"), null);
+  A.deepEqual(L.parseSpend("12,50 Rewe"), { c: 1250, t: "Rewe", cat: "Lebensmittel" }); A.deepEqual(L.parseSpend("Kino 9 €"), { c: 900, t: "Kino", cat: "Unternehmungen" }); A.equal(L.parseSpend("7,20").c, 720); A.equal(L.parseSpend("Rewe"), null); A.equal(L.parseSpend("0 Rewe"), null);
   A.equal(L.parseSpend("5 Rewe", [{ t: "rewe", d: "2026-01-01", cat: "Kinder" }]).cat, "Kinder"); // früher gewählte Kategorie gilt weiter
   const y = { id: "b", t: "Kfz", c: 40000, cat: "Versicherungen", every: 12, due: "2025-12-31" };
   A.equal(L.billDay(y, "2026-12"), "2026-12-31"); A.equal(L.billDay(y, "2026-11"), null); A.equal(L.billDay(y, "2024-12"), null);
@@ -264,8 +264,8 @@ test("Erweiterung für die Claude-App: baut, folgt der Umleitung und erklärt fa
 test("Kassenbon für die Steuer: Posten, Rabatt, Summe und Abwählen", () => {
   const B = require("../beleg.js"), now = "2026-12-24";
   const r = B.parse(["     STAPLES", "Musterstr. 12", "12345 Musterstadt", "Tel. 02301 123456", "HP 305 Toner schwarz   24,99 A", "Kopierpapier A4", "  3 x 4,99            14,97 A", "Ordner breit   2 x 2,49   4,98", "Schokoriegel           1,29 B", "Rabatt 10%            -2,00 A", "Zwischensumme         44,23", "SUMME       EUR       44,23", "Bar                   50,00", "MwSt 19% 6,85", "12.12.2026 14:33", "Umtausch bis 10.01.2027"].join("\n"), now);
-  A.equal(r.store, "Staples"); A.equal(r.date, "2026-12-12"); A.equal(r.total, 4423); A.deepEqual(r.items.map(x => x.c), [2499, 1497, 498, 129, -200]); A.equal(r.items[1].n, "Kopierpapier A4");
-  A.deepEqual(B.split(r.items, r.total), { tax: 4423, off: 0, gap: 0 }); r.items[3].take = false; A.deepEqual(B.split(r.items, r.total), { tax: 4294, off: 129, gap: 0 }); A.equal(B.category(r.items, r.store), "Arbeitsmittel"); A.match(B.label(r.items, r.store), /^Staples: HP 305 Toner schwarz/);
+  A.equal(r.store, "Staples"); A.equal(r.date, "2026-12-12"); A.equal(r.total, 4423); A.deepEqual(r.items.map(x => x.c), [2499, 1497, 498, 129]); A.equal(r.rab, 200); A.equal(r.items[1].n, "Kopierpapier A4");
+  A.deepEqual(B.split(r.items, r.total, r.rab), { tax: 4423, off: 0, rab: 200, rabOff: 0, gap: 0 }); r.items[3].take = false; { const q = B.split(r.items, r.total, r.rab); A.equal(q.gap, 0); A.equal(q.rab, 194); A.equal(q.rabOff, 6); A.equal(q.tax, 4300); A.equal(q.tax + q.off, 4423); } A.equal(B.category(r.items, r.store), "Arbeitsmittel"); A.match(B.label(r.items, r.store), /^Staples: HP 305 Toner schwarz/);
   const t = B.parse("Buchhandlung Sonnenschein\n9783161484100 Schulbuch Physik 8  32,50 €\nGesamtbetrag 32,50 €\nDatum: 3. Dezember 2026", now); A.equal(t.date, "2026-12-03"); A.equal(t.total, 3250); A.equal(t.items[0].n, "Schulbuch Physik 8"); A.equal(B.category(t.items, t.store), "Fachliteratur");
   A.equal(B.parse("Saturn\nNotebook X14 1.199,00\nTotal EUR 1.199,00", now).total, 119900);
   A.equal(B.split([{ c: 500, take: true }], 1200).gap, 700); A.equal(B.split([{ c: 500, take: true }], 1200).tax, 1200); // eine Zeile fehlt: die Summe zählt
@@ -579,4 +579,27 @@ test("Meine Geräte: Abschnitte und Orte wandern in eigenen Bereichen", () => {
   A.deepEqual(OW.flat(G, ["tage"]), {}); const F = OW.flat(G, ["gang", "orte"]); A.deepEqual(Object.keys(F).sort(), ["gang-2026q4", "orte-x"]);
   const N = {}; Object.values(F).forEach(o => Object.keys(o).forEach(k => OW.put(N, k, o[k]))); A.deepEqual(N, G);
   Object.values(F).forEach(o => Object.keys(o).forEach(k => OW.put(N, k, null))); A.deepEqual(N, { sd: {}, geo: {}, wa: {} });
+});
+test("Kategorien: alte Namen, Vorschläge und Wocheneinkauf im Budget", () => {
+  A.equal(L.catNow({ cat: "Freizeit", t: "Kino" }), "Unternehmungen"); A.ok(L.CATS.includes(L.catNow({ cat: "Freizeit", t: "irgendwas" }))); L.CATS.forEach(c => A.equal(L.catNow({ cat: c, t: "x" }), c));
+  A.equal(L.catHit("dm Drogerie"), "Drogerie & Kosmetik"); A.equal(L.catHit("Qwertz"), ""); A.equal(L.catHit("Qwertz Mitte", [{ t: "Qwertz Mitte", d: "2026-01-01", cat: "Geschenke", cs: 1 }]), "Geschenke");
+  A.deepEqual(L.budCats({ cat: "Lebensmittel" }, [{ cat: "Lebensmittel" }]).sort(), ["Lebensmittel", "Wocheneinkauf"]); A.deepEqual(L.budCats({ cat: "Lebensmittel" }, [{ cat: "Lebensmittel", c: 1 }, { cat: "Wocheneinkauf", c: 1 }]), ["Lebensmittel"]);
+});
+test("Rabatte: gesammelt je Bon, Posten behalten ihren Preis", () => {
+  const B = require("../beleg.js"), r = B.parse("LIDL\nVollmilch 1,19 A\nLidl Plus Rabatt -0,20\nWaschmittel 5,95 B\nLidl Plus Rabatt -0,68\nzu zahlen 6,26\n12.12.2026", "2026-12-24");
+  A.equal(r.store, "Lidl"); A.equal(r.total, 626); A.equal(r.rab, 88); A.deepEqual(r.items.map(x => x.c), [119, 595]);
+  const o = B.old({ c: 626, pos: [{ n: "Milch", c: 119 }, { n: "Waschmittel", c: 595 }, { n: "Lidl Plus Rabatt", c: -88 }] }); A.equal(o.rab, 88); A.equal(o.pos.length, 2);
+});
+test("Bon filmen: Abschnitte wachsen zusammen, Lesefehler fallen heraus", () => {
+  const V = require("../kassen.js"), I = l => ({ items: l.map(x => ({ n: x[0], c: x[1] })) }), st = V.start();
+  V.feed(st, Object.assign(I([["Milch", 119], ["Brot", 249], ["Käse", 299]]), { store: "Lidl", date: "2026-12-12" })); V.feed(st, I([["Milch", 119], ["Brot", 249], ["Käse", 299]])); V.feed(st, I([["Brot", 249], ["Kase", 299], ["Eier", 329], ["Milch", 119]])); V.feed(st, Object.assign(I([["Eier", 329], ["Milch", 119], ["Lidl Plus Rabatt", -68]]), { total: 1047 }));
+  A.deepEqual(V.live(st).map(x => x.c), [119, 249, 299, 329, 119, -68]); A.equal(V.sum(st), V.total(st)); const r = V.result(st); A.equal(r.rab, 68); A.equal(r.items.length, 5); A.equal(r.store, "Lidl"); A.equal(r.total, 1047);
+});
+test("Ausgaben: Summen je Kategorie und Person, Zeiträume, Sortiergruppen", () => {
+  const T = require("../ausgaben.js"), m = (id, d, t, c, cat, o) => Object.assign({ id, d, t, c, cat }, o), money = [m("a", "2026-12-01", "Lidl", 2000, "Wocheneinkauf", { who: "1", rab: 100 }), m("b", "2026-12-05", "Lidl", 1000, "Lebensmittel", {}), m("c", "2026-12-06", "Zoo", 3000, "Unternehmungen", { who: "2" }), m("d", "2026-11-06", "Zoo", 500, "Unternehmungen", {}), m("e", "2026-12-07", "Gehalt", 9999, "Einnahme", { in: true })], ctx = { money, bills: [{ id: "f", t: "Miete", c: 50000, cat: "Wohnen", every: 1, due: "2026-01-02" }], today: "2026-12-26" };
+  const all = T.sums(T.list(ctx, ["2026-12"], true), x => x.who || ""), few = T.sums(T.list(ctx, ["2026-12"], false), x => x.who || ""); A.equal(all.out, 56000); A.equal(few.out, 6000); A.equal(few.rab, 100); A.deepEqual(few.cat.map(c => c.k), ["Unternehmungen", "Wocheneinkauf", "Lebensmittel"]); A.deepEqual(few.who, { 1: 2000, "": 1000, 2: 3000 }); A.equal(few.shop.find(s => s.n === "Lidl").z, 2);
+  A.equal(few.cat.reduce((n, c) => n + c.c, 0), few.out);
+  A.equal(T.months("j", "2026-12", "2026-05").length, 5); A.equal(T.months("z", "2026-12", "2026-12")[0], "2026-01"); A.deepEqual(T.before("m", ["2026-01"]), ["2025-12"]); A.deepEqual(T.before("j", ["2026-01"]), ["2025-01"]);
+  const G = T.groups([m("a", "2026-12-01", "Qwertz", 500, "Lebensmittel", { pos: [{ n: "Zahnpasta", c: 200 }, { n: "Shampoo", c: 300 }] }), m("b", "2026-12-02", "Qwertz", 700, "Lebensmittel", {}), m("c", "2026-12-02", "Zoo", 700, "Unternehmungen", { cs: 1 })]); A.equal(G.length, 1); A.equal(G[0].X.length, 2); A.equal(G[0].cat, "Drogerie & Kosmetik");
+  A.deepEqual(T.odd([{ id: "1", n: "Zahnpasta", q: 1 }, { id: "2", n: "Milch", q: 1 }, { id: "3", n: "Zahnpasta", q: 1, fo: 1 }]).map(y => [y.s.id, y.sure]), [["1", true]]);
 });

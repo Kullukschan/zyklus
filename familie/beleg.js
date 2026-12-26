@@ -1,4 +1,4 @@
-/* Kassenbon für die Steuer: Geschäft, Datum, Posten mit Preis und Summe aus dem gelesenen Text holen. Anders als beim Einkauf zählt hier jede Zeile mit einem Preis, auch Rabatt und Pfand. Ohne Oberfläche, damit es sich testen lässt. */
+/* Kassenbon: Geschäft, Datum, Posten mit Preis und Summe aus dem gelesenen Text holen. Anders als beim Einkauf zählt hier jede Zeile mit einem Preis, auch Rabatt und Pfand. Ohne Oberfläche, damit es sich testen lässt. */
 (function (root) {
   "use strict";
   const L = root.FL || require("./logic.js");
@@ -28,7 +28,9 @@
   }
   /** → { store, date, total, items: [{ n, c, take }], lines }, Beträge in Cent; lines: lesbare Zeilen, die kein Posten wurden */
   const ADDR = /(?<!\d)\d{5}\s+[a-zäöü]|\bweg\s\d|mbh|:|str\.|stra(ß|ss)e|www\.|@|\.de\b|gmbh|vielen d|r(ü|u)cknahme|willkommen|umtausch|kreditkarte|kundenbeleg|\bkarte\b|zahlung/i;
-  function parse(txt, today) {
+  function parse(txt, today) { return rabs(parse0(txt, today)); }
+  /** Mit den Rabatten als eigene Zeilen, so wie sie dastehen */
+  function parse0(txt, today) {
     let r = scan(txt, today); // steht der Kartenbeleg oben, kommt die Summe vor den Posten
     if (!r.items.length && r.total) { const z = scan(txt, today, true); z.items = z.items.filter(x => x.c !== r.total && !ADDR.test(x.n)); if (z.items.length) r = Object.assign(z, { total: r.total }); }
     const has = r.items.map(x => x.n); r.lines = [...new Set(String(txt || "").split(/\r?\n/).filter(l => !SKIP.test(l) && !SUM.test(l) && !ADDR.test(l)).map(l => { const P = prices(l); return tidy(P.length ? l.slice(0, P[0].at) : l); }))].filter(n => rest(n).length >= 4 && !/(?=\S*\d)(?=\S*[a-z])\S{13,}|[bcdfghjklmnpqrstvwxz]{6,}/i.test(n) && n !== r.store && !has.includes(n) && L.norm(n) !== L.norm(r.store)).slice(0, 15);
@@ -65,21 +67,43 @@
     try { o = JSON.parse(s); } catch (e) { throw new Error("Im Text steckt kein lesbarer Bon. Kopiere bitte die ganze Antwort von Claude."); }
     const eur = v => typeof v === "number" ? Math.round(v * 100) : L.cents(v), items = (o && Array.isArray(o.posten) ? o.posten : []).slice(0, 200).map(x => ({ n: L.str(x && x.name, 80), c: eur(x && x.preis), take: true })).filter(x => x.n && x.c);
     const total = eur(o && o.summe) || null; if (!items.length && !total) throw new Error("In der Antwort stehen weder Posten noch eine Summe.");
-    return { store: L.str(o.laden, 40), date: day(String(o.datum || ""), today), total, items };
+    return rabs({ store: L.str(o.laden, 40), date: day(String(o.datum || ""), today), total, items });
   }
+  /** Rabattzeilen wie „Lidl Plus Rabatt -0,68“. Pfand und Storno gehören nicht dazu. */
+  const isRab = x => x.c < 0 && !/pfand|leergut|storno|r(ü|ue)ckgabe|retoure/i.test(x.n) && /rabatt|coupon|gutschein|nachla(ss|ß)|vorteil|ersparnis|gespart|sparpreis|aktion|bonus|treue|payback|lidl\s?plus|%/i.test(x.n);
+  /** Posten behalten ihren Preis vom Regal, alle Rabatte eines Bons werden eine Summe */
+  const rabs = r => { const X = r.items.filter(isRab); r.rab = (r.rab || 0) - X.reduce((a, x) => a + x.c, 0); r.items = r.items.filter(x => !isRab(x)); return r; };
+  /** Früher gespeicherte Rabattposten einer Ausgabe genauso behandeln */
+  const old = o => { if (!(o.pos || []).some(isRab)) return o; const r = rabs({ items: o.pos, rab: o.rab }); return Object.assign(o, { pos: r.items, rab: r.rab }); };
+  /** Rabatt nach dem Ergänzen: derselbe Bon noch einmal zählt nicht doppelt */
+  const moreRab = (o, items, rab) => { const n = (o.pos || []).length; return (n && join(o.pos, items).length === n ? o.rab || rab : (o.rab || 0) + (rab || 0)) || null; };
   const add = X => X.reduce((a, x) => a + (x.c || 0), 0);
-  /** Was gilt für die Steuer, was ist privat? Die Summe auf dem Bon geht vor, falls eine Zeile nicht gelesen wurde. */
-  function split(items, total) { const off = add(items.filter(x => !x.take)), all = total || add(items); return { tax: Math.max(0, all - off), off: Math.max(0, off), gap: total && items.length && items.every(x => x.c != null) ? total - add(items) : 0 }; }
+  /** Was gehört zur gewählten Kategorie, was nicht? Rabatte teilen sich nach dem Preis auf. Die Summe auf dem Bon geht vor, falls eine Zeile nicht gelesen wurde. */
+  function split(items, total, rab) { rab = rab || 0; const sum = add(items), off0 = Math.max(0, add(items.filter(x => !x.take))), all = total || sum - rab, part = rab && sum > 0 ? Math.min(rab, Math.round(rab * off0 / sum)) : 0; return { tax: Math.max(0, all - off0 + part), off: off0 - part, rab: rab - part, rabOff: part, gap: total && items.length && items.every(x => x.c != null) ? total - sum + rab : 0 }; }
   /** Steuerkategorie nach dem größten Betrag; ohne Stichwort Arbeitsmittel */
   function category(items, store) { const S = {}; items.filter(x => x.take && x.c > 0).forEach(x => { const k = L.taxOf(x.n) || (/\bbuch\b|buecher|bücher|isbn/i.test(x.n) ? "Fachliteratur" : ""); if (k) S[k] = (S[k] || 0) + x.c; }); const k = Object.keys(S).sort((a, b) => S[b] - S[a])[0]; return k || (/thalia|hugendubel|mayersche|osiander|buchhandlung/i.test(store) ? "Fachliteratur" : L.taxOf(store) || "Arbeitsmittel"); }
   /** kurzer Text für die Liste, zum Beispiel "Staples: Toner HP 305, Kopierpapier" */
   function label(items, store) { const T = items.filter(x => x.take && x.n && !(x.c < 0)).sort((a, b) => (b.c || 0) - (a.c || 0)), n = T.slice(0, 2).map(x => x.n).join(", ") + (T.length > 2 ? " und mehr" : ""); return ([store, n].filter(Boolean).join(": ") || "Kassenbon").slice(0, 120); }
+  /** Nur ein bekanntes Geschäft, sonst "" */
+  const brand = t => { const l = String(t || "").split(/\r?\n/), s = shop(l); return s === "Lidl" || SHOPS.includes(s) ? s : ""; };
+  /** Wofür war der Einkauf? Erst nach dem Geschäft, sonst nach dem größten Betrag unter den Posten. "" wenn unklar */
+  function what(items, store, old) {
+    const s = store ? L.catHit(store, old) : "", own = s && (old || []).some(x => x.cs && x.cat === s && L.shopKey(x.t) === L.shopKey(store)); if (s && (s !== "Lebensmittel" || own)) return s;
+    if (items.filter(x => x.take !== false && x.c > 0 && L.food(x.n) && !L.NONFOOD.test(x.n)).length >= 8) return "Wocheneinkauf"; if (s) return s; // so viel Essen auf einem Bon ist der große Einkauf const S = {};
+    const S = {}; items.filter(x => x.take !== false && x.c > 0).forEach(x => { const k = L.catHit(x.n) || (L.food(x.n) && !L.NONFOOD.test(x.n) ? "Lebensmittel" : ""); if (k) S[k] = (S[k] || 0) + x.c; }); return Object.keys(S).sort((a, b) => S[b] - S[a])[0] || "";
+  }
+  /** Steht auf dem Bon, wie lange man umtauschen kann? → letzter Tag oder "" */
+  function back(t, d) {
+    const s = String(t || "").replace(/\s+/g, " "), w = "(?:umtausch|r(?:ü|ue|u)ckgabe|zur(?:ü|ue|u)ck)", m = s.match(new RegExp(w + "[^.!]{0,60}?(\\d{1,3})\\s*(tag(?:en|e)?|wochen?|monat(?:en|e)?)\\b", "i")) || s.match(new RegExp("(\\d{1,3})\\s*(tag(?:en|e)?|wochen?|monat(?:en|e)?)[^.!]{0,30}?" + w, "i"));
+    if (m && d) { const n = +m[1] * (/^w/i.test(m[2]) ? 7 : /^m/i.test(m[2]) ? 30 : 1); if (n > 0 && n <= 400) return L.addDays(d, n); }
+    const b = s.match(new RegExp(w + "[^.!]{0,30}?bis(?: zum)? (\\d{1,2})\\.(\\d{1,2})\\.(20\\d\\d)", "i")); return b ? day(b[1] + "." + b[2] + "." + b[3]) || "" : "";
+  }
   /** Zu welcher vorhandenen Ausgabe passt der Bon? → [{ m, sure }], beste zuerst. sure: gleicher Betrag, am selben Tag oder wenige Tage später gebucht */
   function match(list, c, d, store) {
     const s = L.fold(store); return (list || []).filter(m => !m.in && !m.goal && m.c > 0).map(m => { const n = L.diff(d, m.d), same = m.c === c, sure = same && n >= -1 && n <= 5, shop = s.length > 1 && (" " + L.fold(m.t) + " ").includes(" " + s + " "), a = Math.abs(n), near = c && Math.abs(m.c - c) <= Math.max(100, c * .05); return { m, sure, s: sure ? a : same && a <= 31 ? 100 + a : shop && a <= 7 ? 200 + a : near && a <= 3 ? 300 + a : -1 }; }).filter(x => x.s >= 0).sort((a, b) => a.s - b.s).slice(0, 8).map(x => ({ m: x.m, sure: x.sure }));
   }
   /** Posten ergänzen; was mit Name und Preis schon dasteht, kommt nicht noch einmal dazu */
   function join(old, add1) { const K = x => L.fold(x.n) + "|" + (x.c == null ? "" : x.c), n = {}; (old || []).forEach(x => { n[K(x)] = (n[K(x)] || 0) + 1; }); return (old || []).concat((add1 || []).filter(x => { if (n[K(x)]) { n[K(x)]--; return false; } return true; })); }
-  const api = { parse, answer, split, category, label, match, join };
+  const api = { parse, answer, split, category, label, match, join, brand, what, back, prices, day, isRab, rabs, old, moreRab, raw: parse0 };
   if (typeof module === "object" && module.exports) module.exports = api; else root.BELEG = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

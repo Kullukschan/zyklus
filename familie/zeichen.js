@@ -16,6 +16,9 @@ const SYM = {
   geld: '<rect x="3.5" y="6.5" width="17" height="13" rx="2.5"/><path d="M3.5 9.5 15 4.5v2M20.5 11h-4a2 2 0 0 0 0 4h4"/>',
   ausgabe: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.8a4.4 4.4 0 1 0 0 6.4M7 11h5.5M7 13.2h5.5"/>',
   arbeit: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5h6v2.5M3.5 12.5h17M12 11.5v2"/>',
+  ausgaben: '<path d="M12 3.5v8.5h8.5A8.5 8.5 0 1 1 12 3.5z"/><path d="M15.5 3.7a8.5 8.5 0 0 1 4.8 4.8h-4.8z"/>',
+  aufheben: '<path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="m9 10.5 2.2 2.2 4-4"/>',
+  sortieren: '<path d="M4 6h9M4 12h6M4 18h3M17 5v14M13.5 15.5 17 19l3.5-3.5"/>',
   steuer: '<path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="m9.5 13.5 5-5M9.7 8.7h.01M14.3 13.3h.01"/>',
   auto: '<path d="M4 17v-4.5L6 7h12l2 5.5V17zM4 12.5h16M4 17v2h3v-2M17 17v2h3v-2M7.5 14.8h1M15.5 14.8h1"/>',
   inventar: '<path d="m12 3.5 8 4v9l-8 4-8-4v-9zM4 7.5l8 4 8-4M12 11.5v9"/>',
@@ -46,7 +49,7 @@ const SYM = {
   geburtstag: '<path d="M4 20v-6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V20zM4 16c2 1.5 3.3 1.5 5.3 0 2 1.5 3.4 1.5 5.4 0 2 1.5 3.3 1.5 5.3 0M12 11.5V8M12 5.5V4"/>'
 };
 /** Bereich → Funktionen; daraus folgt die Farbe (style.css, Klassen a-…) */
-const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "ausgabe", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
+const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "ausgabe", "ausgaben", "aufheben", "sortieren", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
 const areaOf = k => Object.keys(AREA).find(a => AREA[a].includes(k)) || "sys";
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SYM[k] || SYM.hinweis}</svg>`;
 /** Symbol auf getönter Fläche */
@@ -56,7 +59,7 @@ const mini = k => `<span class="mi a-${areaOf(k)}">${svg(k)}</span>`;
 /** Überschrift eines Abschnitts */
 const sec = (k, t) => `<h2 class="sec">${badge(k)}${t}</h2>`;
 /** Reihenfolge und Gruppen auf „Mehr“ */
-const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["geld", "bons", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"]]];
+const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["geld", "ausgaben", "bons", "aufheben", "sortieren", "arbeit", "steuer"]], ["Auto und Zuhause", ["auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"]]];
 /** Symbol zu einem Hinweis oder einem Feld über dem Kalender */
-const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto" };
+const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto", bon: "bons" };
 const CHIPSYM = { shop: "einkauf", friend: "freunde", meal: "essen", todo: "todo", doc: "arzt", work: "arbeit", sport: "sport", bday: "geburtstag" };

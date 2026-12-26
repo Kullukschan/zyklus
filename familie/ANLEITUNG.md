@@ -220,16 +220,48 @@ Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 
 1. **Feste Posten:** Gehalt, Miete, Strom, Versicherungen und Abos einmal eintragen. Sie zählen danach von selbst mit, auch Rechnungen, die nur alle paar Monate kommen.
 2. **Budgets festlegen:** zum Beispiel 600 Euro für Lebensmittel. Leere Felder heißen ohne Budget.
-3. **Ausgaben:** „12,50 Rewe“ eintippen genügt, die Kategorie wählt die App selbst. Tippe auf eine Buchung, um sie zu ändern.
+3. **Ausgaben:** Bon aufnehmen, **Ohne Kassenbon** antippen oder „12,50 Rewe“ eintippen. Kennt die App das Geschäft nicht, fragt sie nach der Kategorie. Tippe auf eine Buchung, um sie zu ändern.
 4. **Sparziele:** Ziel und Datum eintragen, die App rechnet aus, wie viel im Monat nötig ist.
 
 Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
 
 **Du, die andere Person oder gemeinsam:** Bei jeder Ausgabe, jedem festen Posten, Budget und Sparziel wählst du, wem es gehört. Oben filterst du danach. Ein gemeinsames Budget zählt alle Ausgaben des Bereichs, ein persönliches nur die der Person. **Gemeinsam** teilt nichts auf: Bei der Steuer steht eine gemeinsame Ausgabe für sich, wer sie ansetzt, entscheidet ihr. Alte Einträge bleiben, wie sie sind, und lassen sich ändern.
 
+### Kassenbon aufnehmen
+
+Tippe oben auf **Scannen**, dann **Kassenbon**. Das geht für jeden Einkauf.
+
+1. **Bon filmen:** Halte die Kamera so nah über den Anfang, dass der Bon die Breite füllt. Erkannte Preise erscheinen im Bild, die Posten darunter. Mit dem Häkchen bestätigst du jeden einzeln, mit dem Kreuz verwirfst du ihn, Name und Preis lassen sich antippen und ändern. **Alle bestätigen** geht auch.
+2. **Langer Bon:** Geh langsam nach unten und halt kurz an. Zwei oder drei Zeilen vom vorigen Abschnitt sollten im Bild bleiben. Die App zeigt, wie viel bis zur Summe noch fehlt, und meldet, wenn alles passt.
+3. **Lieber ein Foto?** Auch das geht, ebenso das Eintippen von Hand.
+4. **Kategorie antippen:** zum Beispiel Wocheneinkauf, Drogerie & Kosmetik, Kleidung, Geschenke oder Unternehmungen. Die App schlägt eine vor und merkt sich deine Wahl für das Geschäft. **Für die Steuer** tippst du zusätzlich an.
+5. **Etwas anderes dabei?** Haken beim Posten weg, dann bekommt der Rest eine eigene Kategorie.
+
+**Kein Kassenbon vorhanden:** Das wählst du beim Eintragen an. Auch dann gehört eine Kategorie dazu.
+
+**Aufheben für Umtausch oder Garantie:** Setz den Haken. Die App schlägt eine Frist vor: beim Umtausch die vom Bon oder 14 Tage, bei Garantie zwei Jahre. Prüf sie, denn den Umtausch regelt jedes Geschäft selbst. Dazu kannst du eintragen, wo der Bon liegt. Unter **Mehr**, **Aufgehobene Bons** steht alles nach Frist, und die App erinnert dich vorher.
+
+**Foto behalten:** Auf Wunsch bleibt ein Foto vom Bon, nur auf dem Gerät, mit dem du es gemacht hast.
+
+**Rabatte:** Zeilen wie „Lidl Plus Rabatt −0,68“ zählt die App je Bon zusammen. Die Posten behalten ihren Preis vom Bon, als Ausgabe zählt, was du bezahlt hast. Nimmst du Posten heraus, teilt sie den Rabatt anteilig auf.
+
+### Wofür ausgegeben: Diagramme
+
+Unter **Mehr**, **Wofür ausgegeben?** siehst du Monat, Jahr oder zwölf Monate nach Kategorie, im Verlauf und nach Geschäft. Oben wählst du alle, eine Person oder **Gemeinsam**. Ohne Auswahl zeigen Farben, wer was ausgegeben hat. Tippe auf eine Kategorie, dann stehen darunter ihr Verlauf und die Einträge. Unten steht alles als Tabelle, auch zum Speichern.
+
+**Wocheneinkauf und Lebensmittel** sind zwei Kategorien. Ein Budget für Lebensmittel zählt den Wocheneinkauf mit, solange er kein eigenes Budget hat.
+
+### Frühere Ausgaben sortieren
+
+Unter **Mehr**, **Ausgaben sortieren** fasst die App alles, was du noch nicht selbst zugeordnet hast, nach Geschäft zusammen und schlägt eine Kategorie vor. **Passt** gilt für die ganze Gruppe und für künftige Einkäufe dort. Einzelne Einträge ordnest du darunter anders zu. **Letzten Schritt zurücknehmen** macht es rückgängig.
+
+Darunter steht, was in der Speisekammer vermutlich kein Essen ist. Mit einem Tipp kommt es heraus und beim nächsten Bon nicht wieder hinein. Deine Ausgaben ändern sich dadurch nicht.
+
+Einige Kategorien haben neue Namen, etwa **Imbiss & Restaurant** statt Essen gehen. Frühere Einträge ordnet die App selbst um. Aus **Auto & Bahn** sind **Auto & Tanken** und **Bus & Bahn** geworden: Ein altes Budget dafür gilt jetzt nur für Auto & Tanken.
+
 ### Posten nachtragen
 
-Zu jeder Ausgabe kannst du später einzelne Posten ergänzen, auch zu importierten. Tippe auf die Ausgabe und dann auf **Posten und Kassenbon**. Dort schreibst du Posten von Hand dazu oder tippst auf **Kassenbon scannen**. Der Betrag der Ausgabe bleibt, wie er ist. Steht auf dem Bon ein anderer, sagt die App es, und du übernimmst ihn mit **Betrag vom Bon nehmen**.
+Zu jeder Ausgabe kannst du später einzelne Posten ergänzen, auch zu importierten. Tippe auf die Ausgabe und dann auf **Posten**. Dort schreibst du Posten von Hand dazu oder tippst auf **Kassenbon scannen**. Der Betrag der Ausgabe bleibt, wie er ist. Steht auf dem Bon ein anderer, sagt die App es, und du übernimmst ihn mit **Betrag vom Bon nehmen**.
 
 ### Digitale Kassenbons
 
@@ -252,13 +284,13 @@ Gespeichert wird erst, wenn du auf **übernehmen** tippst. Das lässt sich direk
 
 ### Scannen und fotografieren
 
-Der Knopf **Scannen** steht oben auf jeder Seite, auf schmalen Handys nur als Kamera, und als Erstes unter **Mehr**. Dort wählst du, wohin es geht: digitale Kassenbons (Abschnitt 6), Kassenbon für die Steuer (Abschnitt 8), Kassenbon vom Einkauf und Produkte für die Speisekammer (Abschnitt 7) oder Sachen fürs Inventar (Abschnitt 9).
+Der Knopf **Scannen** steht oben auf jeder Seite, auf schmalen Handys nur als Kamera, und als Erstes unter **Mehr**. Dort wählst du, wohin es geht: Kassenbon, Einkauf ohne Kassenbon und digitale Kassenbons (Abschnitt 6), Produkte für die Speisekammer (Abschnitt 7) oder Sachen fürs Inventar (Abschnitt 9).
 
 ## 7. Speisekammer
 
 Unter **Essen**, oben auf **Speisekammer**.
 
-1. **Bon scannen:** Kassenbon glatt hinlegen, fotografieren, Vorschläge prüfen. Name, Menge und Ort lassen sich ändern, Haken weg heißt: nicht übernehmen. Korrekturen merkt sich die App für den nächsten Bon. Auf Wunsch trägt sie die Summe gleich als Ausgabe ein, und Gekauftes hakt sie auf der Einkaufsliste ab.
+1. **Bon scannen:** Kassenbon filmen oder glatt hinlegen und fotografieren, Vorschläge prüfen. Name, Menge und Ort lassen sich ändern, Haken weg heißt: nicht übernehmen. Korrekturen merkt sich die App für den nächsten Bon. Auf Wunsch trägt sie die Summe gleich als Ausgabe ein, und Gekauftes hakt sie auf der Einkaufsliste ab.
 2. **Zerknitterter Bon:** auf **Auftrag kopieren** tippen, das Foto mit dem Auftrag an Claude schicken und die Antwort in der App einfügen.
 3. **Etwas verbraucht:** Produkt antippen, Grund wählen (gegessen, gekocht, war schlecht, ausgelaufen, sonst verloren) und Menge eintragen. Unter **Zuletzt verwendet** lässt sich das zurücknehmen.
 4. **Gekocht:** Zutaten und Mengen wählen, dann eintragen, wer wie viel gegessen hat, zum Beispiel 40 % oder 1/3. Von 2000 kcal sind 40 % also 800 kcal. Der Rest bleibt in der Speisekammer, bis ihn jemand isst oder wegwirft.
@@ -311,15 +343,15 @@ Passen schon eingetragene Tage nicht dazu, schlägt die App die Berichtigung vor
 
 ### Kassenbon für die Steuer
 
-Unter **Steuer** auf **Kassenbon fotografieren** tippen. Die App liest Geschäft, Datum, Posten und Summe auf dem Handy. Der ganze Bon zählt für die Steuer, in die Speisekammer kommt nichts davon.
+Unter **Steuer** den Bon aufnehmen, gefilmt oder als Foto (Abschnitt 6). Die App liest Geschäft, Datum, Posten und Summe auf dem Handy. Der ganze Bon zählt für die Steuer, in die Speisekammer kommt nichts davon.
 
-1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten und Kassenbon**.
+1. **Posten:** Was die App lesen konnte, steht schon da. Fehlt etwas, schreib es in das nächste freie Feld. Es kommt immer ein neues dazu, auch für lange Bons. Der Preis ist freiwillig. Unter **Zeilen vom Bon übernehmen** tippst du an, was die App lesen, aber nicht zuordnen konnte. Auch später geht das noch: Ausgabe antippen, dann **Posten**.
 2. **Prüfen:** Geschäft, Datum, Summe und Preise lassen sich ändern. Ergeben die Posten nicht die Summe, sagt die App es. Dann zählt die Summe auf dem Bon.
 3. **Etwas Privates dabei?** Haken weg. Die App zieht den Posten ab und trägt ihn auf Wunsch als normale Ausgabe ein.
 4. **Kategorie und Anteil:** Die App schlägt eine Kategorie vor, ohne Hinweis im Text „Arbeitsmittel“. Den Anteil senkst du, wenn du etwas auch privat nutzt.
 5. **Schon eingetragen?** Gibt es eine passende Ausgabe, schlägt die App vor, die Posten dort zu ergänzen, damit nichts doppelt zählt. Du kannst auch eine andere wählen.
 
-Das Foto speichert die App nicht. Heb den Bon auf.
+Das Foto behält die App nur, wenn der Haken gesetzt ist, und nur auf diesem Gerät. Heb den Bon trotzdem auf.
 
 ### Vorhandene Daten übernehmen
 
@@ -449,7 +481,8 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
-| Fotos, Bildschirmfotos und PDF von Kassenbons | werden auf dem Gerät gelesen, die App speichert sie nicht dauerhaft |
+| Fotos und Videos von Kassenbons | werden auf dem Gerät gelesen. Das Video wird nie gespeichert, ein Foto nur mit deinem Haken und nur auf diesem Gerät, nicht in der Sicherung |
+| Bildschirmfotos und PDF von Kassenbons | werden auf dem Gerät gelesen und nicht gespeichert |
 | Aufnahme beim Sprachknopf | wird nicht gespeichert. Bleibt auf dem Gerät oder geht, nur nach deiner Zustimmung, an den Dienst, den die App nennt, etwa Google, Microsoft oder Apple |
 
 Den Zyklus gibt jede Person selbst frei: gar nicht, nur als Hinweis „könnten anstrengendere Tage kommen“ oder mit Phase. Claude bekommt über die direkte Verbindung weder Gesundheitsdaten noch Geldbeträge, Arbeitszeiten, gegessene Kalorien oder das Inventar. Den Vorrat selbst kann Claude sehen, um passend zu planen.
