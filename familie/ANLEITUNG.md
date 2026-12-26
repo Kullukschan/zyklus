@@ -243,7 +243,7 @@ Tippe oben auf **Scannen**, dann **Kassenbon**. Das geht für jeden Einkauf.
 
 **Foto behalten:** Auf Wunsch bleibt ein Foto vom Bon, nur auf dem Gerät, mit dem du es gemacht hast.
 
-**Rabatte:** Zeilen wie „Lidl Plus Rabatt −0,68“ zählt die App je Bon zusammen. Die Posten behalten ihren Preis vom Bon, als Ausgabe zählt, was du bezahlt hast. Nimmst du Posten heraus, teilt sie den Rabatt anteilig auf.
+**Rabatte:** Zeilen wie „Lidl Plus Rabatt −0,68“ oder der gesenkte Preis bei H&M zählt die App je Bon zusammen. Die Posten behalten ihren Preis vom Bon, als Ausgabe zählt, was du bezahlt hast. Nimmst du Posten heraus, teilt sie den Rabatt anteilig auf.
 
 ### Wofür ausgegeben: Diagramme
 
@@ -265,7 +265,11 @@ Zu jeder Ausgabe kannst du später einzelne Posten ergänzen, auch zu importiert
 
 ### Digitale Kassenbons
 
-Unter **Mehr**, **Kassenbons** liest die App bis zu 100 Dateien auf einmal: Bildschirmfotos, PDF, Bilder, Text und gespeicherte Mails (.eml).
+Unter **Mehr**, **Kassenbons** liest die App bis zu 100 Dateien auf einmal: Bildschirmfotos, Fotos von Papierbons, PDF, Text und gespeicherte Mails (.eml).
+
+**Viele Papierbons auf einmal:** Fotografiere jeden Bon einzeln und glatt, so nah, dass er das Bild füllt. Quer oder auf dem Kopf ist in Ordnung, die App dreht das Bild selbst. Wähl dann alle Fotos zusammen aus. Pro Foto braucht das Handy einige Sekunden. Ein langer Bon darf auf mehrere Fotos verteilt sein, mit ein paar gemeinsamen Zeilen.
+
+**Bons von Claude lesen lassen:** Hat Claude mehrere Bons in einer Antwort oder Datei zusammengestellt, füg alles auf einmal ein oder wähl die Datei aus. Die App macht daraus einzelne Bons zum Prüfen.
 
 **Aus Lidl Plus:**
 
@@ -499,5 +503,5 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 - **Kalorien** sind Richtwerte je Lebensmittel mal geschätzter Anteil. Als grobe Orientierung taugt das, zum genauen Zählen nicht. Den Wert von der Packung kannst du beim Produkt eintragen.
 - **Gegenstände auf Fotos:** Die App kennt gut 440 alltägliche Dinge. In einem Test mit 612 Fotos stand das Richtige bei 88 von 100 unter den ersten drei Vorschlägen. Am besten klappt es mit einer einzelnen Sache vor ruhigem Hintergrund. Marken und genaue Modelle erkennt sie nicht.
 - **Sport:** Strecke und Tempo kommen vom GPS und schwanken zwischen Häusern und im Wald. Höhenmeter misst die App über den Luftdruck, wenn das Handy einen Sensor dafür hat, sonst grob über GPS. Kleine Wellen zählen nicht mit. Kalorien sind aus Sportart, Tempo, Dauer und Gewicht geschätzt und enthalten den Ruheumsatz. Sie können leicht um ein Viertel danebenliegen. Grundlage ist das [Compendium of Physical Activities 2024](https://pacompendium.com/).
-- **Kassenbons:** Bei Bildschirmfotos liest die App meist sauber, bei zerknittertem Papier schlechter. Prüf vor dem Übernehmen Datum und Summe.
+- **Kassenbons:** Bei Bildschirmfotos liest die App meist sauber, bei Fotos von Papier bleibt etwa jeder zehnte Posten falsch oder fehlt, bei zerknittertem mehr. Prüf vor dem Übernehmen Datum und Summe.
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.
