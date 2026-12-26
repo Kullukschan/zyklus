@@ -338,7 +338,7 @@ Unter **Mehr**, **Arbeitszeit**:
 3. **Vergessen?** Mit **Nachtragen** geht es auch später.
 4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).
 
-Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Am schnellsten markierst du unter **Alle Ausgaben** mit einem Tipp auf **Steuer**. In der Buchung selbst geht es auch, dort mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
+Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Steht bei den Fahrten, dass an Tagen die Entfernung fehlt, tippe darunter auf **Entfernung für diese Tage eintragen**. Du gibst sie einmal ein, und sie gilt für alle diese Tage. Tage an einem anderen Ort nimmst du vorher heraus. Am schnellsten markierst du Ausgaben unter **Alle Ausgaben** mit einem Tipp auf **Steuer**. In der Buchung selbst geht es auch, dort mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
 
 ### Tätigkeitsstätten je Person und Strecken
 
