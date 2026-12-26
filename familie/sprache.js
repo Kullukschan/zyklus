@@ -214,7 +214,7 @@ window.VOICE = (() => {
   /** Entwurf in der gewohnten Maske; gespeichert wird dort mit „Speichern“ */
   function draft(r, text) {
     const k = r.k, W = r.who === undefined ? {} : { who: r.who }; stop();
-    if (k === "steuer" || k === "ausgabe") spendSheet(null, Object.assign({ d: r.d, c: r.c, t: r.t, in: r.in, cat: r.cat }, W, r.tx ? { tx: r.tx, txp: r.txp || 100, bl: r.bl || null } : {}));
+    if (k === "steuer" || k === "ausgabe") spendSheet(null, Object.assign({ d: r.d, c: r.c, t: r.t, in: r.in, cat: r.cat, src: SRC("sprache") }, W, r.tx ? { tx: r.tx, txp: r.txp || 100, bl: r.bl || null } : {}));
     else if (k === "termin") { const e = r.t1 && !r.t2 ? endOf(r.t1) : r.t2; eventSheet(null, Object.assign({ t: r.t, d1: r.d, d2: r.d, t1: r.t1 || "", t2: e || "" }, W, r.rep ? { r: { d: "DAILY", w: "WEEKLY", m: "MONTHLY", y: "YEARLY" }[r.rep.u] + (r.rep.n === 2 ? ";INTERVAL=2" : "") } : {})); }
     else if (k === "todo") todoSheet({ title: r.t, who: r.who === undefined ? null : r.who, due: r.d || null, done: false });
     else if (k === "erinnern") remSheet(null, Object.assign({ t: r.t, d: r.d }, r.t1 ? { h: r.t1 } : r.d !== today() ? { h: "09:00" } : {}, W, r.rep ? { rep: r.rep } : {}));

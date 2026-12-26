@@ -17,7 +17,7 @@ let S = Object.assign({}, EMPTY), DEMO = false;
 function load() { try { const x = JSON.parse(localStorage.getItem(STORE)); if (x) S = Object.assign({}, EMPTY, x); } catch (e) { /* beschädigt: leer beginnen */ } }
 function save() { if (DEMO) return; REMIND.soon(); try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast("Der Speicher des Browsers ist voll"); } }
 /** Kopie eines Eintrags; Ausgaben, feste Posten und Budgets tragen dabei immer den heutigen Namen ihres Bereichs */
-const copyOf = (id, i) => { const o = Object.assign({ id }, i.data); if (o.cat && L.OLDCAT[o.cat]) o.cat = L.catNow(o); return o.pos && i.type === "money" ? BELEG.old(o) : o; };
+const copyOf = (id, i) => { const o = Object.assign({ id }, i.data); if (o.cat && L.OLDCAT[o.cat]) o.cat = L.catNow(o); if (i.type === "bill") return L.billIn(o); return o.pos && i.type === "money" ? BELEG.old(o) : o; };
 const all = type => Object.keys(S.items).filter(k => S.items[k].type === type).map(k => copyOf(k, S.items[k]));
 const get = id => S.items[id] ? copyOf(id, S.items[id]) : null;
 const cfg = () => get("cfg") || { cals: {} };
@@ -27,11 +27,11 @@ const pname = id => { const p = person(id); return p ? p.name : ""; };
 const bubble = id => { const p = person(id); return p ? `<span class="who" style="--c:${esc(p.color)}" title="${esc(p.name)}">${esc(p.name.slice(0, 1).toUpperCase())}</span>` : ""; };
 
 function put(type, data, id) {
-  id = id || data.id || uid(); let d = Object.assign({}, data); delete d.id; if (type === "todo") d = TODOCAL.onPut(id, d);
+  id = id || data.id || uid(); let d = Object.assign({}, data); delete d.id; if (type === "todo") d = TODOCAL.onPut(id, d); if (type === "bill") d = L.billOut(d);
   S.items[id] = { type, data: d }; queue({ op: "put", id, type, data: d }); return id;
 }
 /** viele Einträge auf einmal speichern oder löschen, mit nur einer Anzeige und einem Abgleich */
-function putMany(list) { list.forEach(o => { if (o.del) TODOCAL.onDel(o.id); if (o.del) delete S.items[o.id]; else S.items[o.id] = { type: o.type, data: o.data }; }); const ids = new Set(list.map(o => o.id)); S.out = S.out.filter(x => !(x.op === "put" && ids.has(x.id) && !x.sent)).concat(list.map(o => o.del ? { op: "put", id: o.id, del: true } : { op: "put", id: o.id, type: o.type, data: o.data })); save(); render(); syncSoon(); }
+function putMany(list) { list = list.map(o => o.type === "bill" && !o.del ? Object.assign({}, o, { data: L.billOut(o.data) }) : o); list.forEach(o => { if (o.del) TODOCAL.onDel(o.id); if (o.del) delete S.items[o.id]; else S.items[o.id] = { type: o.type, data: o.data }; }); const ids = new Set(list.map(o => o.id)); S.out = S.out.filter(x => !(x.op === "put" && ids.has(x.id) && !x.sent)).concat(list.map(o => o.del ? { op: "put", id: o.id, del: true } : { op: "put", id: o.id, type: o.type, data: o.data })); save(); render(); syncSoon(); }
 function del(id) { TODOCAL.onDel(id); delete S.items[id]; queue({ op: "put", id, del: true }); }
 function queue(o) {
   // mehrere Änderungen am selben Eintrag zusammenfassen, außer sie sind schon unterwegs
