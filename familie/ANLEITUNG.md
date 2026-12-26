@@ -214,6 +214,8 @@ Was mit gleichem Titel und Beginn schon im Kalender steht, ist abgewählt. Gesun
 
 Jeder Computer wird einzeln eingerichtet. Am Handy, am Tablet und im Browser geht die direkte Verbindung nicht, weil Google Antworten über eine zweite Adresse umleitet und Claude das dort ablehnt.
 
+**Beim Eintragen:** Kommt vom anderen Gerät etwas Neues, während du tippst oder etwas aufgeklappt hast, wartet die Anzeige, bis du fertig bist. Eine Maske schließt sich nur über ihre Knöpfe oder wenn du bewusst daneben tippst. Hast du schon etwas eingetragen, fragt die App vorher nach.
+
 ## 6. Geld und Budget
 
 Unter **Mehr**, **Geld und Budget**. So fangt ihr an:

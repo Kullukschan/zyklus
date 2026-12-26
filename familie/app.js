@@ -57,7 +57,7 @@ const calIds = () => { const c = cfg().cals || {}; return Object.keys(c).filter(
 async function sync(manual) {
   if (DEMO || !S.conn) return;
   if (busy) { again = true; return; }
-  busy = true; clearTimeout(timer); head();
+  busy = true; clearTimeout(timer); head(); let news = false; const err0 = S.err;
   const ops = []; let evs = 0; for (const o of ready()) { if (ops.length >= 200 || o.op !== "put" && ++evs > 40) break; ops.push(o); } // Kalenderänderungen dauern bei Google länger, deshalb höchstens 40 auf einmal
   ops.forEach(o => { o.sent = true; });
   const wantCal = manual || ops.some(o => o.op !== "put" || o.id === "cfg") || Date.now() - lastCal > 18e4;
@@ -65,7 +65,7 @@ async function sync(manual) {
     const ids = calIds(), body = { a: "sync", since: S.rev, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ops: ops.map(o => { const x = Object.assign({}, o); delete x.sent; return x; }) };
     if (wantCal) body.cal = { from: L.addDays(today(), -45), to: L.addDays(today(), 200), cals: ids.length ? ids : null };
     const r = await call(body);
-    S.out = S.out.filter(o => ops.indexOf(o) < 0);
+    const seen = stand(); AUTO = true; S.out = S.out.filter(o => ops.indexOf(o) < 0);
     const open = {}; S.out.forEach(o => { if (o.op === "put") open[o.id] = 1; });
     if (r.full) Object.keys(S.items).forEach(k => { if (!open[k]) delete S.items[k]; });
     r.items.forEach(i => { if (window.OWN) OWN.take(i); if (open[i.id]) return; if (i.del) delete S.items[i.id]; else S.items[i.id] = { type: i.type, data: i.data }; });
@@ -74,16 +74,16 @@ async function sync(manual) {
     if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
     followPeople(); S.err = r.calError || ""; S.synced = Date.now(); movePlaces();
-    const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step(); TAGS.seed();
-    if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); }
+    const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step(); TAGS.seed(); AUTO = false; news = seen !== stand();
+    if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); news = true; }
     if (manual) toast("Alles auf dem neuesten Stand");
   } catch (e) {
-    ops.forEach(o => { delete o.sent; });
+    AUTO = false; ops.forEach(o => { delete o.sent; });
     S.err = navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung. Änderungen werden später übertragen." : e.message;
     if (manual) toast(S.err, 5000);
   }
   if (window.OWN && Date.now() - S.synced < 3000) { save(); await OWN.run(); }
-  busy = false; save(); render(); if (Date.now() - S.synced < 9000) BACKUP.tick();
+  busy = false; save(); if (manual || news || S.err !== err0 || Date.now() - DRAWN > 6e5) quiet(render); else head(); if (Date.now() - S.synced < 9000) BACKUP.tick();
   if (again || (ready().length && !S.err)) { again = false; syncSoon(200); } // große Importe gehen in mehreren Paketen
 }
 /** beim ersten Verbinden den Hauptkalender auswählen */
@@ -126,7 +126,7 @@ async function archLoad(m, c) {
   if (archBusy) return; archBusy = m.ym; const conn = S.conn;
   try { const ev = await fetchEvents(m.from, m.to); if (S.conn === conn && c === JSON.stringify(calIds())) { S.arch[m.ym] = { at: Date.now(), from: m.from, to: m.to, ev }; S.out.forEach(applyEv); Object.keys(S.arch).sort((a, b) => S.arch[b].at - S.arch[a].at).slice(18).forEach(k => { delete S.arch[k]; }); save(); } }
   catch (e) { archErr[m.ym] = navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung. Dieser Monat ist auf diesem Gerät noch nicht geladen." : e.message; }
-  archBusy = ""; if (V.tab === "kal" && !DRAG) render();
+  archBusy = ""; if (V.tab === "kal" && !DRAG) quiet(render);
 }
 function evOp(o) { if (o.op === "evDel") { const e = calEvents().find(x => x.id === o.id && x.cal === o.cal), k = o.all && e && e.rec || o.id; if (evMore(k)) del(evItem(k)); } applyEv(o); queue(o); }
 
@@ -136,16 +136,41 @@ function toast(m, ms) { const t = $("toast"); t.textContent = m; t.classList.rem
 let sheetFrom = null, sheetGuard = false;
 /** Tippen daneben, Escape und Zurück: bei langen Eingaben erst nachfragen */
 function leaveSheet() { if (sheetGuard && !confirm("Eingaben verwerfen?")) return; closeSheet(); }
+/** Schließen ohne Knopf: Dann genügt schon eine einzige Eingabe für die Nachfrage */
+function straySheet() { if (sheetAt.typed || dirty($("sheet"))) sheetGuard = true; leaveSheet(); }
+const sheetAt = { t: 0, down: false, typed: false };
 function sheet(html, mount) {
   sheetGuard = false;
-  if ($("modal").classList.contains("hidden")) sheetFrom = document.activeElement;
+  if ($("modal").classList.contains("hidden")) { sheetFrom = document.activeElement; sheetAt.t = Date.now(); } sheetAt.typed = false; sheetAt.down = false;
   $("sheet").innerHTML = html; $("modal").classList.remove("hidden"); $("sheet").scrollTop = 0;
   $("sheet").querySelectorAll("[data-x]").forEach(b => { b.onclick = leaveSheet; });
   if (mount) mount($("sheet"));
 }
 function closeSheet() { sheetGuard = false; if (window.VOICE) VOICE.stop(); $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
-$("modal").addEventListener("click", e => { if (e.target === $("modal")) leaveSheet(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("modal").classList.contains("hidden")) leaveSheet(); });
+// Nur ein Tipp, der neben der Maske anfängt und endet, schließt sie. Sonst schlösse sie sich beim Markieren von Text, beim Doppeltipp auf den Knopf davor oder wenn die Tastatur sie verschiebt.
+$("modal").addEventListener("pointerdown", e => { sheetAt.down = e.target === $("modal") && Date.now() - sheetAt.t > 600; });
+$("modal").addEventListener("click", e => { const own = sheetAt.down; sheetAt.down = false; if (own && e.target === $("modal")) straySheet(); });
+$("sheet").addEventListener("click", e => { if (e.target.closest("form [aria-pressed]")) sheetAt.typed = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.isComposing && !$("modal").classList.contains("hidden")) straySheet(); });
+
+// ------------------------------------------------------------------ Anzeige von allein erneuern, ohne beim Eintragen zu stören
+/* Der Abgleich und das Handy melden Neues, während jemand etwas eintippt oder aufgeklappt hat. quiet(render) zeichnet dann erst neu, wenn nichts mehr offen ist. Was jemand selbst auslöst, zeichnet sofort. */
+let AUTO = false, LATE = false, DRAWN = 0, lastTouch = 0, lateT = null; const PICK = /^(checkbox|radio|button|submit|range|color)$/;
+function quiet(f) { const was = AUTO; AUTO = true; try { return f(); } finally { AUTO = was; } }
+/** Was die Seite aus dem Abgleich zeigt. Bleibt es gleich, muss sie nicht neu gezeichnet werden. */
+const stand = () => JSON.stringify([S.rev, S.events, S.cals, S.types, S.srvRem]);
+/** Steht in root etwas, das jemand eingetippt oder umgestellt und noch nicht gespeichert hat? */
+function dirty(root) { return [...root.querySelectorAll("input, textarea, select")].some(x => x.dataset.typed && (x.type === "file" ? !x.files.length : x.tagName === "SELECT" ? [...x.options].some(o => o.selected !== o.defaultSelected) && !(x.selectedIndex === 0 && ![...x.options].some(o => o.defaultSelected)) : x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked : x.value !== x.defaultValue)); }
+function held() {
+  const v = $("view"), a = document.activeElement, n = Date.now() - lastTouch; if (n < 700) return true;
+  return dirty(v) || v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !PICK.test(a.type) && n < 6e4;
+}
+function whenFree() { clearTimeout(lateT); if (LATE) lateT = setTimeout(() => { if (LATE && held()) whenFree(); else if (LATE) quiet(render); }, 800); }
+["input", "change"].forEach(n => document.addEventListener(n, e => { if (e.isTrusted && e.target.dataset) { e.target.dataset.typed = 1; lastTouch = Date.now(); } }, true));
+["pointerdown", "keydown", "wheel", "touchmove"].forEach(n => document.addEventListener(n, () => { lastTouch = Date.now(); }, { capture: true, passive: true }));
+document.addEventListener("click", e => { const t = e.target; if (t.type === "file") { t.dataset.typed = 1; setTimeout(() => { delete t.dataset.typed; }, 6e5); } }, true);
+/** Aufgeklapptes bleibt beim Neuzeichnen derselben Seite aufgeklappt */
+const DET = { page: "", M: new WeakMap() }, detKey = d => { const s = d.querySelector("summary"); return d.id || (s ? s.textContent.replace(/\d+/g, "#") : ""); };
 const fd = f => Object.fromEntries(new FormData(f));
 async function copy(t, msg) {
   try { await navigator.clipboard.writeText(t); toast(msg || "Kopiert"); return true; }
@@ -170,7 +195,7 @@ const V = { tab: "heute", sub: "", list: "shop", y: 0, m: 0, day: "", mon: "" };
 function go(tab, sub) { V.tab = tab; V.sub = sub || ""; render(); scrollTo(0, 0); }
 window.__onBack = () => {
   if (WACH.stop()) return true;
-  if (!$("modal").classList.contains("hidden")) { leaveSheet(); return true; }
+  if (!$("modal").classList.contains("hidden")) { straySheet(); return true; }
   if (V.sub) { go(V.tab); return true; }
   if (V.tab !== "heute") { go("heute"); return true; }
   return false;
@@ -189,6 +214,8 @@ function head(title, extra) {
 function render() {
   if (BG) return; TAGS.fresh();
   if (DRAG) { DRAG.late = true; return; } // während des Ziehens nichts umbauen
+  if (AUTO && DRAWN && held()) { LATE = true; head(); return whenFree(); } LATE = false; clearTimeout(lateT); DRAWN = Date.now();
+  const page = [V.tab, V.sub, V.list, V.food].join("|"), was = DET.page === page ? [...$("view").querySelectorAll("details")].filter(d => DET.M.has(d) && DET.M.get(d) !== d.open).map(d => [detKey(d), d.open]) : []; DET.page = page;
   const v = $("view"), a = document.activeElement, keep = a && a.id && v.contains(a) && /INPUT|TEXTAREA/.test(a.tagName) ? { id: a.id, val: a.value, s: a.selectionStart } : null;
   if (!DEMO && !S.me) { $("tabs").classList.add("hidden"); welcome(); return; }
   $("tabs").classList.remove("hidden"); if (window.VOICE) VOICE.show();
@@ -196,6 +223,7 @@ function render() {
   $("tabs").querySelectorAll("button").forEach(b => { b.onclick = () => go(b.dataset.t); });
   ({ heute: vToday, kal: vCal, listen: vLists, essen: vMeals, mehr: vMore })[V.tab](v);
   if (DEMO) { v.insertAdjacentHTML("afterbegin", '<div class="demo" style="margin:0 -16px">Das sind Beispieldaten. <button id="undemo">Eigene Daten verwenden</button></div>'); $("undemo").onclick = () => { DEMO = false; HEALTH.leaveDemo(); location.hash = ""; S = Object.assign({}, EMPTY); load(); V.tab = "heute"; V.sub = ""; render(); }; }
+  const D1 = [...v.querySelectorAll("details")]; D1.forEach(d => { DET.M.set(d, d.open); }); was.forEach(([k, o]) => { const d = D1.find(x => detKey(x) === k); if (d) { D1.splice(D1.indexOf(d), 1); d.open = o; } });
   if (keep && $(keep.id)) { const e = $(keep.id); e.value = keep.val; e.focus({ preventScroll: true }); try { e.setSelectionRange(keep.s, keep.s); } catch (x) { /* Zahlenfelder */ } }
 }
 
