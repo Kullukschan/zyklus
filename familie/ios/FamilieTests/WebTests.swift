@@ -39,6 +39,21 @@ import XCTest
         XCTAssertEqual(r["store"] as? String, "1")
     }
 
+    /// Bon filmen: Die Kamera ist für die Seite erreichbar (der Simulator hat keine, das muss sie auch so melden), Bonfotos lassen sich speichern
+    func testBonFilmen() async throws {
+        let r = try await js("""
+            const out = { film: canFilm() };
+            try { const s = await Promise.race([navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment" } }), new Promise(r => setTimeout(r, 20000))]); out.cam = s ? "Bild" : "keine Antwort"; if (s) s.getTracks().forEach(t => t.stop()); } catch (e) { out.cam = e.name; }
+            await BONPIC.save("probe", ["data:,x"]); out.pic = (await BONPIC.load("probe")).join(); await BONPIC.drop("probe"); out.left = (await BONPIC.load("probe")).length;
+            return out;
+            """) as? [String: Any] ?? [:]
+        print("GEPRÜFT: Kamera im Simulator: \(r["cam"] ?? "nichts")")
+        XCTAssertEqual(r["film"] as? Bool, true)
+        XCTAssertNotEqual(r["cam"] as? String, "NotAllowedError")
+        XCTAssertEqual(r["pic"] as? String, "data:,x")
+        XCTAssertEqual(r["left"] as? Int, 0)
+    }
+
     func testBruecke() async throws {
         let r = try await js("""
             const p = f => JSON.parse(f());
