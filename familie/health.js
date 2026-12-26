@@ -21,16 +21,16 @@ window.HEALTH = (function () {
   async function publish(kind, data) {
     if (DEMO || !S.conn || !S.me) return;
     const id = "share-" + kind + "-" + S.me, h = JSON.stringify(data); G.pub = G.pub || {};
-    if (!data) { if (G.pub[kind]) { if (S.items[id]) del(id); delete G.pub[kind]; keep(); } return; } // nur zurückziehen, was dieses Gerät selbst freigegeben hat
+    if (!data) { if (G.pub[kind]) { if (S.items[id]) quiet(() => del(id)); delete G.pub[kind]; keep(); } return; } // nur zurückziehen, was dieses Gerät selbst freigegeben hat
     if (G.pub[kind] === h && S.items[id]) return;
-    const enc = await seal(data); G.pub[kind] = h; keep(); put("share", { who: S.me, kind, enc }, id);
+    const enc = await seal(data); G.pub[kind] = h; keep(); quiet(() => put("share", { who: S.me, kind, enc }, id));
   }
   /** Freigaben der anderen entschlüsseln */
   async function open() {
     if (DEMO || !S.conn) return; let neu = false; const ids = {};
     for (const s of all("share")) { if (s.who === S.me || s.kind === "save" || s.kind === "own") continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
     Object.keys(OPEN).forEach(k => { if (!ids[k]) { delete OPEN[k]; neu = true; } });
-    if (neu) render();
+    if (neu) quiet(render);
   }
   const shared = kind => Object.values(OPEN).filter(o => o.kind === kind && o.d && person(o.who));
   function publishAll() {
@@ -219,13 +219,13 @@ window.HEALTH = (function () {
   function perDev() { const t = today(), X = Object.keys(G.sd || {}).filter(g => G.sd[g][t]).map(g => ({ me: g === G.dev, n: G.sd[g][t].n, c: Math.round(G.sd[g][t].s.reduce((a, x) => a + x[2], 0)) })); const all1 = X.reduce((a, x) => a + x.c, 0), n = G.steps[t] || 0, num = x => x.toLocaleString("de-DE"); return X.length > 1 ? `<p>${X.sort((a, b) => b.me - a.me).map(x => `${esc(x.n)}${x.me ? " (dieses Gerät)" : ""}: ${num(x.c)}`).join("<br>")}${all1 - n > 20 ? `<br><small class="mute">Etwa ${num(all1 - n)} haben beide zur selben Zeit gezählt, sie zählen nur einmal.</small>` : ""}</p>` : !OWN.on() && !DEMO ? '<p class="mute">Trägst du mal das Handy und mal das Tablet? Unter „Meine Geräte“ verbindest du beide, dann ergänzen sich die Schritte.</p><div class="row"><button class="btn small" id="sg">Meine Geräte</button></div>' : ""; }
   window.__onNative = (what, d) => {
     if (what === "speech") return SPEAK.native(d); if (what === "voice") return VOICE.native(d || {});
-    if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; if (!G.dev) G.dev = uid().slice(0, 10); const x = new Date(); OWNM.count(G, d, devName(), today(), x.getHours() * 60 + x.getMinutes()); keep(); later(); if (gotSteps) gotSteps(); if (d.msg) toast(d.msg, 5000); render(); }
+    if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; if (!G.dev) G.dev = uid().slice(0, 10); const x = new Date(); OWNM.count(G, d, devName(), today(), x.getHours() * 60 + x.getMinutes()); keep(); later(); if (gotSteps) gotSteps(); if (d.msg) toast(d.msg, 5000); quiet(render); }
     if (what === "hc") { SPORT.hc(d || {}); return; }
     if (what === "clips") { BACKUP.clipsDone(d); return; }
-    if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); render(); }
+    if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); quiet(render); }
     if (what === "plant") PFLANZEN.native(d || {});
     if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
-    if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); render(); }
+    if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); quiet(render); }
   };
   function resume() { if (DEMO) return; readNights(); if (NATIVE) NATIVE.steps(30); SPORT.resume(); open(); later(); }
   function demo() {

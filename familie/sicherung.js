@@ -130,7 +130,7 @@ const BACKUP = (() => {
       if (manual) toast(bad.length || late.length ? info.err : S.conn && S.err ? "Gesichert, aber mit dem letzten Stand dieses Computers: " + S.err : done ? "Gesichert, " + (done === 1 ? "eine Datei" : done + " Dateien") + " erneuert" : "Alles war schon gesichert", 6000);
     } catch (e) {
       info.err = e.name === "NotFoundError" ? "Den Ordner gibt es nicht mehr. Bitte wähle ihn neu." : e.name === "NotAllowedError" ? "Der Browser darf nicht in den Ordner schreiben." : e.message || "Das Sichern hat nicht geklappt."; if (manual) toast(info.err, 6000);
-    } finally { keep(); running1 = false; if (V.sub === "sicherung" && $("modal").classList.contains("hidden")) render(); }
+    } finally { keep(); running1 = false; if (V.sub === "sicherung" && $("modal").classList.contains("hidden")) quiet(render); }
   }
   const paint = t => { if ($("sb1")) { $("sb1").textContent = t; } if ($("sb2")) $("sb2").disabled = true; };
   async function choose() {
@@ -139,7 +139,7 @@ const BACKUP = (() => {
   }
   /** Nach jedem Abgleich: einmal am Tag von selbst, sofern der Browser den Ordner dauerhaft freigegeben hat */
   async function tick() { if (!can() || DEMO || !dir || info.auto === false || running1 || !info.at || L.keyOf(new Date(info.at)) === today()) return; if (await allowed(false)) run(false); }
-  async function start() { if (!can() || !info.name) return; try { dir = await store("readonly", o => o.get("dir")) || null; } catch (e) { dir = null; } render(); tick(); }
+  async function start() { if (!can() || !info.name) return; try { dir = await store("readonly", o => o.get("dir")) || null; } catch (e) { dir = null; } quiet(render); tick(); }
   const age = () => info.at ? L.diff(L.keyOf(new Date(info.at)), today()) : null;
   const card = () => can() && dir && !DEMO && age() > 6 ? `<section class="hint"><h3>Die letzte Sicherung ist ${age()} Tage alt</h3><div class="row"><button class="btn small main" data-sb>Jetzt sichern</button></div></section>` : "";
 
@@ -186,7 +186,7 @@ const BACKUP = (() => {
   function clipsDone(d) {
     if (!d) { if ($("sz3")) $("sz3").textContent = "Die Aufnahmen werden gespeichert …"; return; }
     if (d.ok) { const G = HEALTH.data(); G.zipAt = Math.max(G.zipAt || 0, d.last); HEALTH.keep(); toast(d.n === 1 ? "Eine Aufnahme gesichert" : d.n + " Aufnahmen gesichert", 5000); } else toast("Die Aufnahmen ließen sich nicht speichern. Ist genug Platz frei?", 6000);
-    if (V.sub === "sicherung") render();
+    if (V.sub === "sicherung") quiet(render);
   }
   PAGES.sicherung = { t: "Sicherung", s: () => info.at ? "Zuletzt " + (age() === 0 ? "heute" : age() === 1 ? "gestern" : "vor " + age() + " Tagen") : can() ? "In einen Ordner, zum Beispiel OneDrive" : "Am Computer in einen Ordner, zum Beispiel OneDrive", r: v => {
     v.innerHTML = `${can() ? `<p>Die App legt in einem Ordner auf diesem Computer Tabellen für Excel und lesbare Textdateien ab, getrennt nach ${esc(adults().map(p => p.name).concat("gemeinsam").join(", ").replace(/, (?=[^,]*$)/, " und "))}. Liegt der Ordner in OneDrive, lädt OneDrive ihn hoch.</p>

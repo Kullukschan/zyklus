@@ -112,7 +112,7 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
   /** Läuft nach jedem Abgleich mit Google, wenn der fremde Stand frisch ist. So überschreiben sich zwei Geräte kaum, und falls doch, holt es das unterlegene beim nächsten Mal nach. */
   async function run() {
     if (DEMO || !S.conn || !S.me) return; if (busy1) { again1 = true; return; } busy1 = true;
-    try { await answer(); if (own()) { const alt = rows("q").filter(q => Date.now() - q.at > 864e5); if (alt.length) putMany(alt.map(q => ({ id: q.id, del: true }))); const m = master(); if (m && m.kid !== os().kid) stop(m.end ? "Der Abgleich deiner Geräte wurde beendet. Die Angaben auf diesem Gerät bleiben." : "Der Abgleich wurde auf einem anderen Gerät neu begonnen. Füge dieses Gerät unter „Meine Geräte“ wieder hinzu."); else { if (!m) card(); await step(); } } } catch (e) { err = e && e.name === "QuotaExceededError" ? "Der Speicher dieses Geräts reicht nicht." : navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung" : e.message || "Der Abgleich hat nicht geklappt."; if (V.sub === "geraete") render(); }
+    try { await answer(); if (own()) { const alt = rows("q").filter(q => Date.now() - q.at > 864e5); if (alt.length) quiet(() => putMany(alt.map(q => ({ id: q.id, del: true })))); const m = master(); if (m && m.kid !== os().kid) stop(m.end ? "Der Abgleich deiner Geräte wurde beendet. Die Angaben auf diesem Gerät bleiben." : "Der Abgleich wurde auf einem anderen Gerät neu begonnen. Füge dieses Gerät unter „Meine Geräte“ wieder hinzu."); else { if (!m) card(); await step(); } } } catch (e) { err = e && e.name === "QuotaExceededError" ? "Der Speicher dieses Geräts reicht nicht." : navigator.onLine === false || e instanceof TypeError ? "Keine Verbindung" : e.message || "Der Abgleich hat nicht geklappt."; if (V.sub === "geraete") render(); }
     busy1 = false; if (again1) { again1 = false; run(); }
   }
   async function step() {
@@ -128,7 +128,7 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
     touched2 = false; const news = snap != null, was = [o.tok, o.did]; if (dirty.size) o.tok = uid(); o.did = o.parts.slice();
     if ((news || dirty.size || String(was[1]) !== String(o.did)) && !HEALTH.keep()) { const x = snap ? JSON.parse(snap) : null; if (x) { Object.keys(g).forEach(k => { delete g[k]; }); Object.assign(g, x); } B = null; HEALTH.keep(); throw new Error("Der Speicher dieses Geräts reicht nicht. Es wurde nichts übernommen."); }
     if (news && JSON.stringify(g.geo) !== geo0) { GEO.set(g.geo, true); geoPush(); FAHR.push(); }
-    dirty.forEach(bk => { B[bk].out = 1; }); if (dirty.size) { tok = o.tok; await saveB([...dirty], was[0] == null); } if (news) { render(); HEALTH.later(); }
+    dirty.forEach(bk => { B[bk].out = 1; }); if (dirty.size) { tok = o.tok; await saveB([...dirty], was[0] == null); } if (news) { quiet(render); HEALTH.later(); }
     // Senden, was in der Tabelle noch anders steht
     const M = blocks(), out = []; for (const bk of Object.keys(B)) {
       if (!o.parts.includes(part(bk)) || !Object.keys(B[bk].e).length) continue; const w = OWNM.whole(M[bk] || []); if (skip.has(bk) || w && w.h === B[bk].rh && !B[bk].out) continue; const c = OWNM.canon(B[bk].e), h = await hash(o.k + c); if (w && w.h === h) { B[bk].rh = h; delete B[bk].out; continue; }
@@ -140,7 +140,7 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
       let L1 = [], sz = 0; const P = []; while (out.length && (!P.length || sz < 1.2e6 && L1.length + out[0][2].length < 100)) { const x = out.shift(); P.push(x); L1 = L1.concat(x[2]); sz += x[2].reduce((s, y) => s + (y.data ? y.data.enc.length : 0), 0); }
       const r = await call({ a: "sync", since: 9e15, ops: L1 }); if (r.errors.length) throw new Error(r.errors[0].msg); if (os() !== o) return; const ks = []; P.forEach(([bk, h, X]) => { B[bk].rh = h; delete B[bk].out; ks.push(bk); X.forEach(y => { if (y.del) delete S.items[y.id]; else S.items[y.id] = { type: "share", data: Object.assign({}, y.data, { enc: "" }) }; }); }); await saveB(ks); if (out.length && V.sub === "geraete") { left = out.length; render(); }
     }
-    left = 0; const fin = first; first = false; err = ""; o.at = last = Date.now(); HEALTH.keep(); touched = snap != null && touched2; B0 = B; save(); clear(); if (fin) toast("Deine Angaben sind abgeglichen", 4000); if (fin || V.sub === "geraete") render();
+    left = 0; const fin = first; first = false; err = ""; o.at = last = Date.now(); HEALTH.keep(); touched = snap != null && touched2; B0 = B; save(); clear(); if (fin) toast("Deine Angaben sind abgeglichen", 4000); if (fin || V.sub === "geraete") quiet(render);
   }
   let left = 0, t1 = null; const soon = () => { if (!own() || BG) return; clearTimeout(t1); t1 = setTimeout(() => sync(), 5000); };
 
@@ -168,7 +168,7 @@ if (typeof PAGES !== "undefined") window.OWN = (() => {
   }
   const waiting = () => own() ? rows("q").filter(q => !q.re && Date.now() - q.at < 864e5) : [];
   async function allow(id) { const x = get(id), o = os(); if (!x || !o) return; const re = await lock(await agree(o.prv, x.pub), enc.encode(JSON.stringify({ k: o.k, kid: o.kid, pub: o.pub, prv: o.prv, parts: o.parts }))); delete x.id; put("share", Object.assign(x, { re }), id); toast("Freigegeben. Das andere Gerät holt jetzt deine Angaben.", 5000); }
-  const codes = {}; const codeOf = q => { const o = os(), k = q.id + q.pub; if (!codes[k]) { codes[k] = "…"; code(q.pub, o.pub).then(c => { codes[k] = c; render(); }); } return codes[k]; };
+  const codes = {}; const codeOf = q => { const o = os(), k = q.id + q.pub; if (!codes[k]) { codes[k] = "…"; code(q.pub, o.pub).then(c => { codes[k] = c; quiet(render); }); } return codes[k]; };
   const askHtml = () => waiting().map(q => `<section class="hint top1"><h3>Ein neues Gerät möchte deine Angaben</h3><p>${esc(q.n)}, angefragt um ${esc(time(q.at))}. Dort steht eine Zahl. Gib nur frei, wenn es dieselbe ist:</p><p class="big">${esc(codeOf(q))}</p><div class="row"><button class="btn" data-qn="${esc(q.id)}">Ablehnen</button><button class="btn main" data-qy="${esc(q.id)}">Dieselbe Zahl, freigeben</button></div></section>`).join("");
   const bindAsk = v => { v.querySelectorAll("[data-qy]").forEach(b => { b.onclick = () => { b.disabled = true; allow(b.dataset.qy); }; }); v.querySelectorAll("[data-qn]").forEach(b => { b.onclick = () => { del(b.dataset.qn); toast("Abgelehnt"); }; }); };
 
