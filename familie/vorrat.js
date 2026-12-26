@@ -162,7 +162,7 @@ function scanSheet(o) {
     if ($("s0")) $("s0").onclick = () => filmSheet({ film: r => o.film ? o.film(r) : o.show(o.read(LIVE.text(r))), again: () => scanSheet(o) });
     $("s1").onchange = e => go1(e.target); $("s2").onchange = e => go1(e.target);
     $("bc").onclick = () => navigator.clipboard.writeText(o.ask).then(() => toast("Kopiert. Jetzt mit dem Foto bei Claude einfügen.", 4000), () => copy(o.ask)); $("bo").onclick = () => openUrl("https://claude.ai/new");
-    $("bi").onclick = () => { try { o.show(o.answer($("ba").value)); } catch (e) { toast(e.message, 5000); } };
+    $("bi").onclick = () => { try { const r = o.answer($("ba").value); if (r) o.show(r); } catch (e) { toast(e.message, 5000); } };
   });
 }
 /** Vorschläge prüfen und berichtigen; Korrekturen merkt sich die App für den nächsten Bon */

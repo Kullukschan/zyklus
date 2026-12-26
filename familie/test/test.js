@@ -516,6 +516,7 @@ test("Digitale Bons: Bildschirmfotos zusammensetzen und trennen", () => {
   const top = ["18:42 87%", "Kassenbon", "LIDL", "Musterstrasse 12", "12345 Musterstadt", "EUR"], end = [`zu zahlen ${eu}`, `Karte ${eu}`, "MWST% MWST + Netto = Brutto", "1234 567890/12 03.12.26 18:42"], bar = ["18:42 87%", "Kassenbon"];
   const a = top.concat(it.slice(0, 7), ["Start Angebote Coupons"]).join("\n"), b = bar.concat(it.slice(4).map(l => l.replace("Joghurt", "Joghurf")), end).join("\n"), other = top.concat(it.slice(0, 2), ["zu zahlen 2,21", "1234 567890/13 05.12.26 09:10"]).join("\n");
   const G = BONT.group([a, b, other, top.concat(it.slice(0, 3), ["zu zahlen 3,33", "06.12.26"]).join("\n")], "2026-12-25"); A.deepEqual(G.map(g => g.length), [2, 1, 1]);
+  A.deepEqual(BONT.group(["LIDL\nMilch 1,10 A\nBrot 2,00 A\nzu zahlen 3,10\n03.12.26 18:42", "-  {\n1 Brot   2,00 A\nzu zahlen 3,10\n03.12.26 18:42"], "2026-12-25").map(g => g.length), [2]); // das Ende noch einmal fotografiert
   const r = BEL.parse(BONT.whole(G[0]), "2026-12-25"); A.deepEqual([r.store, r.date, r.total, r.items.length, r.items.reduce((x, y) => x + y.c, 0)], ["Lidl", "2026-12-03", sum, 12, sum]);
   A.deepEqual(BONT.group([top.concat(it.slice(0, 5)).join("\n"), it.slice(5).concat(end).join("\n")], "2026-12-25").map(g => g.length), [2]); // ohne Überlappung
 });
@@ -602,4 +603,22 @@ test("Ausgaben: Summen je Kategorie und Person, Zeiträume, Sortiergruppen", () 
   A.equal(T.months("j", "2026-12", "2026-05").length, 5); A.equal(T.months("z", "2026-12", "2026-12")[0], "2026-01"); A.deepEqual(T.before("m", ["2026-01"]), ["2025-12"]); A.deepEqual(T.before("j", ["2026-01"]), ["2025-01"]);
   const G = T.groups([m("a", "2026-12-01", "Qwertz", 500, "Lebensmittel", { pos: [{ n: "Zahnpasta", c: 200 }, { n: "Shampoo", c: 300 }] }), m("b", "2026-12-02", "Qwertz", 700, "Lebensmittel", {}), m("c", "2026-12-02", "Zoo", 700, "Unternehmungen", { cs: 1 })]); A.equal(G.length, 1); A.equal(G[0].X.length, 2); A.equal(G[0].cat, "Drogerie & Kosmetik");
   A.deepEqual(T.odd([{ id: "1", n: "Zahnpasta", q: 1 }, { id: "2", n: "Milch", q: 1 }, { id: "3", n: "Zahnpasta", q: 1, fo: 1 }]).map(y => [y.s.id, y.sure]), [["1", true]]);
+});
+test("Kassenbons verschiedener Händler: Aufbau, Minuszeilen, Summe als Prüfung", () => {
+  const B = require("../beleg.js"), now = "2026-12-26", P = t => B.parse(t.join("\n"), now), c = r => r.items.map(x => x.c), n = r => r.items.map(x => x.n);
+  let r = P(["WOOLWORTH", "Artikel   2000013700551", "Schnapsglas", "2,000 x   2,000    4,00 1", "Artikel   3086121601613", "Kugelschreiber    1,50 %", "Summe    5,50", "Euro EUR   10,00", "Rückgeld Euro   4,50"]); A.deepEqual(c(r), [400, 150]); A.deepEqual(n(r), ["Schnapsglas", "Kugelschreiber"]); A.equal(r.total, 550);
+  r = P(["WOOLWORTH", "Artikel 2000013716118   5,00 1", "Kerzen", "Summe   5,00"]); A.deepEqual(r.items.map(x => [x.n, x.c]), [["Kerzen", 500]]);
+  r = P(["HORNBACH Baumarkt AG", "ART/EAN 4000150830805", "6 Stück x 2,29", "BLUMENKASTEN L.80CM   13,74 1", "ART/EAN 4000150840804", "6 Stück x   3,29   19,74 1", "UNTERSETZER L.80", "|   33,48", "SUMME [12]   EUR", "Betrag EUR 33,48", "15.12.2026 14:19"]); A.deepEqual(c(r), [1374, 1974]); A.equal(r.items[1].n, "Untersetzer L.80"); A.equal(r.total, 3348);
+  r = P(["H&M", "Other Sales   19%", "1314516   L   Schwarz   8,99", "Urspr. Preis   69,99", "Rabatt   -61,00", "Total   8,99 €", "Rabatt Gesamt:   61,00", "Datum: 21.12.2026"]); A.equal(r.store, "H&M"); A.deepEqual(c(r), [6999]); A.equal(r.rab, 6100); A.equal(r.total, 899);
+  r = P(["dm-drogerie markt", "17.12.2026 13:16 1234/1", "2x 1,25 Prof. Bio Düngestäb.   2,50 1", "3130566 2", "Zahnbürste hart   0,75 1", "SUMME EUR   3,25", "BAR EUR   -15,00", "Rückgeld EUR   11,75"]); A.deepEqual(c(r), [250, 75]); A.equal(r.rab, 0); A.equal(r.store, "dm");
+  r = P(["LIDL", "Gurken   0,69 x 2   1,36", "Tomaten   0,99 x 32,97 A", "Preisvorteil   0,20", "Feldsalat   1,494", "Zu zahlen   5,64", "Karte   5,64", "24.12.26 11:59"]); A.deepEqual(c(r), [138, 297, 149]); A.equal(r.rab, 20); A.equal(r.date, "2026-12-24");
+  r = P(["REWE Markt GmbH", "JA! WASSER MED   0,45 A", "3 Stkx 0,15", "PFAND 0,25 EURO   0,75 A *", "3 Stk x 0,25", "KEFIR MILD   ,", "SUMME EUR   1,99", "Geg. Mastercard EUR   1,99"]); A.deepEqual(c(r), [45, 75, 79]); A.ok(r.items[2].chk); // Preis unlesbar, die Summe ergänzt ihn
+  r = P(["Mein Drogeriemarkt", "4305615567129 MÜLLBTL. 25L   €0,65 A", "5000112552232 COLA   €1,39 A", "Summe   282,04", "Total   €2,04", "20.12.26, 15:28 / 2442", "14.12. - 27.12.2026 10% auf alles"]); A.equal(r.store, "Rossmann"); A.equal(r.total, 204); A.equal(r.date, "2026-12-20");
+  r = P(["ESSO Station", "2.12.2026   13:05", "000013 Super E10   19,19 EUR A", "Zp 02 10,00 l   1,919 EUR/l", "Gesantbetrag 19,19", "Datum:   22.12.2026", "13:04 Uhr"]); A.deepEqual(c(r), [1919]); A.equal(r.date, "2026-12-22"); A.equal(r.total, 1919);
+  r = P(["Zwischenrechnung", "Tisch 6", "Plov   12,50", "2 x 7,00", "Getränk   14,00", "Total   26,50"]); A.deepEqual(c(r), [1250, 1400]); A.equal(B.what(r.items, r.store, [], r.cat), "Imbiss & Restaurant");
+  const cut = B.raw("LIDL\nMilch   1,19 A\nBrot     ,\nZu zahlen   9,00", now, true); A.deepEqual(cut.items.map(x => x.c), [119]); // Abschnitt aus der Kamera: nichts dazuerfinden
+});
+test("Antwort von Claude mit mehreren Bons", () => {
+  const B = require("../beleg.js"), o = (l, s) => JSON.stringify({ laden: l, datum: "2026-12-12", summe: s, posten: [{ name: "Ding {rot}", preis: s }] }), k = s => "```json\n" + s + "\n```", now = "2026-12-26", S = t => B.answers(t, now).map(r => r.store + r.total);
+  A.deepEqual(S("## 1\n" + k(o("Rewe", 5)) + "\nText\n" + k(o("dm", 7.5))), ["Rewe500", "dm750"]); A.deepEqual(S(o("Rewe", 5) + "\n\n" + o("dm", 7.5)), ["Rewe500", "dm750"]); A.deepEqual(S("[" + o("Rewe", 5) + "," + o("dm", 7.5) + "]"), ["Rewe500", "dm750"]); A.throws(() => B.answers("nichts", now));
 });

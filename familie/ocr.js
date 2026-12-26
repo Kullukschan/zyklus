@@ -56,18 +56,29 @@ window.OCR = (() => {
     const c = cv.getContext("2d"), im = c.getImageData(0, 0, cv.width, cv.height), d = im.data; let n = 0, dark = 0; for (let i = 0; i < d.length; i += 404) { n++; if (d[i] * 3 + d[i + 1] * 6 + d[i + 2] < 900) dark++; }
     if (dark < n * .7) return; for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; } c.putImageData(im, 0, 0);
   }
-  async function canvas(file, o) {
+  /** Liegt die Schrift quer? Jedes Feld des Bildes stimmt ab, ob helle und dunkle Streifen waagerecht oder senkrecht wechseln. So stören Strichcodes nicht. */
+  function sideways(im, [x0, y0, iw, ih]) {
+    const k = Math.min(1, 1400 / Math.max(iw, ih)), cv = document.createElement("canvas"), w = cv.width = Math.round(iw * k), h = cv.height = Math.round(ih * k), c = cv.getContext("2d", { willReadFrequently: true }); c.drawImage(im, x0, y0, iw, ih, 0, 0, w, h); clean(cv);
+    const d = c.getImageData(0, 0, w, h).data, T = 80; let flat = 0, up = 0;
+    for (let ty = 0; ty + T <= h; ty += T) for (let tx = 0; tx + T <= w; tx += T) {
+      const R = new Float32Array(T), C = new Float32Array(T); let n = 0; for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const v = 255 - d[((ty + y) * w + tx + x) * 4]; R[y] += v; C[x] += v; n += v; }
+      n /= T * T * 255; if (n < .03 || n > .4) continue; const m = n * T * 255, q = A => { let s = 0; for (const a of A) s += (a - m) * (a - m); return s; }, a = q(R), b = q(C); if (a > b * 1.3) flat++; else if (b > a * 1.3) up++;
+    }
+    cv.width = 1; return up > flat;
+  }
+  /** turn: um wie viele Vierteldrehungen das Bild gedreht wird */
+  async function canvas(file, o, turn) {
     const url = URL.createObjectURL(file);
     try {
       const im = new Image(); im.src = url; await im.decode().catch(() => { throw new Error("Dieses Bild lässt sich nicht öffnen."); });
-      const long = o && o.inv, [x0, y0, iw, ih] = long ? [0, 0, im.naturalWidth, im.naturalHeight] : area(im), w = Math.round(Math.min(1500, Math.max(1000, iw), (long ? 12000 : 3600) * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
-      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, x0, y0, iw, ih, 0, 0, cv.width, cv.height); if (o && o.inv) light(cv); clean(cv); return cv;
+      const nw = im.naturalWidth, nh = im.naturalHeight, long = o && o.inv && !(nw * nh > 3e6 && Math.max(nw, nh) < 1.9 * Math.min(nw, nh)), /* Fotos sind breiter als Bildschirmfotos */ box = long ? [0, 0, im.naturalWidth, im.naturalHeight] : area(im); if (turn == null) turn = !long && sideways(im, box) ? 1 : 0; const [x0, y0, bw, bh] = box, iw = turn % 2 ? bh : bw, ih = turn % 2 ? bw : bh, w = Math.round(Math.min(1500, Math.max(1000, iw), (long ? 12000 : 3600) * iw / ih)), cv = document.createElement("canvas"); cv.width = w; cv.height = Math.round(ih * w / iw);
+      const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); const k = w / iw; c.translate(cv.width / 2, cv.height / 2); c.rotate(turn * Math.PI / 2); c.drawImage(im, x0, y0, bw, bh, -bw * k / 2, -bh * k / 2, bw * k, bh * k); c.setTransform(1, 0, 0, 1, 0, 0); cv.turn = turn; if (o && o.inv) light(cv); clean(cv); return cv;
     } finally { URL.revokeObjectURL(url); }
   }
   /** files: ein oder mehrere Fotos desselben Bons, von oben nach unten */
   async function read(files, progress, o) {
     const w = await start(), out = [];
-    try { for (let i = 0; i < files.length; i++) { onP = p => progress && progress((i + p) / files.length); const cv = await canvas(files[i], o); out.push((await w.recognize(cv, { rotateAuto: true })).data.text); cv.width = 1; } } finally { onP = null; }
+    try { for (let i = 0; i < files.length; i++) { onP = p => progress && progress((i + p) / files.length); const one = async t => { const cv = await canvas(files[i], o, t), d = (await w.recognize(cv, { rotateAuto: true })).data; cv.width = 1; return { t: cv.turn, text: d.text, c: d.confidence }; }; let r = await one(); const t0 = r.t; for (const t of [2, 1, 3]) { if (r.c >= (t === 2 ? 62 : 48)) break; const z = await one((t0 + t) % 4); if (z.c > r.c) r = z; } /* kopfüber, zur Not auch quer */ out.push(r.text); if (window.OCRLOG) OCRLOG(r); } } finally { onP = null; }
     return out.join("\n");
   }
   /** Ein Bild aus der laufenden Kamera: Text und wo jede Zeile steht. Der Ausschnitt wird dabei verändert. */
