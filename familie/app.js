@@ -16,8 +16,10 @@ const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], w
 let S = Object.assign({}, EMPTY), DEMO = false;
 function load() { try { const x = JSON.parse(localStorage.getItem(STORE)); if (x) S = Object.assign({}, EMPTY, x); } catch (e) { /* beschädigt: leer beginnen */ } }
 function save() { if (DEMO) return; REMIND.soon(); try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast("Der Speicher des Browsers ist voll"); } }
-const all = type => Object.keys(S.items).filter(k => S.items[k].type === type).map(k => Object.assign({ id: k }, S.items[k].data));
-const get = id => S.items[id] ? Object.assign({ id }, S.items[id].data) : null;
+/** Kopie eines Eintrags; Ausgaben, feste Posten und Budgets tragen dabei immer den heutigen Namen ihres Bereichs */
+const copyOf = (id, i) => { const o = Object.assign({ id }, i.data); if (o.cat && L.OLDCAT[o.cat]) o.cat = L.catNow(o); return o.pos && i.type === "money" ? BELEG.old(o) : o; };
+const all = type => Object.keys(S.items).filter(k => S.items[k].type === type).map(k => copyOf(k, S.items[k]));
+const get = id => S.items[id] ? copyOf(id, S.items[id]) : null;
 const cfg = () => get("cfg") || { cals: {} };
 const persons = () => all("person").sort((a, b) => (a.pos || 0) - (b.pos || 0));
 const person = id => id ? get(id) : null;
@@ -219,7 +221,7 @@ function evRow(e, k) {
 }
 function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = calEvents().find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
 function vToday(v) {
-  const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
+  const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints(), KEEP.hints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
   head(L.WDL[L.wday(t)] + ", " + d.getDate() + ". " + MON[d.getMonth()]);
   const meals = all("meal").filter(m => m.date === t).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot));
   const todo = all("todo").filter(x => !x.done && x.due && x.due <= t && (!x.who || x.who === S.me));

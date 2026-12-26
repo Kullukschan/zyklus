@@ -70,6 +70,7 @@ const REMIND = (() => {
     const w = set(); if (w.wk) for (let i = 0; i < 4; i++) { const sun = L.addDays(L.monday(t), 6 + 7 * i), at = at0(sun, w.wkAt), o = overview(L.addDays(sun, 1), 7); add("woche", at, at0(L.addDays(sun, 1)), "Eure nächste Woche", o.sec.map(s => s.n + ": " + s.count).join(", ") + ". Tippen zum Ansehen und Vorlesen.", "mehr:woche"); }
     if (w.pl !== false && window.PFLANZEN) PFLANZEN.rem(Math.min(days, 21)).forEach(p => { const at = at0(p.k, w.plAt || "10:00"); add("pflanzen", at, at + 432e5, p.t, p.x, "mehr:pflanzen"); });
     if (window.JUBEL) JUBEL.rem(Math.min(days, 60)).concat(FREI.rem(Math.min(days, 60))).forEach(p => add(p.id, p.at, p.at + 432e5, p.t, p.x, p.go));
+    if (window.KEEP) KEEP.rem().forEach(p => { const at = at0(p.k, "10:00"); add("bon" + p.id, at, at + 432e5, p.t, p.x, "mehr:aufheben"); });
     return out.sort((a, b) => a.at - b.at);
   }
   // ---- Handy: Liste übergeben, sobald sich etwas geändert hat

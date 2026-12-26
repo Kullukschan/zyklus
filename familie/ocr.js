@@ -70,6 +70,11 @@ window.OCR = (() => {
     try { for (let i = 0; i < files.length; i++) { onP = p => progress && progress((i + p) / files.length); const cv = await canvas(files[i], o); out.push((await w.recognize(cv, { rotateAuto: true })).data.text); cv.width = 1; } } finally { onP = null; }
     return out.join("\n");
   }
+  /** Ein Bild aus der laufenden Kamera: Text und wo jede Zeile steht. Der Ausschnitt wird dabei verändert. */
+  async function frame(cv) {
+    const w = await start(); clean(cv); const d = (await w.recognize(cv, {}, { text: true, blocks: true })).data;
+    return { text: d.text, lines: (d.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).map(l => ({ text: l.text, bbox: l.bbox })) };
+  }
   function stop() { if (worker) worker.terminate(); worker = null; }
-  return { read, stop };
+  return { read, frame, stop };
 })();
