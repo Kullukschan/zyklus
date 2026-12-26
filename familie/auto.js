@@ -62,7 +62,7 @@ function doneSheet(c, u) {
       // Der alte Termin bleibt als Verlauf im Kalender; liegt er noch in der Zukunft, rückt er weiter
       if (u.ev) { const cal = u.ev.cal, om = evMore(u.ev.id); if (dueEvent(c, u).d1 > t) evOp({ op: "evDel", id: u.ev.id, cal }); v.ev = null; if (next) { linkEvent(c, v, cal); if (om && om.m.length) setEvMore(v.ev.id, cal, u.tm ? [9600] : om.m, ""); } }
       x.log = (x.log || []).concat({ n: dueName(u), d: d.d, c: cost || null }).slice(-60); x.due = x.due.filter(y => y.id !== u.id).concat(next ? [v] : []); put("cfg", x);
-      if (cost) put("money", { d: d.d, c: cost, t: dueName(u) + " " + c.n, cat: "Auto & Bahn", in: false, who: d.who || null, car: c.id, ck: isHU(u.k) ? "HU und Gebühren" : /reifen/i.test(u.k) ? "Reifen" : /versicherung/i.test(u.k) ? "Versicherung" : "Werkstatt und Wartung" }, uid());
+      if (cost) put("money", { d: d.d, c: cost, t: dueName(u) + " " + c.n, cat: "Auto & Tanken", cs: 1, in: false, who: d.who || null, car: c.id, ck: isHU(u.k) ? "HU und Gebühren" : /reifen/i.test(u.k) ? "Reifen" : /versicherung/i.test(u.k) ? "Versicherung" : "Werkstatt und Wartung" }, uid());
       toast(next ? "Nächstes Mal: " + dueText(v) : "Erledigt", 4000);
     });
   const F = $("ff").elements, up = () => { if ($("nx") && F.d.value) $("nx").textContent = "Danach wieder fällig: " + dueText(Object.assign({}, u, { d: nx(F.d.value), tm: "" })); }; F.d.onchange = up; up();
@@ -71,7 +71,7 @@ function doneSheet(c, u) {
 // ------------------------------------------------------------------ Feld „Auto“ bei Ausgaben und festen Posten
 const carField = x => cars().length ? `<div class="two" id="cw"><label class="f">Auto<select name="car">${opts([["", "gehört nicht dazu"]].concat(cars().map(c => [c.id, c.n])), x.car || "")}</select></label><label class="f" id="ckw">Kostenart<select name="ck">${opts([["", "automatisch"]].concat(COST.map(k => [k[0], k[0]])), x.ck || "")}</select></label></div>` : "";
 /** Vorschlag nach dem Text, solange niemand selbst gewählt hat */
-function bindCar(auto) { const F = $("ff").elements; if (!F.car) return; let own = !auto; const up = () => { $("ckw").classList.toggle("hidden", !F.car.value); $("cw").classList.toggle("hidden", !!(F.in && F.in.value === "1") || !F.car.value && F.cat && F.cat.value !== "Auto & Bahn" && !CARWORD.test(F.t.value)); }; F.car.onchange = () => { own = true; up(); }; F.t.addEventListener("input", () => { if (!own) F.car.value = CARWORD.test(F.t.value) && cars().length === 1 ? cars()[0].id : ""; up(); }); F.cat.addEventListener("change", up); if (F.in) F.in.addEventListener("change", up); up(); }
+function bindCar(auto) { const F = $("ff").elements; if (!F.car) return; let own = !auto; const up = () => { $("ckw").classList.toggle("hidden", !F.car.value); $("cw").classList.toggle("hidden", !!(F.in && F.in.value === "1") || !F.car.value && F.cat && F.cat.value !== "Auto & Tanken" && !CARWORD.test(F.t.value)); }; F.car.onchange = () => { own = true; up(); }; F.t.addEventListener("input", () => { if (!own) F.car.value = CARWORD.test(F.t.value) && cars().length === 1 ? cars()[0].id : ""; up(); }); F.cat.addEventListener("change", up); if (F.in) F.in.addEventListener("change", up); up(); }
 const carRead = d => d.car == null ? {} : d.in === "1" || !d.car ? { car: d.in === "1" ? null : "", ck: null } : { car: d.car, ck: d.ck || null };
 /** Alle Kosten eines Jahres; feste Posten zählen, wenn sie fällig waren */
 function carCosts(id, y) {
@@ -104,5 +104,5 @@ PAGES.auto = { t: "Auto", s: () => { const D = carDues()[0]; return D ? dueName(
   each("x1", id => type(id) === "bill" ? billSheet(get(id)) : spendSheet(get(id))); each("mno", id => put(type(id), Object.assign(get(id), { car: "" }))); each("mok", id => put(type(id), Object.assign(get(id), { car: c.id })));
   $("ad1").onclick = () => dueSheet(c, null, D.some(u => isHU(u.k)) ? "Inspektion" : null); if ($("ah")) $("ah").onclick = () => dueSheet(c); $("ac").onclick = () => carSheet(c); $("an").onclick = () => carSheet();
   $("ay").onclick = () => yr(-1); $("ax").onclick = () => yr(1); $("az").onclick = () => { V.cy = 0; render(); }; if ($("al")) $("al").onclick = () => { V.cAll = true; render(); };
-  $("ao").onclick = () => spendSheet(null, { cat: "Auto & Bahn", car: c.id }); $("ab").onclick = () => billSheet(null, { cat: "Auto & Bahn", every: 12, car: c.id });
+  $("ao").onclick = () => spendSheet(null, { cat: "Auto & Tanken", car: c.id }); $("ab").onclick = () => billSheet(null, { cat: "Auto & Tanken", every: 12, car: c.id });
 } };

@@ -199,7 +199,7 @@
     ["schokolade,schoko", 540, 0, 100, 2, 6], ["chips", 530, 0, 175, 2, 5], ["kekse,butterkeks", 460, 0, 200, 2, 6], ["gummibärchen,fruchtgummi", 340, 0, 200, 2, 6], ["nüsse,mandeln,walnüsse,cashew,haselnüsse", 620, 0, 200, 2, 6], ["erdnüsse", 600, 0, 200, 2, 6],
     ["pizza", 240, 0, 350, 1, 4], ["pommes", 150, 0, 750, 1, 4], ["fischstäbchen", 200, 0, 450, 1, 4], ["eis,eiscreme,speiseeis", 200, 0, 900, 1, 4],
     ["wasser,mineralwasser,sprudel", 0, 0, 1500, 2, 8], ["saft,apfelsaft,orangensaft", 45, 0, 1000, 2, 8], ["cola,limo,limonade,fanta,sprite", 42, 0, 1000, 2, 8], ["bier", 42, 0, 500, 2, 8], ["wein,rotwein,weißwein,sekt", 80, 0, 750, 2, 8], ["kaffee", 0, 0, 500, 2, 8], ["tee", 0, 0, 40, 2, 8], ["kakao", 370, 0, 400, 2, 8]];
-  const NONFOOD = /spuelm|spülm|waschm|weichsp|kuechenr|küchenr|toilettenp|klopap|taschent|muellb|müllb|zahnp|zahnb|shampoo|duschg|seife|reinig|batterie|zeitschrift|zeitung|blumen|windel|serviett|alufol|frischhalt|backpapier|deo\b|katzenf|hundef|tragetasche|tuete|tüte|kerze/i;
+  const NONFOOD = /spuelm|spülm|waschm|weichsp|kuechenr|küchenr|toilettenp|klopap|taschent|muellb|müllb|zahnp|zahnb|shampoo|duschg|seife|reinig|batterie|zeitschrift|zeitung|blumen|windel|serviett|alufol|frischhalt|backpapier|deo\b|katzenf|hundef|tragetasche|tuete|tüte|kerze|gl(?:ü|ue)hb|lampe|handt(?:u|ü)ch|schwamm|putzt|(?:zahn|hand|sonnen|wund|gesichts)creme|feuchtt|damenb|tampon|rasier|make-?up|wimpern|nagellack|parf(?:u|ü)m|stift|schulheft|kleber\b|klebest|klebeb|socken|strumpf|shirt|unterw(?:ä|ae)sche|(?:\b|grill|brat|guss)pfanne\b|geschenkp|gru(?:ß|ss)kart|katzenst|spielzeug/i;
   /** Umlaute, Groß- und Kleinschreibung und Zeichen angleichen */
   const fold = s => String(s == null ? "" : s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
   const FOODK = FOOD.flatMap(f => f[0].split(",").map(w => ({ w, k: fold(w), f }))).sort((a, b) => b.k.length - a.k.length);
@@ -456,8 +456,22 @@
   }
 
   // ---------------------------------------------------------------- Geld (Beträge in Cent)
-  const CATS = ["Lebensmittel", "Wohnen", "Drogerie & Haushalt", "Auto & Bahn", "Kinder", "Gesundheit", "Kleidung", "Essen gehen", "Freizeit", "Urlaub", "Versicherungen", "Telefon & Abos", "Geschenke", "Sparen", "Sonstiges"];
-  const CATW = [["Lebensmittel", "rewe|edeka|lidl|aldi|penny|netto|kaufland|bäcker|markt|einkauf"], ["Drogerie & Haushalt", "dm|rossmann|müller|ikea|baumarkt|obi"], ["Auto & Bahn", "tank|aral|shell|bahn|ticket|parken|werkstatt|taxi|bus"], ["Essen gehen", "restaurant|café|cafe|eis|pizzeria|imbiss|döner|kantine"], ["Gesundheit", "apotheke|arzt|zahnarzt|brille"], ["Kinder", "kita|schule|spielzeug|windeln"], ["Kleidung", "schuhe|hose|jacke|kleidung"], ["Wohnen", "miete|strom|gas|heizung|nebenkosten"], ["Versicherungen", "versicherung|haftpflicht"], ["Telefon & Abos", "handy|internet|netflix|spotify|abo|telefon|rundfunk"], ["Freizeit", "kino|zoo|schwimmbad|buch|sport|verein"], ["Geschenke", "geschenk|blumen"], ["Urlaub", "hotel|flug|ferienwohnung"]];
+  /** Wofür das Geld ausgegeben wurde. Die Reihenfolge ist auch die der Knöpfe. */
+  const CATS = ["Wocheneinkauf", "Lebensmittel", "Drogerie & Kosmetik", "Haushalt & Reinigung", "Imbiss & Restaurant", "Kleidung", "Geschenke", "Möbel & Einrichtung", "Elektronik", "Baumarkt & Garten", "Kinder", "Gesundheit & Apotheke", "Haustiere", "Bücher & Medien", "Hobby & Sport", "Unternehmungen", "Urlaub & Reisen", "Auto & Tanken", "Bus & Bahn", "Arbeit & Schule", "Wohnen", "Versicherungen", "Telefon & Abos", "Spenden", "Sparen", "Sonstiges"];
+  /** Stichwörter; der erste Treffer zählt, deshalb steht Genaues vor Allgemeinem. Kurze Wörter müssen ganz dastehen. */
+  const CATW = [["Wocheneinkauf", "wocheneinkauf|großeinkauf"], ["Geschenke", "geschenk|gutschein|blumenstrauß"], ["Haustiere", "fressnapf|zooplus|futterhaus|tierarzt|katzen|hunde|tierfutter"], ["Elektronik", "mediamarkt|saturn|euronics|conrad|cyberport|notebooksbilliger|laptop|handyhülle|kopfhörer|ladekabel|elektronik|fernseher|batterie"], ["Baumarkt & Garten", "baumarkt|obi|bauhaus|hornbach|toom|hagebau|hellweg|gartencenter|dehner|blumenerde|werkzeug|schrauben"], ["Möbel & Einrichtung", "ikea|möbel|poco|xxxlutz|höffner|jysk|segmüller|matratze|teppich|vorhang"],
+    ["Drogerie & Kosmetik", "dm|rossmann|müller|budni|drogerie|kosmetik|parfüm|douglas|shampoo|duschgel|zahnpasta|deo|friseur"], ["Haushalt & Reinigung", "haushalt|waschmittel|putzmittel|reiniger|reinigung|spülmittel|toilettenpapier|müllbeutel|woolworth|tedi|action|mäc"], ["Gesundheit & Apotheke", "apotheke|arzt|zahnarzt|brille|optiker|fielmann|apollo|medikament|physiotherapie|rezept"],
+    ["Arbeit & Schule", "toner|druckerpapier|staples|mcpaper|bürobedarf|büromaterial|schulmaterial|unterrichtsmaterial|arbeitsmaterial|betzold|fachbuch|fachliteratur|fortbildung|seminar|gewerkschaft"], ["Kinder", "kita|schule|spielzeug|windeln|babysitter|hort|smyths|kinderwagen"], ["Unternehmungen", "kino|museum|zoo|schwimmbad|theater|konzert|freizeitpark|eintritt|ausflug|tierpark|therme|kirmes|eisbahn|bowling|oper|zirkus"],
+    ["Bücher & Medien", "thalia|hugendubel|mayersche|osiander|buch|bücher|buchhandlung|zeitung|zeitschrift|comic|schallplatte|videospiel"], ["Hobby & Sport", "sport|verein|fitness|decathlon|bastel|wolle|training"], ["Bus & Bahn", "bahn|bus|ticket|taxi|bvg|vrr|fahrkarte|uber|flixbus|straßenbahn"], ["Auto & Tanken", "tank|tanken|tankstelle|aral|shell|esso|jet|parken|parkhaus|parkschein|werkstatt|autowäsche|reifen|adac"],
+    ["Imbiss & Restaurant", "restaurant|café|cafe|eis|eisdiele|pizzeria|imbiss|döner|kantine|mensa|mcdonald|burger|subway|kfc|lieferando|sushi|bistro|starbucks|currywurst"], ["Kleidung", "schuhe|hose|jacke|kleidung|kleid|hundm|cunda|zara|kik|takko|zalando|deichmann|primark|ernstings|pullover|jeans|socken"], ["Wohnen", "miete|strom|gas|heizung|nebenkosten|stadtwerke|grundsteuer|hausgeld"], ["Versicherungen", "versicherung|haftpflicht"],
+    ["Telefon & Abos", "handy|internet|netflix|spotify|abo|telefon|rundfunk|telekom|vodafone|o2|disney"], ["Spenden", "spende|unicef"], ["Geschenke", "blumen"], ["Urlaub & Reisen", "hotel|flug|ferienwohnung|hostel|airbnb|camping|reisebüro|urlaub"], ["Lebensmittel", "rewe|edeka|lidl|aldi|penny|netto|kaufland|norma|nahkauf|denns|alnatura|bäcker|metzger|fleischerei|getränke|markt|einkauf"]];
+  /** Bereiche aus der Zeit vor Version 1.30 */
+  const OLDCAT = { "Drogerie & Haushalt": "Drogerie & Kosmetik", "Auto & Bahn": "Auto & Tanken", "Gesundheit": "Gesundheit & Apotheke", "Essen gehen": "Imbiss & Restaurant", "Freizeit": "Unternehmungen", "Urlaub": "Urlaub & Reisen" }, SPLIT = { "Drogerie & Haushalt": ["Möbel & Einrichtung", "Baumarkt & Garten", "Haushalt & Reinigung"], "Auto & Bahn": ["Bus & Bahn"], "Freizeit": ["Bücher & Medien", "Hobby & Sport"] };
+  const catWord = text => { const w = norm(text).replace(/\bh\s?&\s?m\b/g, "hundm").replace(/\bc\s?&\s?a\b/g, "cunda").replace(/media\smarkt/g, "mediamarkt").split(/[^a-zäöüß0-9]+/), g = CATW.find(c => c[1].split("|").some(k => w.some(y => k.length < 5 ? y === k : y.includes(k)))); return g ? g[0] : ""; };
+  /** Bereich eines gespeicherten Eintrags; frühere Namen werden übersetzt, geteilte nach dem Text. Ein Budget (ohne Text) bekommt den Hauptbereich. */
+  function catNow(x) { const o = OLDCAT[x.cat]; if (!o) return x.cat; const g = x.t && !x.car ? catWord(x.t) : ""; return (SPLIT[x.cat] || []).includes(g) ? g : o; }
+  /** Geschäft aus dem Text einer Buchung: „Einkauf Lidl“ und „Lidl: Milch, Brot“ gehören zusammen */
+  const shopKey = t => norm(norm(t).replace(/^einkauf\s+(?=\S)/, "").split(":")[0]);
   /** "1.234,56 €", "12,5", "12.50" → Cent, sonst null */
   function cents(s) {
     let x = String(s == null ? "" : s).replace(/[\s€]/g, "");
@@ -466,7 +480,13 @@
     return Math.round(parseFloat(x.replace(",", ".")) * 100);
   }
   const euro = (c, short) => { const a = Math.abs(Math.round(c)), r = short && a >= 10000 ? Math.round(a / 100) * 100 : a; return (c < 0 && r ? "−" : "") + String(Math.floor(r / 100)).replace(/\B(?=(\d{3})+$)/g, ".") + (short && r % 100 === 0 ? "" : "," + String(r % 100).padStart(2, "0")) + " €"; };
-  const catOf = (text, old) => { const n = norm(text), o = (old || []).filter(x => !x.in && norm(x.t) === n).sort((a, b) => a.d < b.d ? 1 : -1)[0]; if (o) return o.cat; const w = n.split(/[^a-zäöüß0-9]+/), g = CATW.find(c => c[1].split("|").some(k => w.some(y => k.length < 5 ? y === k : y.includes(k)))); return g ? g[0] : "Sonstiges"; };
+  /** Bereich zu einem Text, "" wenn nichts passt: erst derselbe Text, dann dasselbe Geschäft, wenn jemand es selbst zugeordnet hat, dann Stichwörter */
+  function catHit(text, old) {
+    const n = norm(text), k = shopKey(text), late = f => (old || []).filter(x => !x.in && x.cat && f(x)).sort((a, b) => a.d < b.d ? 1 : -1)[0]; if (!n) return ""; const o = late(x => norm(x.t) === n && (x.cs || x.cat !== "Sonstiges")) || k.length > 1 && late(x => x.cs && shopKey(x.t) === k); return o ? o.cat : catWord(text);
+  }
+  const catOf = (text, old) => catHit(text, old) || "Sonstiges";
+  /** Zu welchem Bereich gehört eine Steuerkategorie, wenn niemand etwas anderes wählt? */
+  const TAXCAT = { "Handwerker": "Wohnen", "Haushaltshilfe und Garten": "Wohnen", "Kinderbetreuung": "Kinder", "Spenden und Beiträge": "Spenden", "Versicherungen": "Versicherungen", "Gesundheitskosten": "Gesundheit & Apotheke", "Telefon und Internet": "Telefon & Abos", "Reisekosten": "Urlaub & Reisen", "Sonstiges": "" }, taxCat = tx => !tx ? "" : TAXCAT[tx] == null ? "Arbeit & Schule" : TAXCAT[tx];
   /** Schnelleingabe "12,50 Rewe" oder "Rewe 12,50" */
   function parseSpend(s, old) {
     s = String(s || "").trim().replace(/\s+/g, " "); const n = "(\\d[\\d.]*(?:,\\d{1,2})?)\\s*(?:€|euro)?";
@@ -486,9 +506,11 @@
     const r = { list: L, in: 0, out: 0, soon: 0, cat: {}, who: {} };
     L.forEach(x => { if (x.in) { r.in += x.c; return; } r.out += x.c; if (x.d > ctx.today) r.soon += x.c; r.cat[x.cat] = (r.cat[x.cat] || 0) + x.c; if (x.who) r.who[x.who] = (r.who[x.who] || 0) + x.c; });
     r.left = r.in - r.out; const e = mEnd(ym); r.days = ym === ctx.today.slice(0, 7) ? diff(ctx.today, e) + 1 : 0;
-    r.budgets = (ctx.budgets || []).map(b => ({ id: b.id, cat: b.cat, c: b.c, used: r.cat[b.cat] || 0 })).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat));
+    r.budgets = (ctx.budgets || []).map(b => ({ id: b.id, cat: b.cat, c: b.c, used: budCats(b, ctx.budgets).reduce((a, k) => a + (r.cat[k] || 0), 0) })).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat));
     return r;
   }
+  /** Welche Bereiche ein Budget abdeckt: Der Wocheneinkauf zählt bei den Lebensmitteln mit, solange er kein eigenes Budget hat */
+  const budCats = (b, list) => b.cat === "Lebensmittel" && !(list || []).some(x => x.c > 0 && x.cat === "Wocheneinkauf" && (x.who || "") === (b.who || "")) ? ["Lebensmittel", "Wocheneinkauf"] : [b.cat];
   const billMonth = b => b.c / (+b.every || 1);
   function goal(g, list, t) {
     const saved = (g.saved || 0) + (list || []).filter(x => x.goal === g.id).reduce((a, x) => a + x.c, 0), rest = Math.max(0, g.target - saved);
@@ -601,6 +623,6 @@
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
+    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, OLDCAT, NONFOOD, catNow, catHit, shopKey, taxCat, budCats, cents, euro, catOf, parseSpend, mAdd, billDay, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
