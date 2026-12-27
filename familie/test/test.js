@@ -351,6 +351,16 @@ test("Jubiläen und Rauchfrei", () => {
   A.deepEqual(JB.marks("2026-12-20", "2026-12-25", "2027-04-01"), [{ k: "2026-12-27", t: "1 Woche" }, { k: "2027-01-20", t: "1 Monat" }, { k: "2027-03-20", t: "3 Monate" }, { k: "2027-03-30", t: "100 Tage" }]); A.equal(JB.next("2000-01-10", "2026-12-25").t, "27 Jahre"); A.equal(JB.marks("2020-01-01", "2022-09-27", "2022-09-27")[0].t, "1.000 Tage");
   const a = new Date("2026-12-20T23:00").getTime(), at = x => new Date(x).getTime(); A.deepEqual(JB.run(a, at("2026-12-25T22:59")), { d: 4, h: 23 }); A.deepEqual(JB.run(a, at("2026-12-25T23:00")), { d: 5, h: 0 }); A.equal(JB.saved(a, at("2026-12-25T23:00"), 700), 3500); A.deepEqual(JB.run(at("2026-03-28T23:00"), at("2026-03-29T23:00")), { d: 1, h: 0 }); JB.BODY.reduce((x, b) => { A.ok(b.h > x); return b.h; }, 0);
 });
+test("Rauchfrei: Unterbrechungen nachtragen, ändern, löschen", () => {
+  const T = x => new Date(x).getTime(), f = { since: T("2026-03-01T08:00"), cost: 800, n: 20, won: 1, runs: [], slips: [] }, now = T("2026-03-11T08:00"); A.deepEqual(JB.pauses(f), { start: f.since, B: [] }); A.deepEqual([JB.sums(f, now).not, JB.sums(f, now).saved, JB.sums(f, now).days], [200, 8000, 10]);
+  const g = JB.withPauses(f, f.since, [{ a: T("2026-03-10T21:00"), b: T("2026-03-10T21:00"), n: 2 }]), z = JB.sums(g, now); A.equal(g.since, T("2026-03-10T21:00")); A.equal(g.won, 1); A.deepEqual([z.not, z.saved, z.days, z.best, z.smoked], [198, 7920, 9, 9, 2]); A.deepEqual(JB.run(g.since, now), { d: 0, h: 11 });
+  const h = JB.withPauses(g, f.since, JB.pauses(g).B.concat({ a: T("2026-03-05T18:00"), b: T("2026-03-06T18:00") })); A.equal(h.since, g.since); A.equal(h.runs.length, 2); A.equal(JB.sums(h, now).smoked, 22); A.deepEqual(JB.pauses(h).B.map(b => b.n), [undefined, 2]); // früher eingetragene Pause ändert den laufenden Zähler nicht
+  A.deepEqual(JB.withPauses(h, f.since, []), Object.assign({}, f)); // alles gelöscht: wie vorher
+  A.equal(JB.pauses(JB.withPauses(f, f.since, [{ a: T("2026-03-05T10:00"), b: T("2026-03-06T10:00") }].concat({ a: T("2026-03-06T09:00"), b: T("2026-03-07T10:00") }))).B.length, 1);
+  // Ausrutscher aus älteren Versionen zählen jetzt mit; dicht aufeinander folgende sind einer, der Eintrag eines Neustarts zählt nicht doppelt
+  const o = JB.pauses(Object.assign({}, f, { slips: [T("2026-03-10T20:20"), T("2026-03-10T20:00")] })); A.deepEqual(o.B, [{ a: T("2026-03-10T20:00"), b: T("2026-03-10T20:20") }]);
+  const r = JB.pauses({ since: T("2026-03-04T08:00"), runs: [{ a: f.since, b: T("2026-03-04T08:00") }], slips: [T("2026-03-04T08:00")], cost: 1 }); A.equal(r.B.length, 1); A.equal(r.start, f.since);
+});
 test("Reaktionstest: Ablauf und Wertung", () => {
   for (let i = 0; i < 300; i++) { const g = RT.ALL[i % 6], P = RT.plan(g); A.equal(P.length, 10); A.equal(P.filter(r => r.ok < 0).length, 2); A.ok(P[0].ok >= 0); P.forEach((r, j) => { A.ok(r.p.length >= 3 && r.p.length <= 5); A.equal(new Set(r.p).size, r.p.length); A.ok(r.p.some(x => x !== g && x.split("-")[0] === g.split("-")[0])); if (r.ok >= 0) A.equal(r.p[r.ok], g); else { A.ok(!r.p.includes(g)); A.ok(P[j - 1].ok >= 0); } }); }
   // Handy, Tablet und Querformat: nichts überlappt, alles bleibt im Bild und gut antippbar

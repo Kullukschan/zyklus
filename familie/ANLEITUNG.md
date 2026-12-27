@@ -110,7 +110,7 @@ Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Na
 
 ### Rauchfrei
 
-Unter **Mehr**, **Rauchfrei** auf **Einschalten** tippen und Zeitpunkt der letzten Zigarette und Ausgaben pro Tag eintragen. Danach zählt die App Tage, Stunden und Erspartes, auf Wunsch auch auf **Heute**. Dazu gibt es Platz für eigene Beobachtungen und eine Übersicht, was sich im Körper verändern kann, mit Quellen. Nach **Ich habe geraucht** entscheidest du selbst, ob du weiterzählst oder neu beginnst. Die bisherige Zeit bleibt stehen. Solange der Zähler läuft, steht im Tagesprotokoll bei „Geraucht“ von selbst Nein.
+Unter **Mehr**, **Rauchfrei** auf **Einschalten** tippen und Zeitpunkt der letzten Zigarette und Ausgaben pro Tag eintragen. Danach zählt die App Tage, Stunden und Erspartes, auf Wunsch auch auf **Heute**. Dazu gibt es Platz für eigene Beobachtungen und eine Übersicht, was sich im Körper verändern kann, mit Quellen. Unter **Ich habe geraucht** trägst du eine Unterbrechung ein, auch nachträglich für gestern oder früher und auch über mehrere Tage. Gezählt wird dann ab der letzten Zigarette. Die Zeit davor bleibt im **Verlauf** stehen, Erspartes und nicht gerauchte Zigaretten werden angepasst. Tippe im Verlauf auf eine Unterbrechung, um sie zu ändern oder zu löschen. Solange der Zähler läuft, steht im Tagesprotokoll bei „Geraucht“ von selbst Nein.
 
 ## 3. Zweites Handy
 

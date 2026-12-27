@@ -293,3 +293,5 @@ summary small { font-weight: 400; color: var(--mute); margin-left: 10px; }
 .lbar { background: var(--bg); padding: 10px 0; z-index: 2; }
 #lq { margin: 8px 0 12px; } .big small { white-space: nowrap; }
 .kmf { padding-top: 0; border-top: 0; }
+.when { margin: 10px 0 14px; } .when .chip { touch-action: auto; cursor: pointer; min-height: 44px; }
+.step4 { display: grid; grid-template-columns: repeat(4, 1fr); } .step4 .chip { padding: 6px 2px; font-size: 14px; }
