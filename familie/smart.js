@@ -15,6 +15,8 @@ const SMARTM = (() => {
 if (typeof module === "object" && module.exports) module.exports = SMARTM;
 
 if (typeof document !== "undefined") window.SMART = (() => {
+  /** Ausgeblendet: Der Weg über ein Tuya-Entwicklerkonto wird nicht mehr verfolgt. Seite und Karte kommen zurück, wenn die Schaltzentrale für zu Hause angebunden ist. */
+  const ON = false;
   const wait = {}; let run = null, err = "", old = false, tried = 0, checkT = null;
   const own = () => Object.fromEntries(all("cfg").filter(x => x.sm).map(x => [x.id, x])), T = () => S.tuya || {}, list = () => SMARTM.rows(T().dev, own());
   const FAKE = () => ({ at: Date.now(), set: true, other: 1, dev: [{ id: "demo000001", n: "Fernseher", k: "dose", on: true, sw: [{ c: "switch_1", v: false }] }, { id: "demo000002", n: "Stehlampe", k: "lampe", on: true, sw: [{ c: "switch_led", v: true }] }, { id: "demo000003", n: "Lichterkette", k: "dose", on: false, sw: [{ c: "switch_1", v: false }] }] });
@@ -49,7 +51,7 @@ if (typeof document !== "undefined") window.SMART = (() => {
     });
   }
   const STEPS = `<h2>Einmal einrichten</h2><ol><li>Koppelt eure Geräte in der App <b>Smart Life</b> oder <b>Tuya Smart</b>, falls noch nicht geschehen.</li><li>Leg am Computer auf <b>iot.tuya.com</b> ein kostenloses Entwicklerkonto und ein Cloud-Projekt an und verknüpfe dort dein App-Konto.</li><li>Trag Access ID und Access Secret im Google-Teil unter <b>Projekteinstellungen</b>, <b>Skripteigenschaften</b> ein. Schick sie niemandem, auch nicht in einem Chat.</li><li>Starte dort einmal <b>tuyaPruefen</b>.</li></ol><p>Jeder Schritt steht genau in der Anleitung, Abschnitt „Lampen und Steckdosen“.</p>`;
-  PAGES.smart = { t: "Lampen und Steckdosen", s: () => { const X = list().filter(r => !r.x), n = X.filter(r => r.v && r.on).length; return X.length ? n ? n === 1 ? "Eins ist an" : n + " sind an" : "Alles aus" : "Über Tuya schalten, auch von unterwegs"; }, r: v => {
+  if (ON) PAGES.smart = { t: "Lampen und Steckdosen", s: () => { const X = list().filter(r => !r.x), n = X.filter(r => r.v && r.on).length; return X.length ? n ? n === 1 ? "Eins ist an" : n + " sind an" : "Alles aus" : "Über Tuya schalten, auch von unterwegs"; }, r: v => {
     look(); const X = list(), A = X.filter(r => !r.x), H = X.filter(r => r.x), t = T();
     if (!DEMO && !S.conn) { v.innerHTML = '<p>Zum Schalten braucht die App den Google-Teil. Verbinde sie zuerst unter <b>Google und zweites Handy</b>.</p><div class="row"><button class="btn main" id="smg">Verbinden</button></div>'; $("smg").onclick = () => go("mehr", "google"); return; }
     v.innerHTML = (old ? '<p class="late">Dein Google-Teil kennt Tuya noch nicht. Füg dort das neue <b>Code.gs</b> ein und stell es als neue Version bereit.</p>' : err ? `<p class="late" role="status">${esc(err)}</p>` : "") +
@@ -59,6 +61,6 @@ if (typeof document !== "undefined") window.SMART = (() => {
     bind(v); $("smn").onclick = () => { $("smn").disabled = true; look(true).then(() => { if (v.isConnected) render(); }); };
   } };
   /** Auf „Heute“: nur, was dafür ausgewählt ist */
-  const card = () => { if (!DEMO && !Object.values(own()).some(o => o.h)) return ""; if (DEMO) look(); else setTimeout(() => look(), 0); const X = list().filter(r => r.h || DEMO); return X.length ? sec("smart", "Lampen und Steckdosen") + `<ul class="list">${X.map(row).join("")}</ul>` : ""; };
+  const card = () => { if (!ON) return ""; if (!DEMO && !Object.values(own()).some(o => o.h)) return ""; if (DEMO) look(); else setTimeout(() => look(), 0); const X = list().filter(r => r.h || DEMO); return X.length ? sec("smart", "Lampen und Steckdosen") + `<ul class="list">${X.map(row).join("")}</ul>` : ""; };
   return { card, bind, put: put1, list, look };
 })();
