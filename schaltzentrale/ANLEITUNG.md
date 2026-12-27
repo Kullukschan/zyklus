@@ -2,7 +2,7 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.1, erste Stufe.** Getestet mit nachgebauten Geräten und einem nachgebauten Tuya-Server, noch nicht mit echten Lampen und nicht mit einem echten Tuya-Konto.
+**Stand: Version 0.1, erste Stufe.** Getestet mit nachgebauten Geräten und einem nachgebauten Tuya-Server auf einem simulierten Handy mit Android 9. Noch nicht getestet mit echten Lampen, einem echten Tuya-Konto und neueren Android-Versionen.
 
 ## Was du brauchst
 
