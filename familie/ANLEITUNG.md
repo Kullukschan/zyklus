@@ -528,6 +528,8 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 
 ## 16. Lampen und Steckdosen (Tuya)
 
+> **Dieser Weg wird nicht mehr verfolgt. Bitte nichts davon einrichten.** Spiel das neue `Code.gs` mit dem Tuya-Teil nicht ein, auch wenn die App unter **Lampen und Steckdosen** dazu auffordert. Das `Code.gs` aus Version 1.34 reicht für alles andere, auch für Rauchfrei. Der Rest dieses Abschnitts steht nur noch zur Erinnerung da.
+
 Unter **Mehr**, **Lampen und Steckdosen** schaltest du WLAN-Lampen und -Steckdosen an und aus, zu Hause und unterwegs, auf jedem verbundenen Gerät der Familie. Tippe auf einen Namen, um ihn zu ändern oder das Gerät auf **Heute** zu zeigen.
 
 **So läuft ein Befehl:** App, dein Google-Teil, Tuya, Gerät. Die Zugangsdaten liegen nur in deinem Google-Konto. Der Google-Teil lässt nur Lampen und Steckdosen zu, und nur an und aus. Schlösser, Tore, Kameras und Alarmanlagen lehnt er ab. Wer euren Familiencode hat, kann schalten.
