@@ -110,7 +110,7 @@ Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Na
 
 ### Rauchfrei
 
-Unter **Mehr**, **Rauchfrei** auf **Einschalten** tippen und Zeitpunkt der letzten Zigarette und Ausgaben pro Tag eintragen. Danach zählt die App Tage, Stunden und Erspartes, auf Wunsch auch auf **Heute**. Dazu gibt es Platz für eigene Beobachtungen und eine Übersicht, was sich im Körper verändern kann, mit Quellen. Nach **Ich habe geraucht** entscheidest du selbst, ob du weiterzählst oder neu beginnst. Die bisherige Zeit bleibt stehen. Solange der Zähler läuft, steht im Tagesprotokoll bei „Geraucht“ von selbst Nein.
+Unter **Mehr**, **Rauchfrei** auf **Einschalten** tippen und Zeitpunkt der letzten Zigarette und Ausgaben pro Tag eintragen. Danach zählt die App Tage, Stunden und Erspartes, auf Wunsch auch auf **Heute**. Dazu gibt es Platz für eigene Beobachtungen und eine Übersicht, was sich im Körper verändern kann, mit Quellen. Unter **Ich habe geraucht** trägst du eine Unterbrechung ein, auch nachträglich für gestern oder früher und auch über mehrere Tage. Gezählt wird dann ab der letzten Zigarette. Die Zeit davor bleibt im **Verlauf** stehen, Erspartes und nicht gerauchte Zigaretten werden angepasst. Tippe im Verlauf auf eine Unterbrechung, um sie zu ändern oder zu löschen. Solange der Zähler läuft, steht im Tagesprotokoll bei „Geraucht“ von selbst Nein.
 
 ## 3. Zweites Handy
 
@@ -498,6 +498,8 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Tätigkeitsstätten (Name, Strecken) und Fahrplan je Person | eure Google-Tabelle, alle verbundenen Handys sehen sie |
 | Standortvergleich zum Fahrplan | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), außer du gibst sie für die Sicherung frei |
+| Zugang zu Tuya (Access ID und Secret) | nur in den Skripteigenschaften deines Google-Teils. Die App, Claude und die Sicherung bekommen ihn nicht |
+| Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
@@ -523,3 +525,40 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 - **Sport:** Strecke und Tempo kommen vom GPS und schwanken zwischen Häusern und im Wald. Höhenmeter misst die App über den Luftdruck, wenn das Handy einen Sensor dafür hat, sonst grob über GPS. Kleine Wellen zählen nicht mit. Kalorien sind aus Sportart, Tempo, Dauer und Gewicht geschätzt und enthalten den Ruheumsatz. Sie können leicht um ein Viertel danebenliegen. Grundlage ist das [Compendium of Physical Activities 2024](https://pacompendium.com/).
 - **Kassenbons:** Bei Bildschirmfotos liest die App meist sauber, bei Fotos von Papier bleibt etwa jeder zehnte Posten falsch oder fehlt, bei zerknittertem mehr. Prüf vor dem Übernehmen Datum und Summe.
 - **Steuer:** ein Überschlag mit den Pauschalen, Stand Dezember 2026, keine Steuerberatung. Ob etwas zählt, entscheidet das Finanzamt.
+
+## 16. Lampen und Steckdosen (Tuya)
+
+> **Dieser Weg wird nicht mehr verfolgt. Bitte nichts davon einrichten.** Spiel das neue `Code.gs` mit dem Tuya-Teil nicht ein, auch wenn Version 1.36 unter **Lampen und Steckdosen** dazu auffordert. Seit Version 1.37 ist dieser Menüpunkt ausgeblendet. Das `Code.gs` aus Version 1.34 reicht für alles andere, auch für Rauchfrei. Der Rest dieses Abschnitts steht nur noch zur Erinnerung da.
+
+Unter **Mehr**, **Lampen und Steckdosen** schaltest du WLAN-Lampen und -Steckdosen an und aus, zu Hause und unterwegs, auf jedem verbundenen Gerät der Familie. Tippe auf einen Namen, um ihn zu ändern oder das Gerät auf **Heute** zu zeigen.
+
+**So läuft ein Befehl:** App, dein Google-Teil, Tuya, Gerät. Die Zugangsdaten liegen nur in deinem Google-Konto. Der Google-Teil lässt nur Lampen und Steckdosen zu, und nur an und aus. Schlösser, Tore, Kameras und Alarmanlagen lehnt er ab. Wer euren Familiencode hat, kann schalten.
+
+### Einrichten (einmal, am Computer)
+
+1. **Geräte koppeln:** Alle Geräte müssen in der App **Smart Life** oder **Tuya Smart** stehen, mit einem richtigen Konto. Mit einem Gastkonto nicht weitermachen, es kann beim Verknüpfen gelöscht werden.
+2. **Entwicklerkonto:** Öffne [iot.tuya.com](https://iot.tuya.com), leg ein Konto an und überspringe die Frage nach der Kontoart.
+3. **Projekt:** Klicke auf **Cloud**, **Create Cloud Project**. Wähle als Rechenzentrum (Data Center) **Central Europe**.
+4. **Dienste:** Im Projekt müssen unter **Service API** die Dienste **IoT Core** und **Authorization** stehen. Fehlt einer, füge ihn über **Go to Authorize** hinzu. Schalte dafür den Pop-up-Blocker aus.
+5. **App verknüpfen:** Im Projekt **Devices**, **Link App Account**, **Add App Account**. Scanne den QR-Code mit Smart Life oder Tuya Smart (Seite „Ich“, Scan-Symbol oben rechts). Wähle **Automatic Link** und, wenn du die Wahl hast, eine Berechtigung mit Steuern (Control). Danach müssen deine Geräte in der Liste stehen. Bleibt sie leer, versuch es mit einem Projekt im Rechenzentrum Western Europe.
+6. **Google-Teil erneuern:** Füge das neue `Code.gs` ein und speichere (Abschnitt 1).
+7. **Zugang eintragen:** Klicke in script.google.com links auf das Zahnrad **Projekteinstellungen**, unten auf **Skripteigenschaften bearbeiten** und füge zwei Eigenschaften hinzu. Die Werte stehen im Tuya-Projekt unter **Overview**. Die vorhandenen Eigenschaften lässt du unverändert.
+   - `TUYA_ID`: Access ID
+   - `TUYA_SECRET`: Access Secret
+   - nur bei Western Europe zusätzlich `TUYA_REGION` mit dem Wert `eu-w`
+8. **Prüfen:** Wähle im Editor oben die Funktion **tuyaPruefen** und klicke auf **Ausführen**. Google fragt einmal nach der Erlaubnis, fremde Dienste aufzurufen. Im Protokoll stehen danach deine Lampen und Steckdosen oder der Grund, warum es noch nicht klappt.
+9. **Bereitstellen:** **Bereitstellungen verwalten**, Stift, **Neue Version**, Bereitstellen. Danach erscheinen die Geräte in der App.
+
+Das Access Secret ist wie ein Passwort. Schick es niemandem, auch nicht in einem Chat. Ist es doch einmal herausgekommen, erneuere es im Tuya-Projekt.
+
+Die Oberfläche von Tuya ändert sich öfter. Heißt etwas anders, hilft die [bebilderte Anleitung von TinyTuya](https://github.com/jasonacox/tinytuya#setup-wizard---getting-local-keys), dort Schritt 3.
+
+### Zugang verlängern
+
+Der kostenlose Zugang läuft nach einem Monat ab. Dann sagt es dir die App. Verlängert wird kostenlos auf iot.tuya.com unter **Cloud**, **My Services**, **IoT Core**, **Extend Trial Period**, für 1, 3 oder 6 Monate. Nimm 6 Monate und am besten einen Computer. Die Freigabe dauert meist einige Minuten. Trag dir dafür in der App eine Erinnerung ein.
+
+### Grenzen
+
+- Tuya nennt für den kostenlosen Zugang rund 26.000 Abfragen im Monat und [10 steuerbare Geräte](https://developer.tuya.com/en/docs/iot/membership-service?id=K9m8k45jwvg9j), gedacht für einzelne Entwickler und zum Testen. Einzelne Nutzer berichten, dass bei ihnen auch mehr Geräte gehen. Die App fragt sparsam ab: nur, wenn du die Schalter siehst, und höchstens einmal in der Minute.
+- Fällt Tuya, Google oder dein Internet aus, geht das Schalten hier nicht. Der Knopf am Gerät geht immer.
+- Ein Befehl kann ein paar Sekunden dauern, weil er über Google und Tuya läuft.
