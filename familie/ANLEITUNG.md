@@ -247,18 +247,34 @@ Feste Posten, geplante und zukünftige Beträge zählen nicht mit. Unter **Mehr*
 
 ### Buchungen aus den Meldungen der ING-App
 
-Meldet die ING-App auf dem Handy eine Zahlung, schlägt die Familien-App sie dir als Ausgabe vor. Das geht nur in der Android-App und nur auf dem Handy, auf dem die Meldungen ankommen. Dein Konto und die ING-App selbst bleiben für die Familien-App verschlossen.
+Meldet die ING-App auf dem Handy eine Zahlung, schlägt die Familien-App sie dir als Ausgabe vor. Das geht nur mit der Android-App und nur auf dem Handy, auf dem die Meldungen ankommen. Dein Konto und die ING-App selbst bleiben verschlossen.
+
+Das Mitlesen übernimmt ein kleiner Zusatz, **Familie-ING.apk**. Er ist getrennt, weil Google Play Protect Apps mit Benachrichtigungszugriff nicht aus dem Browser oder Dateimanager installieren lässt. Dieselbe Sperre traf Version 1.38 der Familien-App. Ab 1.39 lässt sich die Familien-App wieder normal installieren.
+
+**Den Zusatz installieren.** Es gibt zwei Wege, einer genügt:
+
+- **Über den Computer, Play Protect bleibt an:**
+  1. Lade am Computer die „SDK Platform-Tools“ von developer.android.com/tools/releases/platform-tools und entpack sie. Leg Familie-ING.apk in denselben Ordner.
+  2. Tippe am Handy unter **Einstellungen**, **Über das Telefon** siebenmal auf die Version des Systems (HyperOS oder MIUI). Schalte danach in den **Entwickleroptionen** „USB-Debugging“ und „Über USB installieren“ ein. Xiaomi kann dafür ein Xiaomi-Konto und eine eingelegte SIM-Karte verlangen.
+  3. Verbinde das Handy per Kabel, öffne im Ordner ein Terminal und gib `.\adb install Familie-ING.apk` ein. Bestätige die Fragen am Handy.
+  4. Schalte beide Entwickleroptionen danach wieder aus.
+- **Am Handy, Play Protect macht kurz Pause:**
+  1. Öffne den Play Store, tippe auf dein Bild, **Play Protect**, Zahnrad, und schalte „Apps mit Play Protect scannen“ aus.
+  2. Installiere Familie-ING.apk.
+  3. Schalte das Scannen sofort wieder ein. Solange es aus ist, prüft Google auch keine andere App.
+
+**Einschalten:**
 
 1. Prüf in der ING-App unter **Service**, **App-Einstellungen**, **Benachrichtigungen**, ob Umsätze mit Details gemeldet werden. Ohne Details fehlt der Betrag.
-2. Öffne in der Familien-App **Mehr**, **Buchungen von der ING** und tippe auf **Einschalten**. Erlaube „Familie“ im nächsten Fenster den Zugriff auf Benachrichtigungen.
-3. Ist der Schalter grau, sperrt Android ihn, weil die App nicht aus dem Play Store stammt. Tippe auf **App-Info öffnen**, dann oben rechts auf die drei Punkte und auf **Eingeschränkte Einstellungen zulassen**. Danach noch einmal Schritt 2.
-4. Schalte auf derselben Seite **Akku: keine Einschränkungen** und **Autostart** ein, sonst beendet Xiaomi das Mitlesen.
+2. Öffne den Zusatz **Familie: ING-Meldungen** und tippe auf **Zugriff erlauben**.
+3. Ist der Schalter gesperrt, tippe im Zusatz auf **App-Info öffnen**, dann oben rechts auf die drei Punkte und auf **Eingeschränkte Einstellungen zulassen**. Danach noch einmal Schritt 2.
+4. Tippe im Zusatz auch auf **Akku: keine Einschränkungen** und **Autostart einschalten**, sonst beendet Xiaomi das Mitlesen.
 
 **Übernehmen:** Neue Buchungen stehen als Hinweis auf **Heute** und unter **Geld und Budget**. Sie zählen erst, wenn du auf **Übernehmen** tippst. Kennt die App das Geschäft noch nicht, wählst du einmal die Kategorie. Steht ein gleicher Betrag schon in der Liste, etwa vom Kassenbon, fragt die App nach, statt ihn doppelt einzutragen. Liest du den Kassenbon erst danach ein, ordnet sie ihn der übernommenen Buchung zu. Passt eine Buchung zu einem festen Posten wie der Miete, bestätigst du damit den Posten.
 
 **Grenzen:** Es kommt nur an, was die ING-App meldet, und erst ab dem Einschalten. Die ING veröffentlicht nicht, wie ihre Meldungen genau lauten. Versteht die App eine nicht, zeigt sie dir den Text. Du trägst die Ausgabe dann von Hand ein und kannst den Wortlaut kopieren, damit wir die Erkennung verbessern.
 
-**Was die App sieht:** Android erlaubt den Zugriff nur auf die Meldungen aller Apps zusammen. Die Familien-App verwirft alles, was nicht von der ING-App kommt, sofort und ungelesen. Von der ING speichert sie keine TAN-Meldungen und Freigaben, keinen Kontostand und keine Kontonummern. Unter **Ausschalten** löschst du alles wieder.
+**Was der Zusatz sieht:** Android erlaubt den Zugriff nur auf die Meldungen aller Apps zusammen. Der Zusatz verwirft alles, was nicht von der ING-App kommt, sofort und ungelesen. Er hat keine Berechtigung für das Internet und gibt Buchungen nur an die Familien-App weiter. Von der ING speichert er keine TAN-Meldungen und Freigaben, keinen Kontostand und keine Kontonummern, die er erkennt. Deinstallierst du ihn, ist alles wieder gelöscht.
 
 ### Kassenbon aufnehmen
 
