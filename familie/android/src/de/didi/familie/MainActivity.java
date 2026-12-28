@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
     static MainActivity live; private String go = ""; private Speaker speaker; private Listener ears; private String how;
     boolean background() { if (web == null || visible) return false; web.evaluateJavascript("window.__bg&&window.__bg()", null); return true; }
     boolean shown() { return visible; }
+    void bankNews() { js("bank", null); }
     private void take(Intent i) { String g = i == null ? null : i.getStringExtra("go"); if (g != null) { go = g; i.removeExtra("go"); } if (Shared.take(this, i)) go = "mehr:bons"; }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
     private boolean visible; private static long gone = -10000;
@@ -277,6 +278,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void keepOn(boolean y) { runOnUiThread(() -> { if (y) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
         /** Aktivitäten und Gewicht aus Health Connect; ask: von Hand angetippt, dann darf nach der Erlaubnis gefragt werden */
         @JavascriptInterface public void hcSport(boolean ask) { runOnUiThread(() -> { if (Build.VERSION.SDK_INT < 34) { if (ask) try { js("hc", new JSONObject().put("ok", false).put("msg", "Dafür braucht das Handy mindestens Android 14.")); } catch (Exception ignored) { } return; } if (!(ask && ask(REQ_HC, Workouts.ALL))) workouts(ask); }); }
+        /** Meldungen der ING-App */
+        @JavascriptInterface public String bankState() { return Bank.state(MainActivity.this); }
+        @JavascriptInterface public void bankSet(boolean on) { Bank.set(MainActivity.this, on); }
+        @JavascriptInterface public void bankDrop(String id) { Bank.drop(MainActivity.this, id); }
+        @JavascriptInterface public void bankOpen() { runOnUiThread(() -> { List<Intent> l = new ArrayList<>(); if (Build.VERSION.SDK_INT >= 30) l.add(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(MainActivity.this, Bank.class).flattenToString())); l.add(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); l.add(new Intent(Settings.ACTION_SETTINGS)); for (Intent i : l) try { startActivity(i); return; } catch (Exception ignored) { } }); }
         @JavascriptInterface public boolean scanReady() { return Scans.installed(MainActivity.this); }
         @JavascriptInterface public boolean scanOpen() { return Scans.open(MainActivity.this); }
         @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }

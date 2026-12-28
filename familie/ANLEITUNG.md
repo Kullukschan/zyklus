@@ -245,6 +245,21 @@ Feste Posten, geplante und zukünftige Beträge zählen nicht mit. Unter **Mehr*
 
 **Du, die andere Person oder gemeinsam:** Bei jeder Ausgabe, jedem festen Posten, Budget und Sparziel wählst du, wem es gehört. Oben filterst du danach. Ein gemeinsames Budget zählt alle Ausgaben des Bereichs, ein persönliches nur die der Person. **Gemeinsam** teilt nichts auf: Bei der Steuer steht eine gemeinsame Ausgabe für sich, wer sie ansetzt, entscheidet ihr. Alte Einträge bleiben, wie sie sind, und lassen sich ändern.
 
+### Buchungen aus den Meldungen der ING-App
+
+Meldet die ING-App auf dem Handy eine Zahlung, schlägt die Familien-App sie dir als Ausgabe vor. Das geht nur in der Android-App und nur auf dem Handy, auf dem die Meldungen ankommen. Dein Konto und die ING-App selbst bleiben für die Familien-App verschlossen.
+
+1. Prüf in der ING-App unter **Service**, **App-Einstellungen**, **Benachrichtigungen**, ob Umsätze mit Details gemeldet werden. Ohne Details fehlt der Betrag.
+2. Öffne in der Familien-App **Mehr**, **Buchungen von der ING** und tippe auf **Einschalten**. Erlaube „Familie“ im nächsten Fenster den Zugriff auf Benachrichtigungen.
+3. Ist der Schalter grau, sperrt Android ihn, weil die App nicht aus dem Play Store stammt. Tippe auf **App-Info öffnen**, dann oben rechts auf die drei Punkte und auf **Eingeschränkte Einstellungen zulassen**. Danach noch einmal Schritt 2.
+4. Schalte auf derselben Seite **Akku: keine Einschränkungen** und **Autostart** ein, sonst beendet Xiaomi das Mitlesen.
+
+**Übernehmen:** Neue Buchungen stehen als Hinweis auf **Heute** und unter **Geld und Budget**. Sie zählen erst, wenn du auf **Übernehmen** tippst. Kennt die App das Geschäft noch nicht, wählst du einmal die Kategorie. Steht ein gleicher Betrag schon in der Liste, etwa vom Kassenbon, fragt die App nach, statt ihn doppelt einzutragen. Liest du den Kassenbon erst danach ein, ordnet sie ihn der übernommenen Buchung zu. Passt eine Buchung zu einem festen Posten wie der Miete, bestätigst du damit den Posten.
+
+**Grenzen:** Es kommt nur an, was die ING-App meldet, und erst ab dem Einschalten. Die ING veröffentlicht nicht, wie ihre Meldungen genau lauten. Versteht die App eine nicht, zeigt sie dir den Text. Du trägst die Ausgabe dann von Hand ein und kannst den Wortlaut kopieren, damit wir die Erkennung verbessern.
+
+**Was die App sieht:** Android erlaubt den Zugriff nur auf die Meldungen aller Apps zusammen. Die Familien-App verwirft alles, was nicht von der ING-App kommt, sofort und ungelesen. Von der ING speichert sie keine TAN-Meldungen und Freigaben, keinen Kontostand und keine Kontonummern. Unter **Ausschalten** löschst du alles wieder.
+
 ### Kassenbon aufnehmen
 
 Tippe oben auf **Scannen**, dann **Kassenbon**. Das geht für jeden Einkauf.
@@ -500,6 +515,7 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), außer du gibst sie für die Sicherung frei |
 | Zugang zu Tuya (Access ID und Secret) | nur in den Skripteigenschaften deines Google-Teils. Die App, Claude und die Sicherung bekommen ihn nicht |
 | Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |
+| Meldungen der ING-App | nur auf dem Handy, bis du sie übernimmst oder verwirfst. Übernommenes steht wie jede Ausgabe in der Google-Tabelle |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
 | Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |

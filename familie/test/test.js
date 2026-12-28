@@ -680,3 +680,19 @@ test("Tuya: Schalter in der App", () => {
   const own = { [M.key("a1", "switch_1")]: { n: "Fernseher", h: true } }, R = M.rows(dev, own); A.deepEqual(R.map(r => [r.n, r.v, r.h]), [["Fernseher", true, true], ["Lampe", false, false], ["Leiste, USB 1", false, false]]); A.equal(R[0].n0, "Leiste, Schalter 1");
   A.match(M.key("bf0123456789abcdef0123", "switch_usb1"), /^[A-Za-z0-9_-]{1,64}$/); A.equal(M.set(dev, M.key("b2", "switch_led"), true), true); A.equal(dev[1].sw[0].v, true); A.equal(M.set(dev, "weg", true), false); A.deepEqual(M.rows(null, null), []);
 });
+test("ING-Meldungen: Betrag, Richtung, Händler und Tag aus unterschiedlichem Wortlaut", () => {
+  const B = require("../bank.js"), at = new Date("2026-12-28T17:42").getTime(), R = x => { const r = B.read({ x, at }); return r && [r.c, r.in, r.t, r.d.slice(5)]; };
+  // Der echte Wortlaut ist nicht dokumentiert, alle Sätze hier sind erfunden
+  [["Kartenzahlung\n12,50 € bei REWE Markt GmbH", 1250, false, "REWE Markt GmbH"], ["Neuer Umsatz\n-1.234,56 EUR Stadtwerke Musterstadt. [Kontostand]", 123456, false, "Stadtwerke Musterstadt"], ["Kartenzahlung\nDu hast mit deiner VISA Card [Nummer] 9,99 € bei Spotify AB bezahlt.", 999, false, "Spotify AB"],
+    ["Geldeingang\nDu hast 20 € von Kim Muster erhalten.", 2000, true, "Kim Muster"], ["Girokonto\n+2.680,00 € Gehalt Schule", 268000, true, "Gehalt Schule"], ["Lastschrift: 80,00 EUR an Stadtwerke wurde abgebucht", 8000, false, "Stadtwerke"], ["dm-drogerie markt\n23,45 €", 2345, false, "dm-drogerie markt"],
+    ["ING\nEs wurden 45,00 € von deinem Girokonto abgebucht: Tankstelle Nord", 4500, false, "Tankstelle Nord"], ["Umsatz\nBäckerei Müller 3,20", 320, false, "Bäckerei Müller"], ["Card payment\n€12.34 bei Amazon.de", 1234, false, "Amazon.de"], ["Kartenzahlung\n30,00 USD (27,80 €) bei Shop Inc.", 2780, false, "Shop Inc"]].forEach(x => A.deepEqual(R(x[0]), [x[1], x[2], x[3], "12-28"], x[0]));
+  A.deepEqual(R("Zahlung\n14,99 € bei IKEA am 27.12.2026 um 14:30 Uhr"), [1499, false, "IKEA", "12-27"]); A.equal(R("Umsatz\n5,00 € bei Kiosk am 03.01.")[3], "12-28"); // Tag in der Zukunft zählt nicht
+  A.equal(B.read({ x: "Gutschrift\nErstattung 8,00 € von Schuhhaus", at }).back, true); A.equal(B.read({ x: "Gutschrift\nErstattung 8,00 € von Schuhhaus", at }).in, false);
+  [["Zwei Umsätze\n5,00 € Kiosk und 7,00 € Bäcker"], ["Neuer Umsatz\nMelde dich an"], [""]].forEach(x => A.equal(R(x[0]), null)); A.equal(R("Neuer Umsatz\n5,00 €")[2], "");
+});
+test("ING-Meldungen: schon eingetragene Zahlungen und feste Posten werden erkannt", () => {
+  const B = require("../bank.js"), r = { c: 8745, in: false, back: false, t: "REWE Markt GmbH", d: "2026-12-28" }, m = (d, t, c, o) => Object.assign({ id: d + t, d, t, c }, o);
+  A.equal(B.hit([m("2026-12-27", "Bäcker", 8745), m("2026-12-26", "Wocheneinkauf Rewe", 8745)], r).t, "Wocheneinkauf Rewe"); A.equal(B.hit([m("2026-12-27", "Bäcker", 8745)], r).t, "Bäcker");
+  [m("2026-12-10", "Rewe", 8745), m("2026-12-28", "Rewe", 8744), m("2026-12-28", "Rewe", 8745, { in: true }), m("2026-12-28", "Rewe", 8745, { goal: "g" })].forEach(x => A.equal(B.hit([x], r), null)); A.equal(B.hit([m("2026-12-20", "Schuhhaus", -800)], { c: 800, in: false, back: true, t: "Schuhhaus", d: "2026-12-28" }).c, -800);
+  const D = [{ b: { t: "Miete", c: 90000 }, d: "2026-12-01" }, { b: { t: "Strom Stadtwerke", c: 8000 }, d: "2026-12-27" }]; A.equal(B.due(D, { c: 8150, in: false, t: "Stadtwerke Musterstadt", d: "2026-12-28" }).b.t, "Strom Stadtwerke"); A.equal(B.due(D, { c: 90000, in: false, t: "Wohnbau", d: "2026-12-28" }), null); A.equal(B.due(D, r), null);
+});
