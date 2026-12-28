@@ -221,6 +221,7 @@ window.HEALTH = (function () {
     if (what === "speech") return SPEAK.native(d); if (what === "voice") return VOICE.native(d || {});
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; if (!G.dev) G.dev = uid().slice(0, 10); const x = new Date(); OWNM.count(G, d, devName(), today(), x.getHours() * 60 + x.getMinutes()); keep(); later(); if (gotSteps) gotSteps(); if (d.msg) toast(d.msg, 5000); quiet(render); }
     if (what === "hc") { SPORT.hc(d || {}); return; }
+    if (what === "bank") { quiet(render); return; }
     if (what === "clips") { BACKUP.clipsDone(d); return; }
     if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); quiet(render); }
     if (what === "plant") PFLANZEN.native(d || {});
