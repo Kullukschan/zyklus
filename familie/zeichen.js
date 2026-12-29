@@ -6,6 +6,10 @@ const SYM = {
   kal: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
   listen: '<path d="M10 6.5h10M10 12.5h10M10 18.5h10"/><path d="m3.5 6.5 1.3 1.3L7 5.2M3.5 12.5l1.3 1.3L7 11.2M3.5 18.5l1.3 1.3L7 17.2"/>',
   essen: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6"/><path d="M9 7.5c0-1.5 1-1.5 1-3M14 7.5c0-1.5 1-1.5 1-3"/>',
+  gesund: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/><path d="M5 12.5h3.5l1.5-2.5 2.5 4.5 1.5-2H19"/>',
+  plan: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5V7M15.5 3.5V7M8.5 15l2.5 2.5 4.5-4.5"/>',
+  taetig: '<path d="M4 4.5h6v6H4zM14 4.5h6v6h-6zM4 14.5h6v5H4zM14 14.5h6v5h-6z"/>',
+  zeitachse: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><path d="M12 6.8V10l2.2 1.4"/>',
   mehr: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
   scan: '<path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V19H4z"/><circle cx="12" cy="13.3" r="3.2"/>',
   todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12.3 2.8 2.8L16 9.5"/>',
@@ -23,6 +27,7 @@ const SYM = {
   auto: '<path d="M4 17v-4.5L6 7h12l2 5.5V17zM4 12.5h16M4 17v2h3v-2M17 17v2h3v-2M7.5 14.8h1M15.5 14.8h1"/>',
   inventar: '<path d="m12 3.5 8 4v9l-8 4-8-4v-9zM4 7.5l8 4 8-4M12 11.5v9"/>',
   vorrat: '<path d="M7 3.5h10v3H7zM8 6.5c-1.5 1-2 2-2 3.5v8.5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10c0-1.5-.5-2.5-2-3.5M6 11.5h12M6 16.5h12"/>',
+  rezepte: '<path d="M12 6.5C10 5 7.5 4.5 4 4.5V18c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.5c-3.5 0-6 .5-8 2zM12 6.5V20"/>',
   gegessen: '<path d="M7 3.5v17M4.5 3.5V8A2.5 2.5 0 0 0 7 10.5 2.5 2.5 0 0 0 9.5 8V3.5M17 20.5V3.5c-2.5 1-3.5 4-3.5 7.5 0 1.5 1 2.5 3.5 2.5"/>',
   freunde: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3.5 2.5-5.5 6-5.5s6 2 6 5.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14.5c2.2.7 3.5 2.4 3.5 5"/>',
   schlaf: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
@@ -54,7 +59,7 @@ const SYM = {
   geburtstag: '<path d="M4 20v-6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V20zM4 16c2 1.5 3.3 1.5 5.3 0 2 1.5 3.4 1.5 5.4 0 2 1.5 3.3 1.5 5.3 0M12 11.5V8M12 5.5V4"/>'
 };
 /** Bereich → Funktionen; daraus folgt die Farbe (style.css, Klassen a-…) */
-const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "liste", "pruefen", "bank", "ausgabe", "ausgaben", "aufheben", "sortieren", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett", "smart", "lampe"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
+const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "plan"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "rezepte", "einkauf", "vorrat", "gegessen"], geld: ["geld", "liste", "pruefen", "bank", "ausgabe", "ausgaben", "aufheben", "sortieren", "steuer", "bons"], job: ["arbeit", "taetig"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett", "smart", "lampe"], fit: ["schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "gesund"], leute: ["freunde", "jubel", "zeitachse"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis", "geraete", "version"] };
 const areaOf = k => Object.keys(AREA).find(a => AREA[a].includes(k)) || "sys";
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SYM[k] || SYM.hinweis}</svg>`;
 /** Symbol auf getönter Fläche */
@@ -63,8 +68,22 @@ const badge = k => `<span class="ic a-${areaOf(k)}">${svg(k)}</span>`;
 const mini = k => `<span class="mi a-${areaOf(k)}">${svg(k)}</span>`;
 /** Überschrift eines Abschnitts */
 const sec = (k, t) => `<h2 class="sec">${badge(k)}${t}</h2>`;
-/** Reihenfolge und Gruppen auf „Mehr“ */
-const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["liste", "pruefen", "bank", "geld", "ausgaben", "bons", "aufheben", "sortieren", "arbeit", "steuer"]], ["Auto und Zuhause", ["smart", "auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"]]];
+/** Hauptkategorien auf „Mehr“, jede eine Kachel in der Farbe ihres Bereichs. keys: Unterpunkte. Neue Seiten hier bei keys eintragen; was fehlt, erscheint in der letzten Kachel. */
+const GROUPS = [
+  { id: "gesund", t: "Gesundheit", sym: "gesund", area: "fit", keys: ["schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"] },
+  { id: "geld", t: "Geld und Steuer", sym: "geld", area: "geld", keys: ["liste", "geld", "ausgaben", "steuer", "pruefen", "bank", "bons", "aufheben", "sortieren"] },
+  { id: "job", t: "Arbeit", sym: "arbeit", area: "job", keys: ["arbeit", "taetig"] },
+  { id: "plan", t: "Organisation", sym: "plan", area: "zeit", keys: ["woche", "erinnern", "tags"] },
+  { id: "haus", t: "Zuhause und Auto", sym: "heute", area: "haus", keys: ["smart", "auto", "inventar", "pflanzen"] },
+  { id: "leute", t: "Familie und Freunde", sym: "freunde", area: "leute", keys: ["freunde", "jubel", "zeitachse"] },
+  { id: "sys", t: "Einstellungen", sym: "familie", area: "sys", keys: ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"] }];
+/** Kurze Namen für Kacheln und Direktwahl */
+const SHORT = { scan: "Scannen", rezepte: "Rezepte", schlaf: "Schlaf", liste: "Ausgaben", geld: "Budget", ausgaben: "Diagramme", woche: "Überblick", smart: "Lampen", freunde: "Freunde", familie: "Familie", google: "Google", taetig: "Tätigkeiten", bank: "ING", pruefen: "Prüfen", tags: "Tags", geraete: "Geräte", pflanzen: "Pflanzen", aufheben: "Garantie" };
+/* Farbe je Ausgabenkategorie: Farbton und Stufe (0 dunkel, 1 mittel, 2 hell), jede Verbindung nur einmal. Sie hängt an der Kategorie, nicht am Rang. Eigene Tags bekommen aus ihrem Namen immer dieselbe Farbe. */
+const KATF = { "Wocheneinkauf": [145, 0], "Lebensmittel": [145, 1], "Drogerie & Kosmetik": [350, 1], "Haushalt & Reinigung": [195, 1], "Imbiss & Restaurant": [55, 1], "Kleidung": [300, 1], "Geschenke": [25, 1], "Möbel & Einrichtung": [55, 0], "Elektronik": [255, 1], "Baumarkt & Garten": [145, 2], "Kinder": [95, 1], "Gesundheit & Apotheke": [25, 0], "Haustiere": [95, 0], "Bücher & Medien": [300, 0], "Hobby & Sport": [195, 0], "Unternehmungen": [350, 0], "Urlaub & Reisen": [195, 2], "Auto & Tanken": [255, 0], "Bus & Bahn": [255, 2], "Arbeit & Schule": [300, 2], "Wohnen": [25, 2], "Versicherungen": [-1, 0], "Telefon & Abos": [350, 2], "Spenden": [55, 2], "Sparen": [95, 2], "Sonstiges": [-1, 1], "Steuer": [95, 1] };
+const katTone = {}, katCol = k => { if (!katTone[k]) { const H = [25, 55, 95, 145, 195, 255, 300, 350], a = KATF[k] || [H[[...String(k)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7) % 8], 1], g = a[0] < 0, f = (l, c) => TG.hex(l, g ? .012 : c, g ? 190 : a[0]); katTone[k] = `--c:${f([.5, .66, .79][a[1]], [.14, .15, .12][a[1]])};--cd:${f([.6, .74, .87][a[1]], [.15, .13, .08][a[1]])}`; } return katTone[k]; };
+/** Farbiges Feld vor dem Namen einer Ausgabenkategorie */
+const katDot = k => `<i class="jd kc" style="${katCol(k)}"></i>`;
 /** Symbol zu einem Hinweis oder einem Feld über dem Kalender */
 const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto", bon: "bons" };
 const CHIPSYM = { shop: "einkauf", friend: "freunde", meal: "essen", todo: "todo", doc: "arzt", work: "arbeit", sport: "sport", bday: "geburtstag" };

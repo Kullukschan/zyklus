@@ -696,3 +696,83 @@ test("ING-Meldungen: schon eingetragene Zahlungen und feste Posten werden erkann
   [m("2026-12-10", "Rewe", 8745), m("2026-12-28", "Rewe", 8744), m("2026-12-28", "Rewe", 8745, { in: true }), m("2026-12-28", "Rewe", 8745, { goal: "g" })].forEach(x => A.equal(B.hit([x], r), null)); A.equal(B.hit([m("2026-12-20", "Schuhhaus", -800)], { c: 800, in: false, back: true, t: "Schuhhaus", d: "2026-12-28" }).c, -800);
   const D = [{ b: { t: "Miete", c: 90000 }, d: "2026-12-01" }, { b: { t: "Strom Stadtwerke", c: 8000 }, d: "2026-12-27" }]; A.equal(B.due(D, { c: 8150, in: false, t: "Stadtwerke Musterstadt", d: "2026-12-28" }).b.t, "Strom Stadtwerke"); A.equal(B.due(D, { c: 90000, in: false, t: "Wohnbau", d: "2026-12-28" }), null); A.equal(B.due(D, r), null);
 });
+// ------------------------------------------------------------------ Google-Zeitachse
+const ZA = require("../zeitachse.js"), zv = (a, b, p, o) => ({ startTime: a, endTime: b, visit: Object.assign({ hierarchyLevel: 0, probability: .9, topCandidate: { placeId: p, semanticType: "UNKNOWN", placeLocation: { latLng: "51.1234567°, 7.2000000°" } } }, o) });
+const zfile = segs => JSON.stringify({ semanticSegments: segs, rawSignals: [{ position: { LatLng: "51.1°, 7.2°" } }, { wifiScan: { devicesRecords: [{ mac: 1 }] } }], userLocationProfile: { frequentPlaces: [{ placeId: "x" }] } }, null, 2);
+test("Zeitachse: Export von Android, iPhone und Takeout", () => {
+  const r = ZA.read(zfile([zv("2026-12-28T08:00:00.000+01:00", "2026-12-28T12:00:00.000+01:00", "A"), zv("2026-12-28T09:00:00.000+01:00", "2026-12-28T10:00:00.000+01:00", "B", { hierarchyLevel: 1 }),
+    { startTime: "2026-12-28T12:00:00.000+01:00", endTime: "2026-12-28T12:20:00.000+01:00", activity: { start: { latLng: "51.1°, 7.2°" }, end: { latLng: "51.2°, 7.3°" }, distanceMeters: 8123.4, topCandidate: { type: "IN_PASSENGER_VEHICLE", probability: .8 } } }, { startTime: "2026-12-28T12:00:00.000+01:00", endTime: "2026-12-28T14:00:00.000+01:00", timelinePath: [{ point: "51.1°, 7.2°", time: "2026-12-28T12:01:00.000+01:00" }] }]));
+  A.deepEqual([r.seen, r.whole, r.bad, r.items.length], [true, true, 0, 2]); A.deepEqual(r.items[0], { a: Date.parse("2026-12-28T07:00:00Z"), b: Date.parse("2026-12-28T11:00:00Z"), y: 51.12346, x: 7.2, p: "A" }); A.equal(r.items[1].m, "auto"); A.equal(r.items[1].km, 8123);
+  const i = ZA.read(JSON.stringify([{ startTime: "2026-12-28T08:00:00.000+01:00", endTime: "2026-12-28T12:00:00.000+01:00", visit: { hierarchyLevel: "0", topCandidate: { placeID: "C", semanticType: "Home", placeLocation: "geo:51.5,-7.25" } } }, { startTime: "2026-12-28T12:00:00.000+01:00", endTime: "2026-12-28T12:30:00.000+01:00", activity: { start: "geo:51.5,7", distanceMeters: "900.5", topCandidate: { type: "walking" } } }])).items;
+  A.deepEqual([i[0].p, i[0].t, i[0].x, i[1].m, i[1].km], ["C", "h", -7.25, "fuss", 901]);
+  const t = ZA.read(JSON.stringify({ timelineObjects: [{ placeVisit: { location: { latitudeE7: 511000000, longitudeE7: 72000000, placeId: "D", name: "Café \"Eck\" {1}" }, duration: { startTimestamp: "2019-05-01T10:00:00Z", endTimestamp: "2019-05-01T11:00:00Z" } } }, { activitySegment: { duration: { startTimestampMs: "1556708400000", endTimestampMs: "1556710000000" }, distance: 500, activityType: "CYCLING" } }] })).items;
+  A.deepEqual([t[0].n, t[0].y, t[1].m], ["Café \"Eck\" {1}", 51.1, "rad"]); A.equal(ZA.moveOf("MOTORCYCLING"), "motor"); A.equal(ZA.moveOf("IN_TRAIN"), "bahn");
+  A.equal(ZA.read('{"a":[{"b":1}]}').seen, false); A.equal(ZA.read(zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A")]).slice(0, 300)).whole, false); A.equal(ZA.pos("0.0°, 0.0°"), null);
+});
+test("Zeitachse: stückweise gelesen kommt dasselbe heraus", () => {
+  const s = zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A\\\"}"), zv("2026-12-28T10:00:00Z", "2026-12-28T11:00:00Z", "Ü")]), all = ZA.read(s).items; A.equal(all.length, 2);
+  for (const n of [1, 2, 7, 64]) { const out = [], r = ZA.reader(x => out.push(x)); for (let i = 0; i < s.length; i += n) r.push(s.slice(i, i + n)); A.deepEqual(out, all); A.equal(r.end().whole, true); }
+});
+test("Zeitachse: Nachladen ersetzt nur die Tage aus der Datei", () => {
+  const v = (d, a, b, p) => ({ a: +new Date(d + "T" + a), b: +new Date(d + "T" + b), y: 51, x: 7, p }), old = [v("2026-12-20", "08:00", "09:00", "a"), v("2026-12-21", "08:00", "09:00", "b"), v("2026-12-21", "10:00", "12:00", "c"), v("2026-12-22", "08:00", "09:00", "d")];
+  const M = ZA.merge(old, [v("2026-12-21", "10:00", "13:00", "c"), v("2026-12-23", "08:00", "09:00", "e")]); A.deepEqual(M.list.map(x => x.p), ["a", "b", "c", "d", "e"]); A.equal(M.list[2].b, +new Date("2026-12-21T13:00")); A.equal(M.add, 2);
+  A.equal(ZA.merge(M.list, M.list).add, 0); A.deepEqual(ZA.merge([], old, { [ZA.id(old[0])]: 1 }).list.map(x => x.p), ["b", "c", "d"]);
+  const night = [{ a: +new Date("2026-12-21T22:00"), b: +new Date("2026-12-22T07:00"), y: 51, x: 7 }], T = ZA.ofDay(night, "2026-12-22"); A.equal(T.length, 1); A.equal(T[0].from, +new Date("2026-12-22T00:00")); A.equal(ZA.ofDay(night, "2026-12-23").length, 0);
+});
+test("Zeitachse: Namen der Orte", () => {
+  const v = { a: 1, b: 2, y: 51, x: 7, p: "q", t: "w", n: "Schulzentrum" }, P = [{ n: "Schule", lat: 51.0005, lon: 7, r: 200 }]; A.equal(ZA.name(v, {}, []), "Schulzentrum"); A.equal(ZA.name(v, {}, P), "Schule"); A.equal(ZA.name(v, { q: "Kolleg" }, P), "Kolleg"); A.equal(ZA.name({ y: 51, x: 7, t: "h" }), "Zuhause"); A.equal(ZA.name({ y: 51, x: 7 }), "");
+  const S = ZA.spots([{ a: 1, b: 2, y: 51, x: 7, p: "1" }, { a: 5, b: 9, y: 51, x: 7.1, p: "2" }, { a: 3, b: 4, m: "auto" }, { a: 10, b: 11, y: 50, x: 7 }], { 1: "Oma", 2: "oma" }); A.deepEqual([S.length, S[0].c, S[0].last], [2, 2, 9]);
+});
+test("Tätigkeits-Tags: frühere Texte werden gedeutet, nichts geht verloren", () => {
+  const W = require("../taetig.js"), I = W.index(W.tags([]), []), P = s => W.parse(I, s).map(t => (t.loose ? "~" : "") + t.n);
+  [["IT und Unterricht", ["IT", "Unterricht"]], ["IT-Betreuung", ["IT"]], ["Schul-IT / Konferenz", ["IT", "Konferenz"]], ["Noten und Zeugnisse", ["Noten und Zeugnisse"]], ["IT, Netzwerk und WLAN", ["IT", "Netzwerk und WLAN"]], ["Aufbau und Abbau der Bühne", ["~Aufbau und Abbau der Bühne"]], ["Unterricht und Serverumzug", ["Unterricht", "~Serverumzug"]], ["IT, Schul-IT", ["IT"]], ["", []]].forEach(x => A.deepEqual(P(x[0]), x[1]));
+  W.tags([]).forEach(t => A.deepEqual(P(t.n), [t.n])); const all1 = W.tags([]); A.deepEqual(W.parse(I, W.join(all1)).map(t => t.k), all1.map(t => t.k)); A.equal(W.clean(" Drucker, neu; "), "Drucker neu");
+});
+test("Tätigkeits-Tags: eigene, umbenannte und von Hand zugeordnete", () => {
+  const W = require("../taetig.js"), C = [{ id: "a1", wt: 1, n: "Drucker einrichten", g: "it", h: 55 }, { id: "a2", wt: 1, b: "it", n: "Schul-Technik", h: 300, old: ["IT"] }, { id: "a3", wt: 1, n: "Garten AG", g: "", h: 145 }, { id: "a4", wt: 1, n: "Beet", g: "weg", h: 95 }, { id: "a5", wa: 1, k: "aufbau aula", t: "Aufbau Aula", to: ["Verwaltung", "Beet"] }], T = W.tags(C), I = W.index(T, C), P = s => W.parse(I, s).map(t => t.n);
+  A.deepEqual(P("IT, Drucker einrichten"), ["Schul-Technik", "Drucker einrichten"]); A.deepEqual(P("aufbau aula"), ["Verwaltung", "Beet"]); A.equal(T.find(t => t.n === "Beet").g, "weiteres"); A.equal(T.find(t => t.n === "Garten AG").g, "");
+  const S = W.sums(I, [{ job: "IT, Drucker einrichten, Korrekturen", m: 60 }, { job: "Drucker einrichten", m: 30 }, { job: "Rätsel", m: 5 }, { job: "", m: 7 }], w => w.m);
+  A.deepEqual(S.G.map(g => [g.t.n, g.min, g.S.map(s => [s.t.n, s.min])]), [["Schul-Technik", 90, [["Drucker einrichten", 90]]], ["Unterricht", 60, [["Korrekturen", 60]]], ["Noch nicht zugeordnet", 5, [["Rätsel", 5]]]]); A.equal(S.multi, true); A.equal(S.none, 7);
+});
+test("Ausgabenkategorien: jede hat ihre eigene Farbe", () => {
+  const s = require("fs").readFileSync(__dirname + "/../zeichen.js", "utf8"), K = new Function("TG", s + ";return { KATF, katCol, GROUPS }")(require("../tags.js"));
+  require("../logic.js").CATS.forEach(c => A.ok(K.KATF[c], c)); const C = require("../logic.js").CATS.map(K.katCol); A.equal(new Set(C).size, C.length); A.equal(K.katCol("Balkon"), K.katCol("Balkon")); const G = K.GROUPS.flatMap(g => g.keys); A.equal(new Set(G).size, G.length); A.equal(new Set(K.GROUPS.map(g => g.area)).size, K.GROUPS.length);
+});
+test("Rezepte: Zutatenzeilen in vielen Schreibweisen", () => {
+  const R = require("../rezepte.js"), z = s => { const x = R.ingLine1(s); return [x.lo == null ? x.q : [x.lo, x.q], x.u, x.n]; };
+  [["300 g Mehl", 300, "g", "Mehl"], ["1 ½ TL Zimt", 1.5, "TL", "Zimt"], ["1½ tl Zimt", 1.5, "TL", "Zimt"], ["1/2 Bund Petersilie", 0.5, "Bund", "Petersilie"], ["2-3 Zehe/n Knoblauch", [2, 3], "Zehen", "Knoblauch"], ["1 Zwiebel(n)", 1, "", "Zwiebel"], ["2 Zwiebel(n), rot", 2, "", "Zwiebeln, rot"], ["1 Prise(n) Salz", 1, "Prise", "Salz"], ["etwas Öl", null, "etwas", "Öl"], ["n. B. Pfeffer", null, "nach Belieben", "Pfeffer"], ["Salz und Pfeffer", null, "", "Salz und Pfeffer"], ["1 TL, gestr. Backpulver", 1, "TL gestrichen", "Backpulver"], ["0,5 l Milch", 0.5, "l", "Milch"], ["250g Quark", 250, "g", "Quark"], ["4 große Eier", 4, "", "große Eier"], ["2 Dosen Mandarinen", 2, "Dosen", "Mandarinen"]].forEach(x => A.deepEqual(z(x[0]), x.slice(1), x[0]));
+  const I = R.ings("Für den Teig:\n300 g Mehl\n\nBelag:\n2–3 Äpfel"); A.deepEqual(I.map(x => x.grp), ["Für den Teig", "Belag"]); A.deepEqual(R.ings(R.ingText(I)), I); A.equal(R.nice(0.5, "TL"), "½"); A.equal(R.nice(0.5, "l"), "0,5"); A.equal(R.nice(1.999, ""), "2");
+});
+test("Rezepte: Fließtext in Schritte und Abschnitte", () => {
+  const R = require("../rezepte.js"), S = R.steps("Teig: Das Mehl mit ca. 60 ml Wasser verkneten und den Teig gut 30 Min. ruhen lassen. Danach den Ofen auf 180 °C vorheizen. Den Teig ausrollen, z. B. mit einer Flasche.\nFüllung:\n1. Alles mischen.\n2) Füllen.", true);
+  A.deepEqual(S.map(s => s.h), ["Teig", "Teig", "Teig", "Füllung", "Füllung"]); A.match(S[0].x, /ruhen lassen\.$/); A.match(S[2].x, /z\. B\. mit einer Flasche/); A.equal(S[3].x, "Alles mischen."); A.deepEqual(R.steps(R.stepText({ steps: S })), S);
+  A.equal(R.steps("Nudeln kochen.\nSoße rühren.").length, 2); A.equal(R.steps("Tipp: Schmeckt auch kalt.", true)[0].h, undefined);
+});
+test("Rezepte: Mengen in jedem Schritt", () => {
+  const R = require("../rezepte.js"), q = (ing, steps, f) => R.plan({ ing: R.ings(ing), steps: R.steps(steps) }, f).map(s => s.z.map(z => [(z.all ? "insgesamt " : "") + z.a, z.n].join(" ").trim()));
+  A.deepEqual(q("300 g Mehl\n200 g Butter\n1 Ei(er)", "Den Teig aus Mehl, Butter und Ei kneten.\n30 Min. kalt stellen."), [["300 g Mehl", "200 g Butter", "1 Ei"], []]);
+  A.deepEqual(q("450 g Butter", "250 g Butter rühren.\n200 g weiche Butter schlagen."), [["250 g Butter"], ["200 g Butter"]]);
+  A.deepEqual(q("2 Zwiebeln\n500 g Mehl", "Zwiebeln schälen.\nZwiebelringe braten, mit Mehl bestäuben."), [["insgesamt 2 Zwiebeln"], ["insgesamt 2 Zwiebeln", "500 g Mehl"]]);
+  A.deepEqual(q("100 g Butter\n500 ml Buttermilch\n200 ml Kokosmilch", "Buttermilch einrühren.\nMit Kokosmilch ablöschen.\nButter zugeben."), [["500 ml Buttermilch"], ["200 ml Kokosmilch"], ["100 g Butter"]]);
+  A.deepEqual(q("500 g Weizenmehl\n3 EL Olivenöl", "Mehl sieben.\nÖl zugeben."), [["500 g Weizenmehl"], ["3 EL Olivenöl"]]); A.deepEqual(q("200 g Zucker\n1 Pck. Vanillezucker", "Zucker rühren."), [["200 g Zucker"]]);
+  A.deepEqual(q("200 g Zucker", "Die Hälfte des Zuckers rühren.\nDen restlichen Zucker zugeben."), [["100 g Zucker"], ["100 g Zucker"]]); A.deepEqual(q("100 ml Milch", "20 Minuten warten, dann Milch zugeben."), [["100 ml Milch"]]);
+  A.deepEqual(q("Teig:\n250 g Butter\nCreme:\n200 g Butter", "Teig:\nButter rühren.\nCreme:\nButter schlagen."), [["250 g Butter"], ["200 g Butter"]]);
+  A.deepEqual(q("Teig:\n250 g Butter, weich\nCreme:\n200 g Butter", "Teig:\nButter rühren.\nCreme:\nButter schlagen."), [["250 g Butter, weich"], ["200 g Butter"]]);
+  const M = { ing: R.ings("Teig:\n250 g Butter\n3 Eier\nCreme:\n200 g Butter\n2 Eier"), steps: R.steps("Teig:\nButter rühren.\nEier zugeben.\nCreme:\nButter schlagen.") }, F = R.flat(M); A.deepEqual(F, ["Teig: Butter rühren.", "Eier zugeben.", "Creme: Butter schlagen."]); A.deepEqual(R.plan({ ing: M.ing, steps: F }).map(s => s.z.map(z => z.a)), [["250 g"], ["3"], ["200 g"]]);
+  A.deepEqual(q("1 rote Zwiebel\n2 Zwiebeln", "Die rote Zwiebel hacken.\nZwiebeln braten."), [["1 rote Zwiebel"], ["2 Zwiebeln"]]);
+  A.deepEqual(q("300 g Mehl\n2 Eier\nSalz", "Mehl sieben.\nDie restlichen Zutaten unterrühren und salzen."), [["300 g Mehl"], ["2 Eier", "Salz"]]);
+  A.deepEqual(q("Butter, Zimmertemperatur", "Auf Zimmertemperatur abkühlen."), [[]]);
+});
+test("Rezepte: Portionen umrechnen, auch im Text, und Mengen von Hand", () => {
+  const R = require("../rezepte.js"), r = { por: 2, ing: R.ings("2 Eier\n120 ml Brühe\n2-4 EL Essig"), steps: R.steps("2 Eier und 120 ml Brühe mit 2–4 EL Essig 10 Min. bei 180 °C garen, je 50 g Reis dazu.") }, p = R.plan(r, 2)[0];
+  A.equal(p.x, "4 Eier und 240 ml Brühe mit 4–8 EL Essig 10 Min. bei 180 °C garen, je 50 g Reis dazu."); A.deepEqual(p.z.map(z => z.a), ["4", "240 ml", "4–8 EL"]); A.deepEqual(R.scaled(r.ing, 0.5).map(z => z.q), [1, 60, 2]);
+  r.steps[0].z = [{ n: "Brühe", q: 60, u: "ml" }, { n: "Weg", q: 1, u: "g" }]; A.deepEqual(R.plan(r, 2)[0].z.map(z => z.a + " " + z.n), ["120 ml Brühe", "2 g Weg"]);
+  A.deepEqual(R.flat({ steps: ["Alt.", { h: "Teig", x: "Neu." }] }), ["Alt.", "Teig: Neu."]);
+});
+test("Rezepte einlesen: Kochseite, Vorlage, Text", () => {
+  const R = require("../rezepte.js"), page = { "@context": "https://schema.org", "@graph": [{ "@type": "WebSite", name: "x" }, { "@type": ["Recipe"], name: "K&auml;se &amp; Brot".replace("&auml;", "ä"), recipeYield: "4 Portionen", totalTime: "P0DT1H15M", recipeIngredient: ["300 g Mehl", "1 Prise(n) Salz"], recipeInstructions: [{ "@type": "HowToSection", name: "Teig", itemListElement: [{ "@type": "HowToStep", text: "Mehl &amp; Salz mischen." }] }], mainEntityOfPage: { "@id": "https://example.org/r" }, keywords: "Vegetarisch, xyz" }] };
+  const a = R.read(`<html><script type="application/ld+json">${JSON.stringify(page)}</script></html>`)[0]; A.deepEqual([a.title, a.por, a.min, a.src, a.tags, a.steps], ["Käse & Brot", 4, 75, "https://example.org/r", ["Vegetarisch"], [{ h: "Teig", x: "Mehl & Salz mischen." }]]);
+  const b = R.read('Gern!\n```json\n{"rezepte":[{"titel":"Brei","portionen":2,"quelle":"javascript:alert(1)","zutaten":[{"name":"Milch","menge":"2-3","einheit":"EL"}],"schritte":[{"abschnitt":"Kochen","text":"Kochen.","zutaten":[{"name":"Milch","menge":1,"einheit":"EL"}]}]},{"titel":"leer","zutaten":[]}]}\n```'); A.equal(b.length, 1); A.equal(b.bad, 1); A.equal(b[0].src, ""); A.deepEqual([b[0].ing[0].lo, b[0].ing[0].q], [2, 3]); A.equal(R.plan(b[0])[0].z[0].a, "1 EL");
+  const c = R.read("Pfannkuchen\n4 Portionen, Gesamtzeit: 1 Std. 10 Min.\nZutaten\n250 g Mehl\n3 Eier\nZubereitung\nMehl und Eier verrühren."); A.deepEqual([c[0].title, c[0].por, c[0].min, c[0].ing.length, c[0].steps.length], ["Pfannkuchen", 4, 70, 2, 1]);
+  A.equal(R.read("nur Text").bad, 1); A.equal(R.read("<html><script>1</script></html>").bad, 1); A.equal(R.read("").length, 0);
+});
