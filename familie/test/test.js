@@ -776,3 +776,13 @@ test("Rezepte einlesen: Kochseite, Vorlage, Text", () => {
   const c = R.read("Pfannkuchen\n4 Portionen, Gesamtzeit: 1 Std. 10 Min.\nZutaten\n250 g Mehl\n3 Eier\nZubereitung\nMehl und Eier verrühren."); A.deepEqual([c[0].title, c[0].por, c[0].min, c[0].ing.length, c[0].steps.length], ["Pfannkuchen", 4, 70, 2, 1]);
   A.equal(R.read("nur Text").bad, 1); A.equal(R.read("<html><script>1</script></html>").bad, 1); A.equal(R.read("").length, 0);
 });
+test("Zeitachse: Kartenausschnitt liegt mit dem Ort in der Mitte", () => {
+  const v = { y: 52.5163, x: 13.3777 }, T = ZA.tiles(v, 16, 360, 230), n = 2 ** 16; const c = T.find(t => t.l <= 180 && t.l + 256 > 180 && t.t <= 115 && t.t + 256 > 115); A.deepEqual([c.x, c.y], [35203, 21493]);
+  A.ok(T.every(t => t.l < 360 && t.l + 256 >= 0 && t.t < 230 && t.t + 256 >= 0)); A.ok(T.length <= 6); A.ok(ZA.tiles({ y: 0, x: 179.999 }, 5, 600, 230).every(t => t.x >= 0 && t.x < 32 && t.y < n)); A.deepEqual([v, { y: 40, x: -3 }, { y: 40, x: -74 }].map(ZA.maxZoom), [18, 16, 13]);
+});
+test("Zeitachse: Namensvorschläge aus der Umgebung", () => {
+  const v = { y: 52.45604, x: 13.32101 }, f = (n, k, o, y, x) => ({ properties: { name: n, osm_key: k, osm_value: o }, geometry: { coordinates: [x, y] } });
+  const S = ZA.near({ features: [f("Schloßstraße", "highway", "residential", 52.456, 13.321), f("Das Schloss", "shop", "mall", 52.4565, 13.3215), f("Rathaus Steglitz", "railway", "subway_entrance", 52.4561, 13.321), f("Weit weg", "amenity", "cafe", 52.46, 13.33), f(undefined, "amenity", "cafe", 52.456, 13.321)] }, v); A.deepEqual(S.map(s => [s.n, s.k]), [["Rathaus Steglitz", "Bahnhof"], ["Das Schloss", "Einkaufszentrum"]]);
+  const O = ZA.near({ elements: [{ type: "way", center: { lat: 52.4562, lon: 13.321 }, tags: { name: "Praxis Muster", amenity: "doctors" } }, { type: "node", lat: 52.4562, lon: 13.3212, tags: { name: "Rathaus Steglitz", public_transport: "station" } }, { type: "node", lat: 52.456, lon: 13.321, tags: { name: "Rathaus Steglitz", railway: "subway_entrance" } }, { type: "node", lat: 52.456, lon: 13.321, tags: { name: "Bank", amenity: "bench" } }] }, v); A.deepEqual(O.map(s => s.n), ["Rathaus Steglitz", "Praxis Muster"]); A.deepEqual(ZA.near({}, v), []);
+  A.equal(ZA.ask(v), ZA.ask({ y: 52.4562, x: 13.3212 })); A.doesNotMatch(ZA.ask(v), /45604|32101/); const [s, w, n, e] = ZA.area(v).box.split(",").map(Number); A.ok(L.dist({ lat: v.y, lon: v.x }, { lat: s, lon: v.x }) >= 200 && L.dist({ lat: v.y, lon: v.x }, { lat: v.y, lon: w }) >= 200 && n > v.y && e > v.x);
+});

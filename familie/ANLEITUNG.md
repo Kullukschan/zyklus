@@ -117,7 +117,9 @@ Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst, wie lange u
 
 **Von selbst geht das nicht:** Google bietet anderen Apps keinen Zugang zur Zeitachse. Für neue Tage exportierst du noch einmal und liest die Datei ein. Tage aus der neuen Datei ersetzen die alten, alle anderen bleiben.
 
-**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Der Name gilt dann für alle Besuche dort, und du kannst danach suchen. **In Google Maps ansehen** zeigt dir den Ort auf der Karte, dabei gehen nur seine Koordinaten und seine Kennung an Google.
+**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Tippe auf einen Ort, dann siehst du einen Kartenausschnitt, die Koordinaten, Namensvorschläge aus der Umgebung und das Feld für den Namen. Ein Vorschlag gilt erst, wenn du ihn antippst und speicherst. Mit **Der Reihe nach benennen** gehst du alle Orte ohne Namen durch, die häufigsten zuerst. Der Name gilt für alle Besuche dort, und du kannst danach suchen.
+
+**Was dabei übertragen wird:** Die Karte kommt vom Bundesamt für Kartographie und Geodäsie (BKG). Die Vorschläge kommen aus OpenStreetMap, über die Dienste Overpass oder ersatzweise Photon. Beides lädt die App nur für den Ort, den du gerade öffnest. Die Dienste erfahren dabei die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit. Unter **Karte und Namensvorschläge laden** schaltest du das ab. Google verrät den genauen Namen zu einer Orts-ID nur über einen Zugang mit eigenem Schlüssel, deshalb können Vorschläge fehlen oder danebenliegen. **In Google Maps ansehen** schickt Koordinaten und Kennung des Orts an Google.
 
 Die Orte liegen nur auf dem Gerät, auf dem du sie einliest. Bewahre die Datei auf, sie ist deine Sicherung.
 
@@ -561,6 +563,7 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Standortvergleich zum Fahrplan | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), außer du gibst sie für die Sicherung frei |
 | Zeitachse (besuchte Orte und ihre Namen) | nur auf dem Gerät, auf dem du die Datei eingelesen hast. Nicht in der Google-Tabelle, nicht in **Meine Geräte**, nicht in der Sicherung |
+| Karte und Namensvorschläge in der Zeitachse | kommen beim Öffnen eines Orts vom Bundesamt für Kartographie und Geodäsie und von OpenStreetMap-Diensten, die dabei die ungefähre Gegend und deine Internetadresse erfahren. Abschaltbar |
 | Zugang zu Tuya (Access ID und Secret) | nur in den Skripteigenschaften deines Google-Teils. Die App, Claude und die Sicherung bekommen ihn nicht |
 | Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |
 | Meldungen der ING-App | nur auf dem Handy, bis du sie übernimmst oder verwirfst. Übernommenes steht wie jede Ausgabe in der Google-Tabelle |
