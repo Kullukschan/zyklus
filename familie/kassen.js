@@ -43,7 +43,7 @@ if (typeof module === "object" && module.exports) module.exports = LIVE;
 if (typeof document !== "undefined") {
 // ------------------------------------------------------------------ Auswahl mit Knöpfen
 /** Knöpfe statt Auswahlliste; der Wert steht in einem versteckten Feld. free: noch einmal antippen hebt die Wahl auf */
-window.pick = (name, list, v, free) => `<input type="hidden" name="${name}" value="${esc(v || "")}"><div class="chips wrap pk" data-pk="${name}"${free ? " data-free" : ""}>${list.map(x => `<button type="button" class="chip" data-pv="${esc(x[0])}" aria-pressed="${x[0] === (v || "")}">${esc(x[1])}</button>`).join("")}</div>`;
+window.pick = (name, list, v, free) => `<input type="hidden" name="${name}" value="${esc(v || "")}"><div class="chips wrap pk" data-pk="${name}"${free ? " data-free" : ""}>${list.map(x => `<button type="button" class="chip" data-pv="${esc(x[0])}" aria-pressed="${x[0] === (v || "")}">${name === "cat" ? katDot(x[0]) : ""}${esc(x[1])}</button>`).join("")}</div>`;
 /** Wert setzen und Knöpfe nachziehen */
 window.pkSet = (el, v) => { el.value = v || ""; const b = el.form.querySelector(`[data-pk="${el.name}"]`); if (b) b.querySelectorAll("[data-pv]").forEach(x => x.setAttribute("aria-pressed", x.dataset.pv === el.value)); };
 document.addEventListener("click", e => {

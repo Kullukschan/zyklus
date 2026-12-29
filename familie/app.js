@@ -496,11 +496,24 @@ function ingSheet(ms) {
 }
 
 // ------------------------------------------------------------------ Mehr
+/** Was ganz oben direkt erreichbar ist. Auf diesem Gerät gemerkt. */
+const FAST = { KEY: "familie-direkt", STD: ["scan", "arbeit", "liste", "schlaf", "woche", "erinnern"], MAX: 6, ok: k => k === "scan" || !!PAGES[k] && !(PAGES[k].off && PAGES[k].off()), get() { let a = null; try { a = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { /* gilt die Vorgabe */ } return (Array.isArray(a) ? a : this.STD).filter(k => this.ok(k)); }, set(a) { try { localStorage.setItem(this.KEY, JSON.stringify(a)); } catch (e) { /* kein Speicher */ } }, name: k => k === "scan" ? "Scannen" : SHORT[k] || PAGES[k].t };
 function vMore(v) {
   if (V.sub && PAGES[V.sub]) { const P = PAGES[V.sub]; head(P.t); v.innerHTML = '<button class="back" id="bk">‹ Zurück</button><div id="pg"></div>'; $("bk").onclick = () => go("mehr"); P.r($("pg")); return; }
-  head("Mehr"); const item = k => `<button data-p="${k}">${badge(k)}<span>${esc(PAGES[k].t)}<small>${esc(PAGES[k].s())}</small></span></button>`;
-  v.innerHTML = `<div class="menu"><button id="ps">${badge("scan")}<span>Scannen und fotografieren<small>Kassenbon, Inventar, Speisekammer</small></span></button></div>${GROUPS.map(g => `<h2 class="grp">${g[0]}</h2><div class="menu">${g[1].filter(k => PAGES[k] && !(PAGES[k].off && PAGES[k].off())).map(item).join("")}</div>`).join("")}`;
-  $("ps").onclick = () => scanMenu(); v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => go("mehr", b.dataset.p); });
+  head("Mehr"); const known = GROUPS.flatMap(g => g.keys), G = GROUPS.map((g, i) => Object.assign({}, g, { keys: g.keys.concat(i === GROUPS.length - 1 ? Object.keys(PAGES).filter(k => !known.includes(k)) : []).filter(FAST.ok) })).filter(g => g.keys.length), F = FAST.get();
+  const open = k => { if (k === "scan") return scanMenu(); V.my = scrollY; go("mehr", k); }, sub = k => `<button data-p="${k}"><span class="ti">${svg(k)}</span><b>${esc(PAGES[k].t)}</b><small>${esc(PAGES[k].s())}</small></button>`;
+  v.innerHTML = `<div class="fast">${F.map(k => `<button data-p="${k}">${badge(k)}<span>${esc(FAST.name(k))}</span></button>`).join("")}</div><div class="tiles">${G.map(g => { const on = V.mo === g.id; return `<section class="tile a-${g.area}${on ? " on" : ""}"><button data-g="${g.id}" aria-expanded="${on}"><span class="ti">${svg(g.sym)}</span><b>${esc(g.t)}</b><small>${esc(on ? "Zuklappen" : g.keys.slice(0, 3).map(k => SHORT[k] || PAGES[k].t).join(", ") + (g.keys.length > 3 ? " …" : ""))}</small></button>${on ? `<div class="subs">${g.keys.map(sub).join("")}</div>` : ""}</section>`; }).join("")}</div><div class="row"><button class="btn small" id="fed">Direktwahl oben ändern</button></div>`;
+  v.querySelectorAll("[data-p]").forEach(b => { b.onclick = () => open(b.dataset.p); }); $("fed").onclick = fastSheet;
+  v.querySelectorAll("[data-g]").forEach(b => { b.onclick = () => { const k = b.dataset.g, y = scrollY; V.mo = V.mo === k ? "" : k; render(); scrollTo(0, y); const n = document.querySelector(`[data-g="${k}"]`); n.focus({ preventScroll: true }); if (V.mo) { const r = n.parentElement.getBoundingClientRect(), low = innerHeight - 90; if (r.top < 0 || r.bottom > low) scrollBy({ top: Math.min(r.top - 12, r.bottom - low), behavior: "smooth" }); } }; });
+}
+/** Direktwahl: bis zu sechs Punkte, in der Reihenfolge des Antippens */
+function fastSheet() {
+  let F = FAST.get(); const A = [["Aufnehmen", ["scan"]]].concat(GROUPS.map(g => [g.t, g.keys.filter(FAST.ok)]));
+  sheet(`<h2>Direktwahl</h2><p>Diese Punkte stehen auf diesem Gerät ganz oben unter „Mehr“. Höchstens ${FAST.MAX}, in der Reihenfolge, in der du sie antippst.</p><form id="ffs">${A.map(a => `<h3>${esc(a[0])}</h3><div class="chips wrap">${a[1].map(k => `<button type="button" class="chip" data-f="${k}">${mini(k)}${esc(FAST.name(k))}</button>`).join("")}</div>`).join("")}<p class="mute" id="fn" role="status"></p><div class="row stick"><button type="button" class="btn" id="fz">Vorgabe</button><button class="btn main">Fertig</button></div></form>`, s => {
+    const up = () => { s.querySelectorAll("[data-f]").forEach(b => b.setAttribute("aria-pressed", F.includes(b.dataset.f))); $("fn").textContent = F.length ? F.map(FAST.name).join(", ") : "Nichts gewählt"; }; up();
+    s.querySelectorAll("[data-f]").forEach(b => { b.onclick = () => { const k = b.dataset.f; if (F.includes(k)) F = F.filter(x => x !== k); else if (F.length >= FAST.MAX) return toast("Mehr als " + FAST.MAX + " passen nicht. Nimm erst etwas heraus."); else F = F.concat(k); up(); }; });
+    $("fz").onclick = () => { F = FAST.STD.filter(FAST.ok); up(); }; $("ffs").onsubmit = e => { e.preventDefault(); FAST.set(F); closeSheet(); render(); };
+  });
 }
 
 PAGES.freunde = { t: "Freunde und Familie", s: () => { const n = all("friend").length; return n ? n + " eingetragen" : "Wen habt ihr lange nicht gesprochen oder gesehen?"; }, r: v => {
