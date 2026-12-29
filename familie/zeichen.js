@@ -9,6 +9,7 @@ const SYM = {
   gesund: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/><path d="M5 12.5h3.5l1.5-2.5 2.5 4.5 1.5-2H19"/>',
   plan: '<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5V7M15.5 3.5V7M8.5 15l2.5 2.5 4.5-4.5"/>',
   taetig: '<path d="M4 4.5h6v6H4zM14 4.5h6v6h-6zM4 14.5h6v5H4zM14 14.5h6v5h-6z"/>',
+  zeitachse: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><path d="M12 6.8V10l2.2 1.4"/>',
   mehr: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
   scan: '<path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V19H4z"/><circle cx="12" cy="13.3" r="3.2"/>',
   todo: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8 12.3 2.8 2.8L16 9.5"/>',
