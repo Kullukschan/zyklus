@@ -696,3 +696,41 @@ test("ING-Meldungen: schon eingetragene Zahlungen und feste Posten werden erkann
   [m("2026-12-10", "Rewe", 8745), m("2026-12-28", "Rewe", 8744), m("2026-12-28", "Rewe", 8745, { in: true }), m("2026-12-28", "Rewe", 8745, { goal: "g" })].forEach(x => A.equal(B.hit([x], r), null)); A.equal(B.hit([m("2026-12-20", "Schuhhaus", -800)], { c: 800, in: false, back: true, t: "Schuhhaus", d: "2026-12-28" }).c, -800);
   const D = [{ b: { t: "Miete", c: 90000 }, d: "2026-12-01" }, { b: { t: "Strom Stadtwerke", c: 8000 }, d: "2026-12-27" }]; A.equal(B.due(D, { c: 8150, in: false, t: "Stadtwerke Musterstadt", d: "2026-12-28" }).b.t, "Strom Stadtwerke"); A.equal(B.due(D, { c: 90000, in: false, t: "Wohnbau", d: "2026-12-28" }), null); A.equal(B.due(D, r), null);
 });
+test("Rezepte: Zutatenzeilen in vielen Schreibweisen", () => {
+  const R = require("../rezepte.js"), z = s => { const x = R.ingLine1(s); return [x.lo == null ? x.q : [x.lo, x.q], x.u, x.n]; };
+  [["300 g Mehl", 300, "g", "Mehl"], ["1 ½ TL Zimt", 1.5, "TL", "Zimt"], ["1½ tl Zimt", 1.5, "TL", "Zimt"], ["1/2 Bund Petersilie", 0.5, "Bund", "Petersilie"], ["2-3 Zehe/n Knoblauch", [2, 3], "Zehen", "Knoblauch"], ["1 Zwiebel(n)", 1, "", "Zwiebel"], ["2 Zwiebel(n), rot", 2, "", "Zwiebeln, rot"], ["1 Prise(n) Salz", 1, "Prise", "Salz"], ["etwas Öl", null, "etwas", "Öl"], ["n. B. Pfeffer", null, "nach Belieben", "Pfeffer"], ["Salz und Pfeffer", null, "", "Salz und Pfeffer"], ["1 TL, gestr. Backpulver", 1, "TL gestrichen", "Backpulver"], ["0,5 l Milch", 0.5, "l", "Milch"], ["250g Quark", 250, "g", "Quark"], ["4 große Eier", 4, "", "große Eier"], ["2 Dosen Mandarinen", 2, "Dosen", "Mandarinen"]].forEach(x => A.deepEqual(z(x[0]), x.slice(1), x[0]));
+  const I = R.ings("Für den Teig:\n300 g Mehl\n\nBelag:\n2–3 Äpfel"); A.deepEqual(I.map(x => x.grp), ["Für den Teig", "Belag"]); A.deepEqual(R.ings(R.ingText(I)), I); A.equal(R.nice(0.5, "TL"), "½"); A.equal(R.nice(0.5, "l"), "0,5"); A.equal(R.nice(1.999, ""), "2");
+});
+test("Rezepte: Fließtext in Schritte und Abschnitte", () => {
+  const R = require("../rezepte.js"), S = R.steps("Teig: Das Mehl mit ca. 60 ml Wasser verkneten und den Teig gut 30 Min. ruhen lassen. Danach den Ofen auf 180 °C vorheizen. Den Teig ausrollen, z. B. mit einer Flasche.\nFüllung:\n1. Alles mischen.\n2) Füllen.", true);
+  A.deepEqual(S.map(s => s.h), ["Teig", "Teig", "Teig", "Füllung", "Füllung"]); A.match(S[0].x, /ruhen lassen\.$/); A.match(S[2].x, /z\. B\. mit einer Flasche/); A.equal(S[3].x, "Alles mischen."); A.deepEqual(R.steps(R.stepText({ steps: S })), S);
+  A.equal(R.steps("Nudeln kochen.\nSoße rühren.").length, 2); A.equal(R.steps("Tipp: Schmeckt auch kalt.", true)[0].h, undefined);
+});
+test("Rezepte: Mengen in jedem Schritt", () => {
+  const R = require("../rezepte.js"), q = (ing, steps, f) => R.plan({ ing: R.ings(ing), steps: R.steps(steps) }, f).map(s => s.z.map(z => [(z.all ? "insgesamt " : "") + z.a, z.n].join(" ").trim()));
+  A.deepEqual(q("300 g Mehl\n200 g Butter\n1 Ei(er)", "Den Teig aus Mehl, Butter und Ei kneten.\n30 Min. kalt stellen."), [["300 g Mehl", "200 g Butter", "1 Ei"], []]);
+  A.deepEqual(q("450 g Butter", "250 g Butter rühren.\n200 g weiche Butter schlagen."), [["250 g Butter"], ["200 g Butter"]]);
+  A.deepEqual(q("2 Zwiebeln\n500 g Mehl", "Zwiebeln schälen.\nZwiebelringe braten, mit Mehl bestäuben."), [["insgesamt 2 Zwiebeln"], ["insgesamt 2 Zwiebeln", "500 g Mehl"]]);
+  A.deepEqual(q("100 g Butter\n500 ml Buttermilch\n200 ml Kokosmilch", "Buttermilch einrühren.\nMit Kokosmilch ablöschen.\nButter zugeben."), [["500 ml Buttermilch"], ["200 ml Kokosmilch"], ["100 g Butter"]]);
+  A.deepEqual(q("500 g Weizenmehl\n3 EL Olivenöl", "Mehl sieben.\nÖl zugeben."), [["500 g Weizenmehl"], ["3 EL Olivenöl"]]); A.deepEqual(q("200 g Zucker\n1 Pck. Vanillezucker", "Zucker rühren."), [["200 g Zucker"]]);
+  A.deepEqual(q("200 g Zucker", "Die Hälfte des Zuckers rühren.\nDen restlichen Zucker zugeben."), [["100 g Zucker"], ["100 g Zucker"]]); A.deepEqual(q("100 ml Milch", "20 Minuten warten, dann Milch zugeben."), [["100 ml Milch"]]);
+  A.deepEqual(q("Teig:\n250 g Butter\nCreme:\n200 g Butter", "Teig:\nButter rühren.\nCreme:\nButter schlagen."), [["250 g Butter"], ["200 g Butter"]]);
+  A.deepEqual(q("Teig:\n250 g Butter, weich\nCreme:\n200 g Butter", "Teig:\nButter rühren.\nCreme:\nButter schlagen."), [["250 g Butter, weich"], ["200 g Butter"]]);
+  const M = { ing: R.ings("Teig:\n250 g Butter\n3 Eier\nCreme:\n200 g Butter\n2 Eier"), steps: R.steps("Teig:\nButter rühren.\nEier zugeben.\nCreme:\nButter schlagen.") }, F = R.flat(M); A.deepEqual(F, ["Teig: Butter rühren.", "Eier zugeben.", "Creme: Butter schlagen."]); A.deepEqual(R.plan({ ing: M.ing, steps: F }).map(s => s.z.map(z => z.a)), [["250 g"], ["3"], ["200 g"]]);
+  A.deepEqual(q("1 rote Zwiebel\n2 Zwiebeln", "Die rote Zwiebel hacken.\nZwiebeln braten."), [["1 rote Zwiebel"], ["2 Zwiebeln"]]);
+  A.deepEqual(q("300 g Mehl\n2 Eier\nSalz", "Mehl sieben.\nDie restlichen Zutaten unterrühren und salzen."), [["300 g Mehl"], ["2 Eier", "Salz"]]);
+  A.deepEqual(q("Butter, Zimmertemperatur", "Auf Zimmertemperatur abkühlen."), [[]]);
+});
+test("Rezepte: Portionen umrechnen, auch im Text, und Mengen von Hand", () => {
+  const R = require("../rezepte.js"), r = { por: 2, ing: R.ings("2 Eier\n120 ml Brühe\n2-4 EL Essig"), steps: R.steps("2 Eier und 120 ml Brühe mit 2–4 EL Essig 10 Min. bei 180 °C garen, je 50 g Reis dazu.") }, p = R.plan(r, 2)[0];
+  A.equal(p.x, "4 Eier und 240 ml Brühe mit 4–8 EL Essig 10 Min. bei 180 °C garen, je 50 g Reis dazu."); A.deepEqual(p.z.map(z => z.a), ["4", "240 ml", "4–8 EL"]); A.deepEqual(R.scaled(r.ing, 0.5).map(z => z.q), [1, 60, 2]);
+  r.steps[0].z = [{ n: "Brühe", q: 60, u: "ml" }, { n: "Weg", q: 1, u: "g" }]; A.deepEqual(R.plan(r, 2)[0].z.map(z => z.a + " " + z.n), ["120 ml Brühe", "2 g Weg"]);
+  A.deepEqual(R.flat({ steps: ["Alt.", { h: "Teig", x: "Neu." }] }), ["Alt.", "Teig: Neu."]);
+});
+test("Rezepte einlesen: Kochseite, Vorlage, Text", () => {
+  const R = require("../rezepte.js"), page = { "@context": "https://schema.org", "@graph": [{ "@type": "WebSite", name: "x" }, { "@type": ["Recipe"], name: "K&auml;se &amp; Brot".replace("&auml;", "ä"), recipeYield: "4 Portionen", totalTime: "P0DT1H15M", recipeIngredient: ["300 g Mehl", "1 Prise(n) Salz"], recipeInstructions: [{ "@type": "HowToSection", name: "Teig", itemListElement: [{ "@type": "HowToStep", text: "Mehl &amp; Salz mischen." }] }], mainEntityOfPage: { "@id": "https://example.org/r" }, keywords: "Vegetarisch, xyz" }] };
+  const a = R.read(`<html><script type="application/ld+json">${JSON.stringify(page)}</script></html>`)[0]; A.deepEqual([a.title, a.por, a.min, a.src, a.tags, a.steps], ["Käse & Brot", 4, 75, "https://example.org/r", ["Vegetarisch"], [{ h: "Teig", x: "Mehl & Salz mischen." }]]);
+  const b = R.read('Gern!\n```json\n{"rezepte":[{"titel":"Brei","portionen":2,"quelle":"javascript:alert(1)","zutaten":[{"name":"Milch","menge":"2-3","einheit":"EL"}],"schritte":[{"abschnitt":"Kochen","text":"Kochen.","zutaten":[{"name":"Milch","menge":1,"einheit":"EL"}]}]},{"titel":"leer","zutaten":[]}]}\n```'); A.equal(b.length, 1); A.equal(b.bad, 1); A.equal(b[0].src, ""); A.deepEqual([b[0].ing[0].lo, b[0].ing[0].q], [2, 3]); A.equal(R.plan(b[0])[0].z[0].a, "1 EL");
+  const c = R.read("Pfannkuchen\n4 Portionen, Gesamtzeit: 1 Std. 10 Min.\nZutaten\n250 g Mehl\n3 Eier\nZubereitung\nMehl und Eier verrühren."); A.deepEqual([c[0].title, c[0].por, c[0].min, c[0].ing.length, c[0].steps.length], ["Pfannkuchen", 4, 70, 2, 1]);
+  A.equal(R.read("nur Text").bad, 1); A.equal(R.read("<html><script>1</script></html>").bad, 1); A.equal(R.read("").length, 0);
+});

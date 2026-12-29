@@ -360,6 +360,18 @@ Die App sucht die Nummer online und schlägt Name, Packungsgröße, Kalorien und
 
 Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon steht es nicht.
 
+### Rezepte
+
+Unter **Essen**, oben auf **Rezepte**. Beide Handys sehen dieselben Rezepte.
+
+- **Mengen bei jedem Schritt:** Über jedem Schritt steht, was du dafür brauchst und wie viel. Kommt eine Zutat in mehreren Schritten vor und das Rezept nennt keine Teilmenge, steht dort „insgesamt“.
+- **Stimmt eine Menge nicht?** Die App erkennt die Zutaten am Wortlaut und kann sich irren. Tippe unten auf **Mengen je Schritt ändern** und dann beim Schritt auf **Mengen ändern**.
+- **Portionen:** Mit **−** und **+** rechnet die App alle Mengen um, auch die im Text. Zeiten und Formgröße bleiben gleich.
+- **Beim Kochen:** Tippe auf die Nummer, wenn ein Schritt erledigt ist. In der Android-App bleibt der Bildschirm an, solange das Rezept offen ist.
+- **Neues Rezept:** eine Zutat und ein Schritt pro Zeile. Eine Zeile mit Doppelpunkt am Ende, zum Beispiel „Teig:“, beginnt einen Abschnitt. **Fließtext in Schritte teilen** macht aus einem langen Absatz einzelne Schritte.
+- **Rezepte einlesen:** Text einfügen oder Dateien wählen (Text, HTML, JSON), auch mehrere. Vor dem Eintragen siehst du, was gefunden wurde. Unter **Mit Claude gliedern lassen** kopierst du einen Auftrag, mit dem Claude Fließtext in Abschnitte teilt und die Mengen zuordnet.
+- **Einkaufen und planen:** **Zutaten einkaufen** setzt die Zutaten auf die Einkaufsliste, **In den Essensplan** trägt das Gericht an einem Tag ein. Ein Gericht aus dem Essensplan behältst du mit **Zum Rezept**.
+
 ## 8. Arbeitszeit und Steuer
 
 Unter **Mehr**, **Arbeitszeit**:

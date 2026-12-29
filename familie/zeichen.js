@@ -23,6 +23,7 @@ const SYM = {
   auto: '<path d="M4 17v-4.5L6 7h12l2 5.5V17zM4 12.5h16M4 17v2h3v-2M17 17v2h3v-2M7.5 14.8h1M15.5 14.8h1"/>',
   inventar: '<path d="m12 3.5 8 4v9l-8 4-8-4v-9zM4 7.5l8 4 8-4M12 11.5v9"/>',
   vorrat: '<path d="M7 3.5h10v3H7zM8 6.5c-1.5 1-2 2-2 3.5v8.5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10c0-1.5-.5-2.5-2-3.5M6 11.5h12M6 16.5h12"/>',
+  rezepte: '<path d="M12 6.5C10 5 7.5 4.5 4 4.5V18c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.5c-3.5 0-6 .5-8 2zM12 6.5V20"/>',
   gegessen: '<path d="M7 3.5v17M4.5 3.5V8A2.5 2.5 0 0 0 7 10.5 2.5 2.5 0 0 0 9.5 8V3.5M17 20.5V3.5c-2.5 1-3.5 4-3.5 7.5 0 1.5 1 2.5 3.5 2.5"/>',
   freunde: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19.5c0-3.5 2.5-5.5 6-5.5s6 2 6 5.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14.5c2.2.7 3.5 2.4 3.5 5"/>',
   schlaf: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
@@ -54,7 +55,7 @@ const SYM = {
   geburtstag: '<path d="M4 20v-6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V20zM4 16c2 1.5 3.3 1.5 5.3 0 2 1.5 3.4 1.5 5.4 0 2 1.5 3.3 1.5 5.3 0M12 11.5V8M12 5.5V4"/>'
 };
 /** Bereich → Funktionen; daraus folgt die Farbe (style.css, Klassen a-…) */
-const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "liste", "pruefen", "bank", "ausgabe", "ausgaben", "aufheben", "sortieren", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett", "smart", "lampe"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
+const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "rezepte", "einkauf", "vorrat", "gegessen"], geld: ["geld", "liste", "pruefen", "bank", "ausgabe", "ausgaben", "aufheben", "sortieren", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett", "smart", "lampe"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
 const areaOf = k => Object.keys(AREA).find(a => AREA[a].includes(k)) || "sys";
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SYM[k] || SYM.hinweis}</svg>`;
 /** Symbol auf getönter Fläche */
