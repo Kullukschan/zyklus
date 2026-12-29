@@ -696,3 +696,30 @@ test("ING-Meldungen: schon eingetragene Zahlungen und feste Posten werden erkann
   [m("2026-12-10", "Rewe", 8745), m("2026-12-28", "Rewe", 8744), m("2026-12-28", "Rewe", 8745, { in: true }), m("2026-12-28", "Rewe", 8745, { goal: "g" })].forEach(x => A.equal(B.hit([x], r), null)); A.equal(B.hit([m("2026-12-20", "Schuhhaus", -800)], { c: 800, in: false, back: true, t: "Schuhhaus", d: "2026-12-28" }).c, -800);
   const D = [{ b: { t: "Miete", c: 90000 }, d: "2026-12-01" }, { b: { t: "Strom Stadtwerke", c: 8000 }, d: "2026-12-27" }]; A.equal(B.due(D, { c: 8150, in: false, t: "Stadtwerke Musterstadt", d: "2026-12-28" }).b.t, "Strom Stadtwerke"); A.equal(B.due(D, { c: 90000, in: false, t: "Wohnbau", d: "2026-12-28" }), null); A.equal(B.due(D, r), null);
 });
+// ------------------------------------------------------------------ Google-Zeitachse
+const ZA = require("../zeitachse.js"), zv = (a, b, p, o) => ({ startTime: a, endTime: b, visit: Object.assign({ hierarchyLevel: 0, probability: .9, topCandidate: { placeId: p, semanticType: "UNKNOWN", placeLocation: { latLng: "51.1234567°, 7.2000000°" } } }, o) });
+const zfile = segs => JSON.stringify({ semanticSegments: segs, rawSignals: [{ position: { LatLng: "51.1°, 7.2°" } }, { wifiScan: { devicesRecords: [{ mac: 1 }] } }], userLocationProfile: { frequentPlaces: [{ placeId: "x" }] } }, null, 2);
+test("Zeitachse: Export von Android, iPhone und Takeout", () => {
+  const r = ZA.read(zfile([zv("2026-12-28T08:00:00.000+01:00", "2026-12-28T12:00:00.000+01:00", "A"), zv("2026-12-28T09:00:00.000+01:00", "2026-12-28T10:00:00.000+01:00", "B", { hierarchyLevel: 1 }),
+    { startTime: "2026-12-28T12:00:00.000+01:00", endTime: "2026-12-28T12:20:00.000+01:00", activity: { start: { latLng: "51.1°, 7.2°" }, end: { latLng: "51.2°, 7.3°" }, distanceMeters: 8123.4, topCandidate: { type: "IN_PASSENGER_VEHICLE", probability: .8 } } }, { startTime: "2026-12-28T12:00:00.000+01:00", endTime: "2026-12-28T14:00:00.000+01:00", timelinePath: [{ point: "51.1°, 7.2°", time: "2026-12-28T12:01:00.000+01:00" }] }]));
+  A.deepEqual([r.seen, r.whole, r.bad, r.items.length], [true, true, 0, 2]); A.deepEqual(r.items[0], { a: Date.parse("2026-12-28T07:00:00Z"), b: Date.parse("2026-12-28T11:00:00Z"), y: 51.12346, x: 7.2, p: "A" }); A.equal(r.items[1].m, "auto"); A.equal(r.items[1].km, 8123);
+  const i = ZA.read(JSON.stringify([{ startTime: "2026-12-28T08:00:00.000+01:00", endTime: "2026-12-28T12:00:00.000+01:00", visit: { hierarchyLevel: "0", topCandidate: { placeID: "C", semanticType: "Home", placeLocation: "geo:51.5,-7.25" } } }, { startTime: "2026-12-28T12:00:00.000+01:00", endTime: "2026-12-28T12:30:00.000+01:00", activity: { start: "geo:51.5,7", distanceMeters: "900.5", topCandidate: { type: "walking" } } }])).items;
+  A.deepEqual([i[0].p, i[0].t, i[0].x, i[1].m, i[1].km], ["C", "h", -7.25, "fuss", 901]);
+  const t = ZA.read(JSON.stringify({ timelineObjects: [{ placeVisit: { location: { latitudeE7: 511000000, longitudeE7: 72000000, placeId: "D", name: "Café \"Eck\" {1}" }, duration: { startTimestamp: "2019-05-01T10:00:00Z", endTimestamp: "2019-05-01T11:00:00Z" } } }, { activitySegment: { duration: { startTimestampMs: "1556708400000", endTimestampMs: "1556710000000" }, distance: 500, activityType: "CYCLING" } }] })).items;
+  A.deepEqual([t[0].n, t[0].y, t[1].m], ["Café \"Eck\" {1}", 51.1, "rad"]); A.equal(ZA.moveOf("MOTORCYCLING"), "motor"); A.equal(ZA.moveOf("IN_TRAIN"), "bahn");
+  A.equal(ZA.read('{"a":[{"b":1}]}').seen, false); A.equal(ZA.read(zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A")]).slice(0, 300)).whole, false); A.equal(ZA.pos("0.0°, 0.0°"), null);
+});
+test("Zeitachse: stückweise gelesen kommt dasselbe heraus", () => {
+  const s = zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A\\\"}"), zv("2026-12-28T10:00:00Z", "2026-12-28T11:00:00Z", "Ü")]), all = ZA.read(s).items; A.equal(all.length, 2);
+  for (const n of [1, 2, 7, 64]) { const out = [], r = ZA.reader(x => out.push(x)); for (let i = 0; i < s.length; i += n) r.push(s.slice(i, i + n)); A.deepEqual(out, all); A.equal(r.end().whole, true); }
+});
+test("Zeitachse: Nachladen ersetzt nur die Tage aus der Datei", () => {
+  const v = (d, a, b, p) => ({ a: +new Date(d + "T" + a), b: +new Date(d + "T" + b), y: 51, x: 7, p }), old = [v("2026-12-20", "08:00", "09:00", "a"), v("2026-12-21", "08:00", "09:00", "b"), v("2026-12-21", "10:00", "12:00", "c"), v("2026-12-22", "08:00", "09:00", "d")];
+  const M = ZA.merge(old, [v("2026-12-21", "10:00", "13:00", "c"), v("2026-12-23", "08:00", "09:00", "e")]); A.deepEqual(M.list.map(x => x.p), ["a", "b", "c", "d", "e"]); A.equal(M.list[2].b, +new Date("2026-12-21T13:00")); A.equal(M.add, 2);
+  A.equal(ZA.merge(M.list, M.list).add, 0); A.deepEqual(ZA.merge([], old, { [ZA.id(old[0])]: 1 }).list.map(x => x.p), ["b", "c", "d"]);
+  const night = [{ a: +new Date("2026-12-21T22:00"), b: +new Date("2026-12-22T07:00"), y: 51, x: 7 }], T = ZA.ofDay(night, "2026-12-22"); A.equal(T.length, 1); A.equal(T[0].from, +new Date("2026-12-22T00:00")); A.equal(ZA.ofDay(night, "2026-12-23").length, 0);
+});
+test("Zeitachse: Namen der Orte", () => {
+  const v = { a: 1, b: 2, y: 51, x: 7, p: "q", t: "w", n: "Schulzentrum" }, P = [{ n: "Schule", lat: 51.0005, lon: 7, r: 200 }]; A.equal(ZA.name(v, {}, []), "Schulzentrum"); A.equal(ZA.name(v, {}, P), "Schule"); A.equal(ZA.name(v, { q: "Kolleg" }, P), "Kolleg"); A.equal(ZA.name({ y: 51, x: 7, t: "h" }), "Zuhause"); A.equal(ZA.name({ y: 51, x: 7 }), "");
+  const S = ZA.spots([{ a: 1, b: 2, y: 51, x: 7, p: "1" }, { a: 5, b: 9, y: 51, x: 7.1, p: "2" }, { a: 3, b: 4, m: "auto" }, { a: 10, b: 11, y: 50, x: 7 }], { 1: "Oma", 2: "oma" }); A.deepEqual([S.length, S[0].c, S[0].last], [2, 2, 9]);
+});

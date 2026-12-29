@@ -104,6 +104,20 @@ Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und 
 
 **Neue Daten** kommen über Health Connect: Schalte in Google Fit „Mit Health Connect synchronisieren“ ein und tippe unter **Sport** auf **Aus Health Connect übernehmen** (ab Android 14). Google will Fit durch „Google Health“ ersetzen. Hol den Export deshalb lieber bald.
 
+### Besuchte Orte aus der Google-Zeitachse
+
+Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst, wie lange und wie du unterwegs warst.
+
+1. Öffne am Handy die Einstellungen, dann **Standort**, **Standortdienste**, **Zeitachse** und tippe auf **Zeitachsendaten exportieren**. Bei Xiaomi können die Namen etwas abweichen.
+2. In der Familien-App: **Mehr**, **Zeitachse**, **Datei einlesen** und die Datei auswählen. Ein älterer Export von takeout.google.com geht auch.
+3. Vorschau prüfen und eintragen.
+
+**Von selbst geht das nicht:** Google bietet anderen Apps keinen Zugang zur Zeitachse. Für neue Tage exportierst du noch einmal und liest die Datei ein. Tage aus der neuen Datei ersetzen die alten, alle anderen bleiben.
+
+**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Der Name gilt dann für alle Besuche dort, und du kannst danach suchen. **In Google Maps ansehen** zeigt dir den Ort auf der Karte, dabei gehen nur seine Koordinaten und seine Kennung an Google.
+
+Die Orte liegen nur auf dem Gerät, auf dem du sie einliest. Bewahre die Datei auf, sie ist deine Sicherung.
+
 ### Reaktionstest
 
 Unter **Mehr**, **Reaktionstest**, und bis zwei Stunden nach einer gemessenen Nacht auch auf **Heute**. Zuerst siehst du, welches Bild in welcher Farbe zählt. Danach erscheinen auf dem ganzen Bildschirm drei bis fünf Bilder in wechselnder Größe und Lage, darunter dasselbe Bild in der falschen Farbe. Tippe nur das richtige an. In einem Teil der zehn Runden fehlt es, dann tippst du nichts an. Die App merkt sich Tempo und Fehler. Ergebnisse der früheren, einfacheren Fassung zählen nicht in den neuen Verlauf.
@@ -529,6 +543,7 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Tätigkeitsstätten (Name, Strecken) und Fahrplan je Person | eure Google-Tabelle, alle verbundenen Handys sehen sie |
 | Standortvergleich zum Fahrplan | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), außer du gibst sie für die Sicherung frei |
+| Zeitachse (besuchte Orte und ihre Namen) | nur auf dem Gerät, auf dem du die Datei eingelesen hast. Nicht in der Google-Tabelle, nicht in **Meine Geräte**, nicht in der Sicherung |
 | Zugang zu Tuya (Access ID und Secret) | nur in den Skripteigenschaften deines Google-Teils. Die App, Claude und die Sicherung bekommen ihn nicht |
 | Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |
 | Meldungen der ING-App | nur auf dem Handy, bis du sie übernimmst oder verwirfst. Übernommenes steht wie jede Ausgabe in der Google-Tabelle |

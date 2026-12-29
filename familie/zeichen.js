@@ -42,6 +42,7 @@ const SYM = {
   rauchfrei: '<path d="M12 20.5s-7.5-4.3-7.5-10A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.5 2.5c0 5.7-7.5 10-7.5 10z"/><path d="m9 12.8 2.2 2.2 4-4"/>',
   wach: '<path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/>',
   jubel: '<circle cx="12" cy="9.5" r="5.5"/><path d="m8.5 14-1.5 6.5 5-2.5 5 2.5-1.5-6.5M12 7v2.5l1.5 1"/>',
+  zeitachse: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><path d="M12 6.8V10l2.2 1.4"/>',
   rueck: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>',
   geraete: '<rect x="3" y="4" width="12" height="9" rx="1.5"/><path d="M6 17h5M8.5 13v4"/><rect x="14.5" y="9" width="6.5" height="11.5" rx="1.5" fill="var(--bg)"/>',
   tags: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="8" r="4"/><circle cx="8" cy="16" r="4"/><path d="M13 16.5h7M16.5 13v7"/>',
@@ -54,7 +55,7 @@ const SYM = {
   geburtstag: '<path d="M4 20v-6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V20zM4 16c2 1.5 3.3 1.5 5.3 0 2 1.5 3.4 1.5 5.4 0 2 1.5 3.3 1.5 5.3 0M12 11.5V8M12 5.5V4"/>'
 };
 /** Bereich → Funktionen; daraus folgt die Farbe (style.css, Klassen a-…) */
-const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "liste", "pruefen", "bank", "ausgabe", "ausgaben", "aufheben", "sortieren", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett", "smart", "lampe"], leute: ["freunde", "schlaf", "schritte", "rueck", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
+const AREA = { zeit: ["kal", "tags", "woche", "erinnern", "geburtstag", "jubel"], tun: ["listen", "todo", "haushalt"], essen: ["essen", "einkauf", "vorrat", "gegessen"], geld: ["geld", "liste", "pruefen", "bank", "ausgabe", "ausgaben", "aufheben", "sortieren", "arbeit", "steuer", "bons"], haus: ["heute", "auto", "inventar", "scan", "pflanzen", "etikett", "smart", "lampe"], leute: ["freunde", "schlaf", "schritte", "rueck", "zeitachse", "wach", "rauchfrei", "zyklus", "arzt", "sport", "geraete"], sys: ["sprache", "mehr", "claude", "familie", "google", "sicherung", "hinweis"] };
 const areaOf = k => Object.keys(AREA).find(a => AREA[a].includes(k)) || "sys";
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${SYM[k] || SYM.hinweis}</svg>`;
 /** Symbol auf getönter Fläche */
@@ -64,7 +65,7 @@ const mini = k => `<span class="mi a-${areaOf(k)}">${svg(k)}</span>`;
 /** Überschrift eines Abschnitts */
 const sec = (k, t) => `<h2 class="sec">${badge(k)}${t}</h2>`;
 /** Reihenfolge und Gruppen auf „Mehr“ */
-const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["liste", "pruefen", "bank", "geld", "ausgaben", "bons", "aufheben", "sortieren", "arbeit", "steuer"]], ["Auto und Zuhause", ["smart", "auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"]]];
+const GROUPS = [["Planen und erinnern", ["woche", "erinnern", "tags", "jubel"]], ["Geld und Arbeit", ["liste", "pruefen", "bank", "geld", "ausgaben", "bons", "aufheben", "sortieren", "arbeit", "steuer"]], ["Auto und Zuhause", ["smart", "auto", "inventar", "pflanzen"]], ["Menschen und Gesundheit", ["freunde", "schlaf", "schritte", "sport", "rueck", "zeitachse", "wach", "rauchfrei", "zyklus"]], ["Einrichten", ["familie", "google", "geraete", "sprache", "claude", "sicherung", "version"]]];
 /** Symbol zu einem Hinweis oder einem Feld über dem Kalender */
 const HINTSYM = { stock: "vorrat", cycle: "zyklus", work: "arbeit", clash: "kal", talk: "freunde", friend: "freunde", todo: "todo", chore: "haushalt", meal: "essen", sleep: "schlaf", money: "geld", car: "auto", bon: "bons" };
 const CHIPSYM = { shop: "einkauf", friend: "freunde", meal: "essen", todo: "todo", doc: "arzt", work: "arbeit", sport: "sport", bday: "geburtstag" };
