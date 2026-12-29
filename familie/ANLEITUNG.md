@@ -12,9 +12,12 @@ Oben rechts steht auf jeder Seite die Version, zum Beispiel **Version 1.27**. Gi
 
 ## Wegweiser: Farben und Symbole
 
-Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld, Arbeit und Steuer, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Menschen und Gesundheit, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).
+Jeder Bereich hat überall dieselbe Farbe und jede Funktion dasselbe Symbol: **Blau** Termine und Erinnerungen, **Violett** To-dos und Haushalt, **Grün** Essen und Einkauf, **Ocker** Geld und Steuer, **Oliv** Arbeit, **Türkis** Auto, Inventar, Pflanzen und Scannen, **Beere** Gesundheit, **Rostbraun** Familie und Freunde, **Grau** Einstellungen. Der Name steht immer dabei. Runde Kreise mit Buchstaben sind Personen. Im Kalender bestimmen Tags die Farbe (Abschnitt 4).
 
-**Heute:** Ganz oben trägst du Termin, To-do, Erinnerung und Ausgabe ein. Etwas Dringendes steht direkt darunter, die übrigen Hinweise stehen am Ende. **Mehr** ist in fünf Gruppen geordnet.
+**Heute:** Ganz oben trägst du Termin, To-do, Erinnerung und Ausgabe ein. Etwas Dringendes steht direkt darunter, die übrigen Hinweise stehen am Ende. 
+**Mehr:** Oben stehen bis zu sechs Punkte zum direkten Antippen, zuerst Scannen, Arbeitszeit, Ausgaben, Schlaf, Überblick und Erinnerungen. Andere wählst du ganz unten mit **Direktwahl oben ändern**, das gilt nur für dieses Gerät. Darunter liegen sieben Hauptkacheln. Tippst du eine an, klappen ihre Unterpunkte auf.
+
+**Ausgaben:** Jede Kategorie hat ihre eigene Farbe, in der Liste, beim Eintragen und in den Diagrammen. Auch jeder eigene Tag behält immer dieselbe.
 
 ## 1. Google-Teil einrichten (einmal, am Computer)
 
@@ -374,6 +377,18 @@ Die App sucht die Nummer online und schlägt Name, Packungsgröße, Kalorien und
 
 Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon steht es nicht.
 
+### Rezepte
+
+Unter **Essen**, oben auf **Rezepte**. Beide Handys sehen dieselben Rezepte.
+
+- **Mengen bei jedem Schritt:** Über jedem Schritt steht, was du dafür brauchst und wie viel. Kommt eine Zutat in mehreren Schritten vor und das Rezept nennt keine Teilmenge, steht dort „insgesamt“.
+- **Stimmt eine Menge nicht?** Die App erkennt die Zutaten am Wortlaut und kann sich irren. Tippe unten auf **Mengen je Schritt ändern** und dann beim Schritt auf **Mengen ändern**.
+- **Portionen:** Mit **−** und **+** rechnet die App alle Mengen um, auch die im Text. Zeiten und Formgröße bleiben gleich.
+- **Beim Kochen:** Tippe auf die Nummer, wenn ein Schritt erledigt ist. In der Android-App bleibt der Bildschirm an, solange das Rezept offen ist.
+- **Neues Rezept:** eine Zutat und ein Schritt pro Zeile. Eine Zeile mit Doppelpunkt am Ende, zum Beispiel „Teig:“, beginnt einen Abschnitt. **Fließtext in Schritte teilen** macht aus einem langen Absatz einzelne Schritte.
+- **Rezepte einlesen:** Text einfügen oder Dateien wählen (Text, HTML, JSON), auch mehrere. Vor dem Eintragen siehst du, was gefunden wurde. Unter **Mit Claude gliedern lassen** kopierst du einen Auftrag, mit dem Claude Fließtext in Abschnitte teilt und die Mengen zuordnet.
+- **Einkaufen und planen:** **Zutaten einkaufen** setzt die Zutaten auf die Einkaufsliste, **In den Essensplan** trägt das Gericht an einem Tag ein. Ein Gericht aus dem Essensplan behältst du mit **Zum Rezept**.
+
 ## 8. Arbeitszeit und Steuer
 
 Unter **Mehr**, **Arbeitszeit**:
@@ -383,6 +398,8 @@ Unter **Mehr**, **Arbeitszeit**:
    **Umzug oder neue Stelle:** den Ort antippen und ändern. Schon eingetragene Arbeitstage behalten Ort und Kilometer. Zieht dein Zuhause um, fragt die App nach dem neuen Arbeitsweg.
 2. **Arbeit beginnen** und **Beenden**, auch auf der Seite **Heute**. Die App trägt den Ort selbst ein. Bist du woanders, fragt sie nach Ort, Anlass und Kilometern. Mit **Als Tätigkeitsstätte merken** kennt sie den Ort beim nächsten Mal.
 3. **Vergessen?** Mit **Nachtragen** geht es auch später.
+   **Was hast du gemacht?** Tippe so viele Tags an, wie passen. Sie sind nach Unterricht, IT, Schulalltag und Weiteres geordnet. Mit **Eigener Tag** und **Dazu** ergänzt du neue. Unter **Womit verbracht?** steht je Tag die Zeit im Monat, ein Tipp darauf filtert die Liste. Ein Eintrag mit mehreren Tags zählt bei jedem ganz.
+   **Namen und Farben** änderst du unter **Mehr**, **Arbeit**, **Tätigkeiten und Farben**. Dort steht auch, wie die App ältere Angaben liest: „IT und Unterricht“ gilt als zwei Tags. An den alten Einträgen selbst ändert sich nichts. Was die App nicht erkennt, ordnest du dort einmal zu.
 4. **Ankommen und Gehen merken** (nur Android): einschalten und beim Standort **Immer zulassen** wählen. Das Handy meldet sich dann an deinen Arbeitsorten, und du bestätigst die Zeiten. Android prüft den Ort im Hintergrund nur etwa alle 30 Minuten, die Uhrzeit kann also danebenliegen. Genauer ist es, selbst auf **Arbeit beginnen** zu tippen. Zu Hause meldet es sich nicht, denn daheim sein heißt nicht arbeiten. Auf dem Xiaomi braucht die App dafür die Einstellungen aus Abschnitt 2 (Autostart, Akku ohne Beschränkung).
 
 Unter **Mehr**, **Steuer** steht die Jahresübersicht: Arbeitstage mit den üblichen Pauschalen und alle markierten Ausgaben, beides auch als Tabelle für Excel. Steht bei den Fahrten, dass an Tagen die Entfernung fehlt, tippe darunter auf **Entfernung für diese Tage eintragen**. Du gibst sie einmal ein, und sie gilt für alle diese Tage. Tage an einem anderen Ort nimmst du vorher heraus. Am schnellsten markierst du Ausgaben unter **Alle Ausgaben** mit einem Tipp auf **Steuer**. In der Buchung selbst geht es auch, dort mit Anteil und Beleg. Bei Wörtern wie „Toner“ oder „Fortbildung“ schlägt die App die Kategorie vor.
