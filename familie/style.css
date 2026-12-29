@@ -323,3 +323,8 @@ summary small { font-weight: 400; color: var(--mute); margin-left: 10px; }
 .rzq { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; } .rzq > span { background: #e3f1e1; color: #17401a; border-radius: 9px; padding: 4px 10px; font-size: 15px; } @media (prefers-color-scheme: dark) { .rzq > span { background: #1a321c; color: #d5efd4; } }
 .rza { display: grid; grid-template-columns: 1fr 112px; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
 @media (max-width: 480px) { #top .seg:has([data-food]) .mi { display: none; } #top .seg:has([data-food]) button { font-size: 14px; padding-left: 4px; padding-right: 4px; } }
+/* Zeitachse: Kartenausschnitt */
+.zmap { position: relative; height: 230px; overflow: hidden; border-radius: 14px; background: var(--soft); margin-top: 8px; } .zmap img { position: absolute; width: 256px; height: 256px; max-width: none; }
+.zpin { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #c8102e; border: 3px solid #fff; box-shadow: 0 0 0 2px #0008; box-sizing: border-box; z-index: 1; }
+.zmsg { position: absolute; left: 16px; right: 64px; top: 16px; } .zz { position: absolute; right: 8px; top: 8px; display: grid; gap: 8px; z-index: 1; } .zz button { width: 48px; height: 48px; border-radius: 12px; border: 1px solid #0003; background: #fff; color: #14201e; font-size: 26px; line-height: 1; } .zz button:disabled { opacity: .5; }
+.zatt { font-size: 13px; color: var(--mute); margin: 4px 0 0; } .zatt .link { font-size: inherit; padding: 4px 0; }
