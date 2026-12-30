@@ -709,6 +709,31 @@ test("Zeitachse: Export von Android, iPhone und Takeout", () => {
   A.deepEqual([t[0].n, t[0].y, t[1].m], ["Café \"Eck\" {1}", 51.1, "rad"]); A.equal(ZA.moveOf("MOTORCYCLING"), "motor"); A.equal(ZA.moveOf("IN_TRAIN"), "bahn");
   A.equal(ZA.read('{"a":[{"b":1}]}').seen, false); A.equal(ZA.read(zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A")]).slice(0, 300)).whole, false); A.equal(ZA.pos("0.0°, 0.0°"), null);
 });
+const zt = h => +new Date("2026-12-30T" + h), zp = (h, y, x, acc) => [zt(h), y, x, acc || 30], zh = h => { const d = new Date(h); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+test("Zeitachse: eigene Messpunkte werden Aufenthalte und Wege", () => {
+  const P = [zp("06:00", 52.5, 13.4), zp("06:15", 52.5002, 13.4001, 80), zp("06:30", 52.51, 13.41, 180), zp("06:45", 52.5001, 13.4), zp("07:30", 52.5, 13.4001), zp("07:35", 52.51, 13.41), zp("07:40", 52.52, 13.43), zp("07:45", 52.53, 13.45), zp("08:00", 52.5301, 13.4501), zp("12:00", 52.53, 13.45), zp("12:05", 52.525, 13.44), zp("12:10", 52.52, 13.43)];
+  const old = [{ a: zt("06:00") - 9e7, b: zt("06:00") - 8e7, y: 52.5004, x: 13.4, p: "HAUS", t: "h" }], T = ZA.track(P, old, {}, {}, []), N = T.list.slice(1);
+  A.deepEqual(N.map(x => [x.m || "v", zh(x.a), zh(x.b)]), [["v", "06:00", "07:30"], ["weg", "07:30", "07:45"], ["v", "07:45", "12:00"], ["weg", "12:00", "12:10"]]); // der ungenaue Ausreißer um 06:30 beendet nichts
+  A.equal(ZA.name(N[0], {}, []), "Zuhause"); A.match(N[2].p, /^@/); A.ok(N[1].km > 4000 && N[1].km < 5500); A.equal(T.drop, zt("07:45")); A.equal(T.ch, true); A.equal(ZA.track(P, T.list, {}, {}, []).ch, false);
+  // später weiter, nur mit den noch nicht verworfenen Punkten: der Ort behält Kennung und Namen, Früheres bleibt
+  const Q = P.filter(p => p[0] >= T.drop).concat([zp("12:20", 52.5, 13.4), zp("13:00", 52.5, 13.4), zp("15:00", 52.53, 13.45), zp("15:30", 52.53, 13.4502)]), U = ZA.track(Q, T.list, { [N[2].p]: "Büro" }, {}, []);
+  A.deepEqual(U.list.filter(x => !x.m).map(x => ZA.name(x, { [N[2].p]: "Büro" }, [])), ["Zuhause", "Zuhause", "Büro", "Zuhause", "Büro"]); A.equal(U.list.length, 8);
+  A.equal(ZA.track(P, [], {}, { [zt("07:45") + "v"]: 1 }, []).list.some(x => x.a === zt("07:45") && !x.m), false); A.equal(ZA.track([], old, {}, {}, []).list, old);
+  A.deepEqual(ZA.points("5,52.5,13.4,30\nkaputt\n3,52.5,13.4,20\n5,52.6,13.4,9\n7,52.5,13.4,900\n"), [[3, 52.5, 13.4, 20], [5, 52.5, 13.4, 30]]);
+});
+test("Zeitachse: Lücken überbrücken, aber nicht über einen halben Tag", () => {
+  const S = ZA.stays([zp("00:00", 52.5, 13.4), zp("07:00", 52.5, 13.4)]); A.equal(S.length, 1); A.equal(ZA.stays([zp("00:00", 52.5, 13.4), zp("13:00", 52.5, 13.4)]).length, 0); A.equal(ZA.stays([zp("08:00", 52.5, 13.4), zp("08:05", 52.51, 13.4), zp("08:10", 52.52, 13.4)]).length, 0);
+});
+test("Zeitachse: Google-Datei und eigene Aufzeichnung ohne Doppeltes", () => {
+  const own = [{ a: zt("08:00"), b: zt("12:00"), y: 52.5, x: 13.4, p: "@1", o: 1 }, { a: zt("12:00"), b: zt("12:30"), m: "weg", km: 3000, o: 1 }, { a: zt("12:30"), b: zt("18:00"), y: 52.6, x: 13.4, p: "@2", o: 1 }], G = [{ a: zt("08:02"), b: zt("12:10"), y: 52.5, x: 13.4, p: "g" }];
+  const M = ZA.merge(own, G); A.deepEqual(M.list.map(x => [x.p || x.m, zh(x.a), zh(x.b)]), [["g", "08:02", "12:10"], ["weg", "12:10", "12:30"], ["@2", "12:30", "18:00"]]); A.equal(M.list[1].km, 2000); A.equal(M.add, 1);
+  const T = ZA.track([zp("11:00", 52.5, 13.4), zp("13:00", 52.5, 13.4)], G, {}, {}, []); A.deepEqual(T.list.map(x => zh(x.a)), ["08:02", "12:10"]); A.equal(T.list[1].p, "g");
+});
+test("Zeitachse: Abgleich und Sicherung geben alles unverändert zurück", () => {
+  const D = { list: [{ a: zt("08:00"), b: zt("09:00"), y: 52.5, x: 0 }, { a: zt("09:00"), b: zt("09:20"), m: "weg", km: 900, o: 1 }, { a: zt("09:20"), b: zt("10:00"), y: 52.6, x: 13.4, p: "@a/b", t: "h", n: "X", o: 1 }], names: { "@a/b": "Oma" }, gone: { "5v": 1 }, rec: { g: "d1", n: "Handy" } }, leer = { list: [], names: {}, gone: {}, rec: null };
+  const B = ZA.flat(D), X = Object.assign({}, ...Object.values(B)); A.deepEqual(Object.keys(B).sort(), ["zeit-2026m12", "zeit-x"]); A.deepEqual(ZA.put(leer, X), D); const E = ZA.put(D, { ["za/" + zt("08:00") + "v"]: null, "zn/@a/b": null, zr: null }); A.deepEqual([E.list.length, E.names, E.rec, D.names["@a/b"]], [2, {}, null, "Oma"]);
+  const R = ZA.read(JSON.stringify({ app: "Familien-App", ortsnamen: [{ ort: "@a/b", name: "Oma" }], zeitachse: D.list.map(x => ({ id: ZA.id(x), v: ZA.pack(x) })) })); A.equal(R.seen, true); A.deepEqual(R.items, [{ ort: "@a/b", name: "Oma" }].concat(D.list)); A.equal(ZA.unpack("5v", ["x"]), null);
+});
 test("Zeitachse: stückweise gelesen kommt dasselbe heraus", () => {
   const s = zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A\\\"}"), zv("2026-12-28T10:00:00Z", "2026-12-28T11:00:00Z", "Ü")]), all = ZA.read(s).items; A.equal(all.length, 2);
   for (const n of [1, 2, 7, 64]) { const out = [], r = ZA.reader(x => out.push(x)); for (let i = 0; i < s.length; i += n) r.push(s.slice(i, i + n)); A.deepEqual(out, all); A.equal(r.end().whole, true); }

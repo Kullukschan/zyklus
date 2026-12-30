@@ -107,21 +107,33 @@ Im Browser, auch auf dem iPhone, misst die App nur, solange die Seite offen und 
 
 **Neue Daten** kommen über Health Connect: Schalte in Google Fit „Mit Health Connect synchronisieren“ ein und tippe unter **Sport** auf **Aus Health Connect übernehmen** (ab Android 14). Google will Fit durch „Google Health“ ersetzen. Hol den Export deshalb lieber bald.
 
-### Besuchte Orte aus der Google-Zeitachse
+### Zeitachse: wann du wo warst
 
-Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst, wie lange und wie du unterwegs warst.
+Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst und wie lange. Die Android-App zeichnet das selbst auf. Frühere Tage liest du aus Google Maps ein.
+
+**Selbst aufzeichnen:** Wähle auf dem Handy, das du immer dabeihast, unter **Aufzeichnen** eine Stufe und erlaube den Standort mit **Immer zulassen**.
+
+- **Sparsam** misst etwa alle 5 bis 15 Minuten. Kurze Halte können fehlen, und Beginn und Ende stimmen nur ungefähr. Im Tiefschlaf misst Android seltener.
+- **Genau** misst unterwegs etwa jede Minute. Das braucht mehr Akku, und Android zeigt solange eine Benachrichtigung.
+- Ein Aufenthalt zählt ab etwa acht Minuten. Womit du unterwegs warst, erkennt die App nicht, dort steht „Unterwegs“.
+- Tippe auch auf **Hintergrund erlauben** und **Autostart**, sonst gibt es auf dem Xiaomi Lücken.
+- Es zeichnet immer nur ein Gerät auf. Schaltest du es auf einem anderen ein, hört das erste nach dem nächsten Abgleich auf.
+
+**Auf allen Geräten:** Ist **Meine Geräte** eingeschaltet, erscheinen Orte und Ortsnamen von selbst auf allen deinen Geräten, auch bei ausgeschaltetem PC. Bei geschlossener App überträgt Android etwa stündlich. Was du löschst, verschwindet überall.
+
+**Frühere Tage aus Google Maps:**
 
 1. Öffne am Handy die Einstellungen, dann **Standort**, **Standortdienste**, **Zeitachse** und tippe auf **Zeitachsendaten exportieren**. Bei Xiaomi können die Namen etwas abweichen.
 2. In der Familien-App: **Mehr**, **Zeitachse**, **Datei einlesen** und die Datei auswählen. Ein älterer Export von takeout.google.com geht auch.
 3. Vorschau prüfen und eintragen.
 
-**Von selbst geht das nicht:** Google bietet anderen Apps keinen Zugang zur Zeitachse. Für neue Tage exportierst du noch einmal und liest die Datei ein. Tage aus der neuen Datei ersetzen die alten, alle anderen bleiben.
+**Von selbst geht das nicht:** Google bietet anderen Apps keinen Zugang zur Zeitachse. Für neue Tage exportierst du noch einmal und liest die Datei ein. Tage aus der neuen Datei ersetzen die alten, alle anderen bleiben. Was die App selbst aufgezeichnet hat, bleibt überall stehen, wo die Datei eine Lücke hat.
 
 **Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Tippe auf einen Ort, dann siehst du einen Kartenausschnitt, die Koordinaten, Namensvorschläge aus der Umgebung und das Feld für den Namen. Ein Vorschlag gilt erst, wenn du ihn antippst und speicherst. Mit **Der Reihe nach benennen** gehst du alle Orte ohne Namen durch, die häufigsten zuerst. Der Name gilt für alle Besuche dort, und du kannst danach suchen.
 
 **Was dabei übertragen wird:** Die Karte kommt vom Bundesamt für Kartographie und Geodäsie (BKG). Die Vorschläge kommen aus OpenStreetMap, über die Dienste Overpass oder ersatzweise Photon. Beides lädt die App nur für den Ort, den du gerade öffnest. Die Dienste erfahren dabei die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit. Unter **Karte und Namensvorschläge laden** schaltest du das ab. Google verrät den genauen Namen zu einer Orts-ID nur über einen Zugang mit eigenem Schlüssel, deshalb können Vorschläge fehlen oder danebenliegen. **In Google Maps ansehen** schickt Koordinaten und Kennung des Orts an Google.
 
-Die Orte liegen nur auf dem Gerät, auf dem du sie einliest. Bewahre die Datei auf, sie ist deine Sicherung.
+**Sicherung:** Nimm den PC unter **Meine Geräte** dazu, dann schreibt die Sicherung dort die Zeitachse in den Ordner, je Jahr eine Tabelle und eine Datei zum Zurückholen. Beides ist unverschlüsselt. Am Handy geht es mit **Sicherung speichern** auf der Seite **Zeitachse**. Zurück holst du sie mit **Datei einlesen**.
 
 ### Reaktionstest
 
@@ -161,6 +173,7 @@ Kamera und Tastatur brauchst du dafür nicht. Übertragen wird verschlüsselt ü
 
 - Hast du auf zwei Geräten dieselbe Datei importiert, steht trotzdem alles nur einmal da. **Rückgängig** wirkt auf allen Geräten.
 - Änderst du etwas auf zwei Geräten, gilt die neuere Angabe. Was du löschst, verschwindet überall. Löschst du auf dem Tablet eine Nacht, die das Handy gemessen hat, bleiben ihre Tonaufnahmen auf dem Handy liegen.
+- Neue Bereiche, wie ab dieser Version die **Zeitachse**, kommen auf allen verbundenen Geräten von selbst dazu. Unter **Was wird abgeglichen?** kannst du sie abwählen.
 - **Sportstrecken** und **Arbeitsorte und Standortvergleich** enthalten genaue Standorte. Hattest du den Abgleich schon vor Version 1.29 eingeschaltet, fragt die App auf **Heute** danach. Tippe auf jedem Gerät auf **Auch abgleichen**. **Zyklus** ist nur dabei, wenn du ihn anhakst. Tonaufnahmen werden nicht übertragen.
 - Arbeitszeiten, Tätigkeitsstätten, Strecken und Fahrplan brauchen das alles nicht. Sie stehen in eurer Google-Tabelle und sind auf jedem verbundenen Gerät gleich.
 
@@ -563,7 +576,7 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Tätigkeitsstätten (Name, Strecken) und Fahrplan je Person | eure Google-Tabelle, alle verbundenen Handys sehen sie |
 | Standortvergleich zum Fahrplan | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), wird nach 14 Tagen gelöscht. Koordinaten merkt es sich nur bei unbekannten Orten |
 | genaue Standorte der Arbeitsorte | nur auf dem jeweiligen Gerät, mit **Meine Geräte** auch auf deinen anderen (verschlüsselt), außer du gibst sie für die Sicherung frei |
-| Zeitachse (besuchte Orte und ihre Namen) | nur auf dem Gerät, auf dem du die Datei eingelesen hast. Nicht in der Google-Tabelle, nicht in **Meine Geräte**, nicht in der Sicherung |
+| Zeitachse (besuchte Orte und ihre Namen) | auf dem Gerät, das aufzeichnet oder einliest. Mit **Meine Geräte** auch auf deinen anderen, verschlüsselt über die Google-Tabelle. Ist der PC dabei, auch lesbar im Sicherungsordner. Rohe Messpunkte bleiben auf dem Handy und werden nach dem Auswerten gelöscht |
 | Karte und Namensvorschläge in der Zeitachse | kommen beim Öffnen eines Orts vom Bundesamt für Kartographie und Geodäsie und von OpenStreetMap-Diensten, die dabei die ungefähre Gegend und deine Internetadresse erfahren. Abschaltbar |
 | Zugang zu Tuya (Access ID und Secret) | nur in den Skripteigenschaften deines Google-Teils. Die App, Claude und die Sicherung bekommen ihn nicht |
 | Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |

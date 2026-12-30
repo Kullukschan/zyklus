@@ -71,6 +71,8 @@
         <receiver android:name=".RemindReceiver" android:exported="false" />
         <receiver android:name=".PlaceReceiver" android:exported="false" />
         <receiver android:name=".WatchReceiver" android:exported="false" />
+        <service android:name=".TrackService" android:exported="false" android:foregroundServiceType="location" />
+        <receiver android:name=".TrackReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
