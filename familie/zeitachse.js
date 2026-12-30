@@ -1,7 +1,8 @@
 "use strict";
-/* Zeitachse: besuchte Orte aus dem Export von Google Maps. ZA liest und rechnet nur.
-   Google hat keine Schnittstelle für die Zeitachse, der Weg führt deshalb über die exportierte Datei.
-   Alles liegt in der Datenbank dieses Geräts (familie-orte) und geht weder in die Google-Tabelle noch in „Meine Geräte“ oder die Sicherung. */
+/* Zeitachse: besuchte Orte, selbst aufgezeichnet (Track.java misst) oder aus dem Export von Google Maps. ZA liest und rechnet nur.
+   Google hat keine Schnittstelle für die Zeitachse, ältere Tage kommen deshalb über die exportierte Datei.
+   Alles liegt in der Datenbank dieses Geräts (familie-orte). „Meine Geräte“ (geraete.js) gleicht es verschlüsselt mit den eigenen Geräten ab, die Sicherung am Computer schreibt es in den Ordner.
+   Eintrag: Besuch { a, b, y, x, p?, t?, n?, o? } oder Weg { a, b, m, km?, o? }. o: selbst aufgezeichnet. */
 const ZA = (() => {
   const L = typeof require === "function" && typeof module === "object" ? require("./logic.js") : FL, DAY = 864e5;
   /** Fortbewegung bei Google → eigene Kennung */
@@ -18,7 +19,7 @@ const ZA = (() => {
   /** Ein Abschnitt der Datei → Besuch { a, b, y, x, p?, t?, n? } oder Weg { a, b, m, km? }, sonst null.
       Besuche in Besuchen (hierarchyLevel ab 1, etwa ein Laden im Einkaufszentrum) bleiben weg, sonst zählte die Zeit doppelt. */
   function item(o) {
-    if (!o || typeof o !== "object") return null; const V = o.visit, A = o.activity, P = o.placeVisit, S = o.activitySegment;
+    if (!o || typeof o !== "object") return null; if (o.id && o.v) return unpack(o.id, o.v); if (o.ort && o.name) return { ort: String(o.ort), name: String(o.name).slice(0, 120) }; const V = o.visit, A = o.activity, P = o.placeVisit, S = o.activitySegment;
     if (V || A) {
       const a = ms(o.startTime), b = ms(o.endTime); if (!ok(a, b)) return null;
       if (V) { if (+V.hierarchyLevel > 0) return null; const c = V.topCandidate || {}, q = pos(c.placeLocation); return q ? visit(a, b, q, c.placeId || c.placeID, c.semanticType) : null; }
@@ -34,7 +35,7 @@ const ZA = (() => {
   /** Liest die Datei stückweise, weil sie über 100 MB groß sein kann. Ausgewertet werden nur die Listen mit Besuchen und Wegen, Rohdaten wie WLAN-Listen überspringt es.
       Ganz außen steht entweder eine Liste (iPhone) oder ein Objekt mit der Liste darin (Android, älterer Google-Export). */
   function reader(on) {
-    const WANT = /^(semanticSegments|timelineObjects)$/; let buf = "", i = 0, depth = 0, root = "", str = false, back = false, ks = -1, key = "", at = 0, take = false, start = -1, seen = false, bad = 0;
+    const WANT = /^(semanticSegments|timelineObjects|zeitachse|ortsnamen)$/; let buf = "", i = 0, depth = 0, root = "", str = false, back = false, ks = -1, key = "", at = 0, take = false, start = -1, seen = false, bad = 0;
     return {
       push(t) {
         buf += t;
@@ -57,10 +58,61 @@ const ZA = (() => {
   const id = x => x.a + (x.m ? "m" : "v"), day = t => L.keyOf(new Date(t));
   const tidy = A => { const S = {}; return A.filter(x => { const k = id(x); if (S[k]) return false; return S[k] = true; }).sort((x, y) => x.a - y.a || x.b - y.b); };
   /** Neue Datei in den Bestand: Für jeden Tag, den sie enthält, gilt sie. Andere Tage bleiben, auch wenn Google sie inzwischen gelöscht hat.
-      Am ersten Tag der Datei bleibt, was vor ihrem ersten Eintrag liegt, denn dort kann sie mitten am Tag beginnen. gone: von Hand gelöscht, kommt nicht wieder. */
+      Am ersten Tag der Datei bleibt, was vor ihrem ersten Eintrag liegt, denn dort kann sie mitten am Tag beginnen. Selbst Aufgezeichnetes bleibt, wo die Datei nichts hat. gone: von Hand gelöscht, kommt nicht wieder. */
   function merge(old, neu, gone) {
-    const N = tidy(neu).filter(x => !(gone || {})[id(x)]); if (!neu.length) return { list: old, add: 0 }; const D = new Set(neu.map(x => day(x.a))), first = neu.reduce((m, x) => Math.min(m, x.a), Infinity), had = new Set(old.map(x => id(x) + x.b));
-    return { list: tidy(N.concat(old.filter(x => !D.has(day(x.a)) || x.b <= first))), add: N.filter(x => !had.has(id(x) + x.b)).length };
+    const N = tidy(neu).filter(x => !(gone || {})[id(x)]); if (!neu.length) return { list: old, add: 0 }; const D = new Set(neu.map(x => day(x.a))), first = neu.reduce((m, x) => Math.min(m, x.a), Infinity), had = new Set(old.map(x => id(x) + x.b)), same = new Set(N.map(id));
+    const rest = old.filter(x => !x.o && (!D.has(day(x.a)) || x.b <= first)), own = clip(old.filter(x => x.o && !same.has(id(x))), tidy(neu).filter(x => !x.o));
+    return { list: tidy(N.concat(rest, own)), add: N.filter(x => !had.has(id(x) + x.b)).length };
+  }
+  /** Eigene Einträge auf die Zeiten kürzen, zu denen die anderen nichts wissen. Reste unter fünf Minuten entfallen. Beide Listen sind nach Beginn sortiert. */
+  function clip(own, other) {
+    if (!own.length || !other.length) return own; const O = []; other.forEach(x => { const l = O[O.length - 1]; if (l && x.a <= l[1]) l[1] = Math.max(l[1], x.b); else O.push([x.a, x.b]); }); const out = [];
+    own.forEach(x => { let a = x.a, cut = false; for (const [p, q] of O) { if (q <= a) continue; if (p >= x.b) break; cut = true; if (p - a >= 3e5) out.push(part(x, a, p)); a = q; } if (!cut) out.push(x); else if (x.b - a >= 3e5) out.push(part(x, a, x.b)); }); return out;
+  }
+  const part = (x, a, b) => { const o = Object.assign({}, x, { a, b }); if (o.km) o.km = Math.round(o.km * (b - a) / (x.b - x.a)); return o; };
+  // ---- Eigene Aufzeichnung
+  const GAP = 12 * 36e5, STAY = 8 * 6e4, NEAR = 100, meter = (p, q) => L.dist({ lat: p[1], lon: p[2] }, { lat: q[1], lon: q[2] });
+  /** Zeilen „Zeit,Breite,Länge,Genauigkeit“ → Punkte, nach Zeit sortiert, Unbrauchbares entfällt */
+  const points = t => String(t || "").split("\n").map(l => l.split(",").map(Number)).filter(p => p.length === 4 && p.every(isFinite) && p[0] > 0 && Math.abs(p[1]) <= 90 && Math.abs(p[2]) <= 180 && p[3] <= 500).sort((a, b) => a[0] - b[0]).filter((p, i, A) => !i || p[0] > A[i - 1][0]);
+  /** Punkte → Aufenthalte [{ i, j: erster und letzter Punkt, c: Mitte }]. Ein Aufenthalt dauert mindestens acht Minuten in rund 100 Metern Umkreis.
+      Fehlen Messungen (Handy aus, Tiefschlaf) und ist es davor und danach derselbe Ort, war es ein Aufenthalt, solange die Lücke unter zwölf Stunden bleibt. */
+  function stays(P) {
+    const S = []; let i = 0; while (i < P.length) {
+      let w = 0, y = 0, x = 0, c = null, j = i; const add = p => { const g = 1 / Math.max(15, p[3]) ** 2; w += g; y += g * p[1]; x += g * p[2]; c = [0, y / w, x / w]; }, inside = p => meter(c, p) <= NEAR + Math.min(p[3], 200); add(P[i]);
+      for (let k = i + 1; k < P.length; k++) { const p = P[k]; if (p[0] - P[j][0] > GAP) break; if (inside(p)) { if (p[3] <= 150) add(p); j = k; continue; } const n = P[k + 1]; if (p[3] > 100 && n && n[0] - P[j][0] < 40 * 6e4 && inside(n)) continue; break; } // ein einzelner ungenauer Ausreißer beendet nichts
+      const l = S[S.length - 1]; if (P[j][0] - P[i][0] < STAY) { i++; continue; }
+      if (l && meter(l.c, c) <= NEAR && P[i][0] - P[l.j][0] < 6e5) l.j = j; else S.push({ i, j, c }); i = j + 1;
+    } return S;
+  }
+  /** Aufenthalte und Wege aus den Messpunkten in den Bestand. Ab dem ersten Punkt werden eigene Einträge ersetzt, der Rest bleibt.
+      Ein neuer Ort bekommt eine eigene Kennung (@…). Bekannte Orte in der Nähe geben ihre weiter, damit der Name passt.
+      drop: Punkte davor sind fertig ausgewertet und werden nicht mehr gebraucht. */
+  function track(P, list, names, gone, PL) {
+    if (!P.length) return { list, drop: 0, ch: false }; const t0 = P[0][0], S = stays(P), old = list.filter(x => x.o && x.a >= t0), rest = list.filter(x => !(x.o && x.a >= t0)), was = {}, K = {}, N = []; old.forEach(x => { was[id(x)] = x; });
+    rest.forEach(v => { if (!v.m) K[key(v)] = v; }); const km = (i, j) => { let m = 0; for (let k = i; k < j; k++) m += meter(P[k], P[k + 1]); return m; };
+    const spot = (a, c) => { const o = was[a + "v"]; if (o) return o; let best = null; Object.keys(K).forEach(k => { const v = K[k]; if (Math.abs(v.y - c[1]) > .002) return; const m = meter([0, v.y, v.x], c), n = name(v, names, PL) ? 1 : 0; if (m <= (n ? 120 : NEAR) && (!best || n > best.n || n === best.n && m < best.m)) best = { m, n, v, k }; }); return best ? { p: best.k, t: best.v.t, n: best.v.n } : { p: "@" + a.toString(36) }; };
+    const go = (a, b, d) => { if (b - a >= 6e4 && (d >= 50 || b - a >= 3e5)) N.push({ a, b, m: "weg", km: Math.round(d) || undefined, o: 1 }); };
+    S.forEach((s, n) => { const a = P[s.i][0], q = check(s.c[1], s.c[2]); if (!q) return; const l = S[n - 1]; if (l) go(P[l.j][0], a, km(l.j, s.i)); else if (a - t0 >= 3e5) go(t0, a, km(0, s.i));
+      const f = spot(a, s.c), v = { a, b: P[s.j][0], y: q[0], x: q[1], p: f.p, o: 1 }; if (f.t) v.t = f.t; if (f.n) v.n = f.n; K[v.p] = v; N.push(v); });
+    const e = S.length ? S[S.length - 1].j : 0, z = P.length - 1; if (P[z][0] - P[e][0] >= 3e5) go(P[e][0], P[z][0], km(e, z));
+    N.forEach(x => { if (x.km === undefined) delete x.km; }); const X = clip(N.sort((x, y) => x.a - y.a || x.b - y.b), rest.filter(x => !x.o && x.b > t0)).filter(x => !(gone || {})[id(x)]), sig = A => JSON.stringify(A.map(x => pack(x).concat(id(x))));
+    return { list: tidy(rest.concat(X)), drop: S.length ? P[S[S.length - 1].i][0] : 0, ch: sig(X) !== sig(tidy(old)) };
+  }
+  // ---- Form für Abgleich und Sicherung: kurz, der Beginn steht in der Kennung
+  const pack = x => { const A = x.m ? [x.b - x.a, x.m, x.km || 0, x.o || 0] : [x.b - x.a, x.y, x.x, x.p || 0, x.t || 0, x.n || 0, x.o || 0]; while (A.length > (x.m ? 2 : 3) && !A[A.length - 1]) A.pop(); return A; };
+  function unpack(k, A) {
+    const a = parseInt(k, 10), b = a + A[0], mv = /m$/.test(k); if (!Array.isArray(A) || !ok(a, b)) return null; const x = mv ? { a, b, m: String(A[1]) } : { a, b, y: +A[1], x: +A[2] };
+    if (mv) { if (A[2]) x.km = +A[2]; if (A[3]) x.o = 1; } else { if (!check(x.y, x.x)) return null; if (A[3]) x.p = String(A[3]); if (A[4]) x.t = String(A[4]); if (A[5]) x.n = String(A[5]); if (A[6]) x.o = 1; } return x;
+  }
+  /** Bestand als { Block: { Schlüssel: JSON } } für „Meine Geräte“: Einträge je Monat, Namen, Gelöschtes und das aufzeichnende Gerät im Block „x“ */
+  function flat(D) {
+    const B = {}, x = {}; D.list.forEach(e => { const m = new Date(e.a).toISOString(), k = "zeit-" + m.slice(0, 4) + "m" + m.slice(5, 7); (B[k] = B[k] || {})["za/" + id(e)] = JSON.stringify(pack(e)); }); Object.keys(D.names).forEach(k => { x["zn/" + k] = JSON.stringify(D.names[k]); }); Object.keys(D.gone).forEach(k => { x["zg/" + k] = "1"; }); if (D.rec) x.zr = JSON.stringify(D.rec); if (Object.keys(x).length) B["zeit-x"] = x; return B;
+  }
+  /** Änderungen von anderen Geräten: ch { Schlüssel: JSON oder null } → neue Teile des Bestands */
+  function put(D, ch) {
+    const out = { list: D.list, names: Object.assign({}, D.names), gone: Object.assign({}, D.gone), rec: D.rec }, E = {}; let any = false;
+    Object.keys(ch).forEach(k => { const i = k.slice(3), v = ch[k] == null ? null : JSON.parse(ch[k]); if (k === "zr") out.rec = v; else if (k.startsWith("za/")) { E[i] = v && unpack(i, v); any = true; } else { const o = k.startsWith("zn/") ? out.names : out.gone; if (v == null) delete o[i]; else o[i] = v; } });
+    if (any) out.list = tidy(D.list.filter(x => !(id(x) in E)).concat(Object.values(E).filter(Boolean))); return out;
   }
   /** Was in einen Tag fällt, auch Besuche über Mitternacht. from und to sind auf den Tag gekürzt. */
   function ofDay(list, d) { const s = new Date(d + "T00:00").getTime(), e = new Date(L.addDays(d, 1) + "T00:00").getTime(); return list.filter(x => x.a < e && x.b > s).map(x => ({ x, from: Math.max(x.a, s), to: Math.min(x.b, e) })); }
@@ -93,18 +145,65 @@ const ZA = (() => {
     const R = (j && j.elements || []).map(e => { const c = e.center || e, t = e.tags || {}, k = CATK.find(q => t[q] && !NOT.test(t[q])); return { n: t.name, k: k && t[k], y: c.lat, x: c.lon }; }).concat((j && j.features || []).map(f => { const p = f.properties || {}, c = (f.geometry || {}).coordinates || []; return { n: p.name, k: CATK.includes(p.osm_key) && !NOT.test(p.osm_value) && p.osm_value, y: c[1], x: c[0] }; }));
     const S = {}; R.filter(r => r.n && r.k && r.y != null && r.x != null).map(r => ({ n: String(r.n).slice(0, 120), k: KINDN[r.k] || "", m: Math.round(L.dist({ lat: v.y, lon: v.x }, { lat: r.y, lon: r.x })) })).filter(r => r.m <= 250).sort((a, b) => a.m - b.m).forEach(r => { const k = L.fold(r.n) || r.n; if (!S[k]) S[k] = r; else if (!S[k].k) S[k].k = r.k; }); return Object.values(S).slice(0, 6);
   }
-  const api = { area, ask, near, maxZoom, tiles, moveName, moveOf, pos, item, reader, read, merge, ofDay, key, name, spots, id, day }; if (typeof module === "object" && module.exports) module.exports = api; return api;
+  const api = { points, stays, track, clip, pack, unpack, flat, put, area, ask, near, maxZoom, tiles, moveName, moveOf, pos, item, reader, read, merge, ofDay, key, name, spots, id, day }; if (typeof module === "object" && module.exports) module.exports = api; return api;
 })();
 
 if (typeof document !== "undefined") window.ZEIT = (() => {
   const DB = "familie-orte", nf = (x, d) => x.toLocaleString("de-DE", { maximumFractionDigits: d }), km = m => m < 1000 ? m + " m" : nf(m / 1e3, m < 1e5 ? 1 : 0) + " km", full = d => L.dm(d) + d.slice(0, 4), one = (n, a, b) => n === 1 ? a : nf(n, 0) + " " + b, dur = t => { const m = Math.round(t / 6e4); return m < 60 ? m + " Min." : L.hm(m); };
-  /** D: { list, names: { Ort: Name }, gone: { Eintrag: 1 }, meta: { at, n } } */
-  let D = null, loading = null, err = "", view = "", find = ""; const none = () => ({ list: [], names: {}, gone: {}, meta: {} });
+  /** D: { list, names: { Ort: Name }, gone: { Eintrag: 1 }, rec: { g: Gerät, n: Name } zeichnet auf, meta: { at, nomap, tok: Stand von „Meine Geräte“, zu dem dieser Bestand passt } } */
+  let rev = 0, D = null, loading = null, err = "", view = "", find = ""; const none = () => ({ list: [], names: {}, gone: {}, rec: null, meta: {} });
   const db = () => new Promise((yes, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore("o"); r.onsuccess = () => yes(r.result); r.onerror = () => no(r.error); });
   async function tx(mode, f) { const d = await db(); try { return await new Promise((yes, no) => { const t = d.transaction("o", mode); let r; t.oncomplete = () => yes(r); t.onerror = t.onabort = () => no(t.error); f(t.objectStore("o"), x => { r = x; }); }); } finally { d.close(); } }
   const load = () => loading = loading || tx("readonly", (s, done) => { const o = none(); s.openCursor().onsuccess = e => { const c = e.target.result; if (c) { o[c.key] = c.value; c.continue(); } else done(o); }; }).then(o => { D = o; err = ""; }, () => { err = "Die gespeicherten Orte ließen sich nicht lesen."; loading = null; });
-  /** Erst speichern, dann anzeigen: Schlägt das Speichern fehl, bleibt alles beim Alten */
-  async function keep(ch) { if (DEMO) { Object.assign(data(), ch); return true; } try { await tx("readwrite", s => { Object.keys(ch).forEach(k => s.put(ch[k], k)); }); Object.assign(D, ch); return true; } catch (e) { toast("Der Speicher dieses Geräts reicht nicht. Es wurde nichts geändert.", 6000); return false; } }
+  /** Immer nacheinander und immer den neuesten Stand schreiben, sonst könnte ein älterer einen neueren überholen */
+  let chain = Promise.resolve(); const write = K => { const w = chain.then(() => { const o = D; if (!o) throw new Error("Speicher"); return tx("readwrite", s => { K.forEach(k => s.put(o[k], k)); }); }); chain = w.catch(() => { }); return w; };
+  /** Gilt sofort, damit ein Abgleich zur selben Zeit nichts überschreibt. Schlägt das Speichern fehl, kommt das Alte zurück. quietly: ohne Meldung und ohne neuen Abgleich */
+  async function keep(ch, quietly) {
+    if (DEMO) { Object.assign(data(), ch); return true; } const o = D, was = {}; Object.keys(ch).forEach(k => { was[k] = o[k]; }); Object.assign(o, ch); rev++;
+    try { await write(Object.keys(ch)); if (!quietly && window.OWN) OWN.soon(); return true; }
+    catch (e) { Object.keys(ch).forEach(k => { if (o[k] === ch[k]) o[k] = was[k]; }); rev++; if (!quietly) toast("Der Speicher dieses Geräts reicht nicht. Es wurde nichts geändert.", 6000); return false; }
+  }
+
+  // ---------------------------------------------------------------- Für „Meine Geräte“
+  let memo = null; const own = {
+    ready: async () => { if (DEMO) return false; await load(); return !!D; }, rev: () => rev, tok: () => D.meta.tok,
+    flat: () => { if (!memo || memo.r !== rev) memo = { r: rev, B: ZA.flat(D) }; return memo.B; },
+    /** Sofort anwenden, gespeichert wird danach mit store(). Liefert, womit sich das zurücknehmen lässt. */
+    put: ch => { const was = { list: D.list, names: D.names, gone: D.gone, rec: D.rec }; Object.assign(D, ZA.put(D, ch)); rev++; return () => { Object.assign(D, was); rev++; }; },
+    store: async (tok, all1) => { D.meta = Object.assign({}, D.meta, { tok }); try { await write(all1 ? ["list", "names", "gone", "rec", "meta"] : ["meta"]); } catch (e) { D = loading = null; rev++; throw e; } if (all1 && V.sub === "zeitachse" && $("modal").classList.contains("hidden")) quiet(render); }
+  };
+
+  // ---------------------------------------------------------------- Aufzeichnen
+  const can = () => !!NATIVE && !!NATIVE.trackData && !DEMO, state = () => { try { return can() ? JSON.parse(NATIVE.trackState()) : {}; } catch (e) { return {}; } }, devId = () => { const g = HEALTH.data(); if (!g.dev) { g.dev = uid().slice(0, 10); HEALTH.keep(); } return g.dev; };
+  const synced = () => !!window.OWN && OWN.has("zeit");
+  let collecting = null, claim = false;
+  /** Messpunkte des Handys auswerten. Zeichnet inzwischen ein anderes eigenes Gerät auf, hört dieses auf, sonst stünde alles doppelt da. */
+  function collect() {
+    return collecting = collecting || (async () => {
+      if (!can()) return false; await load(); if (!D) return false; const st = state(), on = st.mode && st.mode !== "aus"; let ch = false;
+      const P = ZA.points(NATIVE.trackData()); if (P.length) { const T = ZA.track(P, D.list, D.names, D.gone, places()); if (T.ch) ch = await keep({ list: T.list }); if ((!T.ch || ch) && T.drop > P[0][0]) NATIVE.trackDrop(T.drop); }
+      if (on) { if (D.rec && D.rec.g !== devId() && !claim) { NATIVE.trackSet("aus"); ch = true; } else if (!D.rec || D.rec.g !== devId()) await keep({ rec: { g: devId(), n: HEALTH.devName() } }); claim = false; } return ch;
+    })().catch(() => false).then(x => { collecting = null; return x; });
+  }
+  const tick = () => collect().then(x => { if (x && V.sub === "zeitachse" && $("modal").classList.contains("hidden")) quiet(render); return x; });
+  const MODES = [["aus", "Aus", ""], ["sparsam", "Sparsam", "Etwa alle 5 bis 15 Minuten ein Standort. Kurze Halte können fehlen."], ["genau", "Genau", "Unterwegs etwa jede Minute. Braucht mehr Akku und zeigt dauerhaft eine Benachrichtigung."]];
+  function recHtml() {
+    const r = data().rec, other = r && (!can() || r.g !== devId()) ? r : null, st = state(), m = st.mode || "aus"; if (DEMO) return "";
+    if (!can()) return `<h2>Aufzeichnen</h2><p>${r ? "Deine Orte zeichnet gerade auf: " + esc(r.n) + "." : "Aufzeichnen kann nur die Android-App. Schalte es auf dem Handy ein, das du immer dabeihast."}</p>`;
+    const S1 = other ? {} : HAND(); return `<h2>Aufzeichnen</h2>${other ? `<p>Deine Orte zeichnet gerade ein anderes Gerät auf: ${esc(other.n)}. Schaltest du es hier ein, hört das andere auf.</p>` : "<p>Die App merkt sich selbst, wann du wo warst. Schalte es nur auf dem Gerät ein, das du immer dabeihast.</p>"}
+      <fieldset class="f"><legend class="vh">Aufzeichnung</legend>${MODES.map(x => `<label class="c"><input type="radio" name="zt" value="${x[0]}"${m === x[0] ? " checked" : ""}> <span>${x[1]}${x[2] ? `<small>${x[2]}</small>` : ""}</span></label>`).join("")}</fieldset>
+      ${m === "aus" ? "" : `<p role="status" class="${st.allowed && !st.off ? "mute" : "late"}">${!st.allowed ? "Die App darf den Standort nicht im Hintergrund lesen. Wähle in den App-Einstellungen unter Standort „Immer zulassen“." : st.off ? "Am Handy ist der Standort ausgeschaltet." : st.last ? "Letzte Messung: " + esc(L.wdm(ZA.day(st.last))) + ", " + time(st.last) + " Uhr" : "Die erste Messung läuft."}</p>${st.allowed ? "" : '<div class="row"><button class="btn small" id="zloc">App-Einstellungen</button></div>'}
+      ${S1.battery === false ? '<section class="hint"><h3>Damit nichts fehlt</h3><p>Android schläfert Apps ein, um Akku zu sparen. Dann entstehen Lücken. Erlaube der App, im Hintergrund zu laufen. Bei Xiaomi schaltest du zusätzlich den Autostart ein.</p><div class="row"><button class="btn small main" id="zbat">Hintergrund erlauben</button><button class="btn small" id="zauto">Autostart</button></div></section>' : ""}`}`;
+  }
+  const HAND = () => { try { return JSON.parse(NATIVE.setup()); } catch (e) { return {}; } };
+  function recBind(v) {
+    v.querySelectorAll("[name=zt]").forEach(b => { b.onchange = async () => { delete b.dataset.typed; const m = b.value, r = data().rec; if (m === "aus") { await collect(); NATIVE.trackSet("aus"); if (r && r.g === devId()) await keep({ rec: null }); toast("Die Aufzeichnung ist aus"); } else { claim = true; NATIVE.trackSet(m); } render(); }; });
+    if ($("zloc")) $("zloc").onclick = () => NATIVE.fix("app"); if ($("zbat")) $("zbat").onclick = () => NATIVE.fix("battery"); if ($("zauto")) $("zauto").onclick = () => NATIVE.fix("auto"); if ($("zog")) $("zog").onclick = () => go("mehr", "geraete");
+  }
+  /** Sicherungsdatei: lässt sich mit „Datei einlesen“ zurückholen */
+  const backupText = d => '{"app":"Familien-App","art":"zeitachse","version":1,"tag":"' + today() + '",\n"ortsnamen":[\n' + Object.keys(d.names).map(k => JSON.stringify({ ort: k, name: d.names[k] })).join(",\n") + '],\n"zeitachse":[\n' + d.list.map(x => JSON.stringify({ id: ZA.id(x), v: ZA.pack(x) })).join(",\n") + "]}";
+  /** Für die Sicherung am Computer: { list, names, name: Name eines Besuchs, text } oder null */
+  async function forBackup() { if (DEMO) return null; await load(); return D && D.list.length ? { list: D.list, name: label, text: backupText(D) } : null; }
   let demo = null; const data = () => DEMO ? demo = demo || sample() : D;
   function sample() {
     const t = today(), list = [], at = (d, h) => new Date(d + "T" + h).getTime(); for (let i = 13; i >= 0; i--) { const d = L.addDays(t, -i), work = L.wday(d) < 5, z = work ? { y: 52.522, x: 13.413, t: "w", p: "w" } : { y: 52.5145, x: 13.35, p: "s", n: "Stadtpark" }, b = work ? "14:10" : "12:30";
@@ -117,7 +216,7 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
   const STEPS = `<ol class="steps"><li>Öffne am Handy die Einstellungen, dann „Standort“, „Standortdienste“ und „Zeitachse“. Bei Xiaomi können die Namen etwas abweichen.</li><li>Tippe auf „Zeitachsendaten exportieren“ und speichere die Datei.</li><li>Wähle sie hier aus.</li></ol>`;
   function importSheet() {
     if (DEMO) return toast("Mit Beispieldaten geht das nicht");
-    sheet(`<h2>Google-Zeitachse einlesen</h2>${STEPS}<p>Auch ein älterer Export von takeout.google.com geht, als ZIP-Datei oder einzeln.</p>${NATIVE ? "" : '<p class="late"><b>Du bist gerade im Browser.</b> Die Orte bleiben auf dem Gerät, auf dem du sie einliest. Möchtest du sie auf dem Handy sehen, lies die Datei dort ein.</p>'}<div class="row"><label class="btn main">Datei auswählen<input type="file" id="zf" multiple accept=".json,.zip,application/json,application/zip,application/x-zip-compressed,application/octet-stream"></label></div><p id="zs" role="status"></p><p id="zx" class="late" role="alert"></p><div class="row"><button class="btn" data-x>Schließen</button></div>`, () => {
+    sheet(`<h2>Google-Zeitachse einlesen</h2>${STEPS}<p>Auch ein älterer Export von takeout.google.com geht, als ZIP-Datei oder einzeln, ebenso eine Sicherung der Zeitachse aus dieser App.</p>${NATIVE || synced() ? "" : '<p class="late"><b>Du bist gerade im Browser.</b> Die Orte bleiben auf diesem Gerät, bis du unter „Mehr“, „Meine Geräte“ den Abgleich einschaltest.</p>'}<div class="row"><label class="btn main">Datei auswählen<input type="file" id="zf" multiple accept=".json,.zip,application/json,application/zip,application/x-zip-compressed,application/octet-stream"></label></div><p id="zs" role="status"></p><p id="zx" class="late" role="alert"></p><div class="row"><button class="btn" data-x>Schließen</button></div>`, () => {
       $("zf").onchange = async e => {
         const F = [...e.target.files], mine = $("zs"), live = () => $("zs") === mine; if (!F.length) return; $("zx").textContent = ""; e.target.disabled = true;
         try { await load(); if (!D) throw new Error(err); const R = await readAll(F, t => { if (live()) mine.textContent = t; }); if (live()) preview(R); } catch (x) { if (live()) { mine.textContent = ""; $("zx").textContent = x.message || "Die Datei ließ sich nicht lesen."; $("zf").value = ""; $("zf").disabled = false; } }
@@ -125,18 +224,18 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
     });
   }
   async function readAll(F, say) {
-    const items = [], total = F.reduce((s, f) => s + f.size, 0) || 1; let done = 0, seen = false, cut = false; const on = x => { items.push(x); }, close = r => { const z = r.end(); if (z.seen) { seen = true; if (!z.whole || z.bad) cut = true; } }, tell = () => say("Wird gelesen … " + Math.min(99, Math.floor(done / total * 100)) + " %");
+    const items = [], names = {}, total = F.reduce((s, f) => s + f.size, 0) || 1; let done = 0, seen = false, cut = false; const on = x => { if (x.ort) names[x.ort] = x.name; else items.push(x); }, close = r => { const z = r.end(); if (z.seen) { seen = true; if (!z.whole || z.bad) cut = true; } }, tell = () => say("Wird gelesen … " + Math.min(99, Math.floor(done / total * 100)) + " %");
     for (const f of F) {
       const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
       if (head[0] === 0x50 && head[1] === 0x4b) { const Z = await ZIPR.list(f); if (!Z) throw new Error("Das ZIP-Archiv ist beschädigt."); for (const z of Z.filter(z => /\.json$/i.test(z.n) && !/(^|\/)Records\.json$/i.test(z.n) && /(timeline|zeitachse|location|standort)/i.test(z.n))) { const r = ZA.reader(on); r.push(await ZIPR.text(f, z)); close(r); done += z.size; tell(); } continue; }
       const r = ZA.reader(on), dec = new TextDecoder(), N = 4 << 20; for (let i = 0; i < f.size; i += N) { const B = await f.slice(i, i + N).arrayBuffer(); r.push(dec.decode(B, { stream: true })); done += B.byteLength; tell(); await new Promise(z => setTimeout(z)); } r.push(dec.decode()); close(r);
     }
-    if (!seen) throw new Error("Das ist kein Export der Google-Zeitachse. Erwartet wird die Datei aus „Zeitachsendaten exportieren“."); if (!items.length) throw new Error("In der Datei stehen keine besuchten Orte."); return { items, cut };
+    if (!seen) throw new Error("Das ist weder ein Export der Google-Zeitachse noch eine Sicherung der Zeitachse aus dieser App."); if (!items.length) throw new Error("In der Datei stehen keine besuchten Orte."); return { items, names, cut };
   }
   function preview(R) {
-    const M = ZA.merge(D.list, R.items, D.gone), S = R.items.map(x => x.a).sort((a, b) => a - b), v = R.items.filter(x => !x.m).length;
-    sheet(`<h2>${M.add ? "Das würde eingetragen" : "Nichts Neues gefunden"}</h2><p>Die Datei reicht vom ${full(ZA.day(S[0]))} bis ${full(ZA.day(S[S.length - 1]))} und enthält ${one(v, "einen Besuch", "Besuche")} und ${one(R.items.length - v, "einen Weg", "Wege")}. ${M.add ? one(M.add, "Ein Eintrag ist", "Einträge sind") + " neu." : "Alles davon ist schon da."}</p>${R.cut ? '<p class="late">Die Datei ist unvollständig oder an einer Stelle beschädigt. Was lesbar war, steht oben. Exportiere sie am besten noch einmal.</p>' : ""}${D.list.length && M.add ? '<p class="mute">Für Tage, die in der Datei stehen, gilt die neue Datei. Alle anderen Tage und deine Ortsnamen bleiben.</p>' : ""}<p class="mute">Die Orte bleiben auf diesem Gerät. Bewahre die Datei trotzdem auf, sie ist deine Sicherung.</p><div class="row"><button class="btn" data-x>${M.add ? "Abbrechen" : "Schließen"}</button>${M.add ? '<button class="btn main" id="zo">Eintragen</button>' : ""}</div>`, () => {
-      if ($("zo")) $("zo").onclick = async () => { $("zo").disabled = true; if (!await keep({ list: M.list, meta: Object.assign({}, D.meta, { at: Date.now() }) })) return $("zo") && ($("zo").disabled = false); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); view = ZA.day(S[S.length - 1]); closeSheet(); render(); toast(one(M.add, "Ein Eintrag", "Einträge") + " übernommen", 4000); };
+    const M = ZA.merge(D.list, R.items, D.gone), NN = Object.keys(R.names).filter(k => !D.names[k]), any = M.add || NN.length, S = R.items.map(x => x.a).sort((a, b) => a - b), v = R.items.filter(x => !x.m).length;
+    sheet(`<h2>${any ? "Das würde eingetragen" : "Nichts Neues gefunden"}</h2><p>Die Datei reicht vom ${full(ZA.day(S[0]))} bis ${full(ZA.day(S[S.length - 1]))} und enthält ${one(v, "einen Besuch", "Besuche")} und ${one(R.items.length - v, "einen Weg", "Wege")}. ${M.add ? one(M.add, "Ein Eintrag ist", "Einträge sind") + " neu." : "Alle Einträge sind schon da."}${NN.length ? NN.length === 1 ? " Dazu kommt ein Ortsname." : " Dazu kommen " + nf(NN.length, 0) + " Ortsnamen." : ""}</p>${R.cut ? '<p class="late">Die Datei ist unvollständig oder an einer Stelle beschädigt. Was lesbar war, steht oben. Exportiere sie am besten noch einmal.</p>' : ""}${D.list.length && M.add ? '<p class="mute">Für Tage, die in der Datei stehen, gilt die neue Datei. Alle anderen Tage, deine Ortsnamen und was die App selbst in Lücken aufgezeichnet hat, bleiben.</p>' : ""}<p class="mute">${synced() ? "Die Orte erscheinen danach verschlüsselt auf allen deinen Geräten." : "Die Orte bleiben auf diesem Gerät, bis du „Meine Geräte“ einschaltest."}</p><div class="row"><button class="btn" data-x>${any ? "Abbrechen" : "Schließen"}</button>${any ? '<button class="btn main" id="zo">Eintragen</button>' : ""}</div>`, () => {
+      if ($("zo")) $("zo").onclick = async () => { $("zo").disabled = true; const M1 = ZA.merge(D.list, R.items, D.gone); if (!await keep({ list: M1.list, names: Object.assign({}, R.names, D.names), meta: Object.assign({}, D.meta, { at: Date.now() }) })) return $("zo") && ($("zo").disabled = false); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); view = ZA.day(S[S.length - 1]); closeSheet(); render(); toast(M.add ? one(M.add, "Ein Eintrag", "Einträge") + " übernommen" : "Ortsnamen übernommen", 4000); };
     });
   }
 
@@ -145,7 +244,7 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
   const mapOn = () => !data().meta.nomap, coord = v => v.y.toFixed(5) + ", " + v.x.toFixed(5), MAPS = { bkg: "https://www.bkg.bund.de", liz: "https://www.govdata.de/dl-de/by-2-0", src: "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/Datenquellen_TopPlusOpen.html" };
   const mapHtml = () => `${mapOn() ? `<div class="zmap" id="zk" role="img" aria-label="Karte der Umgebung"></div><p class="zatt">© <button type="button" class="link" data-ml="bkg">BKG</button> (${new Date().getFullYear()}) <button type="button" class="link" data-ml="liz">dl-de/by-2-0</button>, <button type="button" class="link" data-ml="src">Datenquellen</button></p>` : ""}<p class="mute" id="zc"></p><div class="row"><button type="button" class="btn" id="zm">In Google Maps ansehen</button></div>`;
   function mapBind(v) {
-    $("zc").textContent = "Koordinaten: " + coord(v); $("zm").onclick = () => openUrl("https://www.google.com/maps/search/?api=1&query=" + v.y + "," + v.x + (v.p && !DEMO ? "&query_place_id=" + encodeURIComponent(v.p) : ""));
+    $("zc").textContent = "Koordinaten: " + coord(v); $("zm").onclick = () => openUrl("https://www.google.com/maps/search/?api=1&query=" + v.y + "," + v.x + (v.p && !DEMO && !/^@|,/.test(v.p) ? "&query_place_id=" + encodeURIComponent(v.p) : ""));
     $("sheet").querySelectorAll("[data-ml]").forEach(b => { b.onclick = () => openUrl(MAPS[b.dataset.ml]); }); const k = $("zk"); if (!k) return; const top = ZA.maxZoom(v); let z = Math.min(16, top);
     const draw = () => {
       const T = ZA.tiles(v, z, k.clientWidth || 340, k.clientHeight || 220); let left = T.length, good = 0; k.innerHTML = `<i class="zpin"></i><span class="zmsg" role="status"></span><div class="zz"><button type="button" aria-label="Näher heran"${z >= top ? " disabled" : ""}>+</button><button type="button" aria-label="Weiter weg"${z <= 5 ? " disabled" : ""}>−</button></div>`;
@@ -176,16 +275,16 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
   // ---------------------------------------------------------------- Seite
   const title = v => esc(label(v) || "Ort ohne Namen"), span = o => time(o.from) + " bis " + (ZA.day(o.to) !== ZA.day(o.from) ? "24:00" : time(o.to));
   const row = o => { const x = o.x, i = esc(ZA.id(x)); return x.m ? `<li><span class="body mute">${esc(ZA.moveName(x.m))}<small>${span(o)}${x.km ? ", " + km(x.km) : ""}</small></span><span class="mute">${dur(o.to - o.from)}</span></li>` : `<li><button class="body" data-zv="${i}">${title(x)}<small>${span(o)}${label(x) ? "" : ". Tippen für Karte und Namen"}</small></button><b class="amt">${dur(o.to - o.from)}</b></li>`; };
-  PAGES.zeitachse = { t: "Zeitachse", s: () => { const d = data(); return d && d.list.length ? "Besuchte Orte bis " + full(ZA.day(d.list[d.list.length - 1].a)) : "Besuchte Orte aus Google Maps ansehen"; }, r: v => {
+  PAGES.zeitachse = { t: "Zeitachse", s: () => { const d = data(); return d && d.list.length ? "Besuchte Orte bis " + full(ZA.day(d.list[d.list.length - 1].a)) : "Wann du wo warst"; }, r: v => {
     const d = data(); if (!d) { v.innerHTML = err ? `<p class="late">${esc(err)}</p>` : '<p role="status">Wird geladen …</p>'; if (!err) load().then(() => { if (V.sub === "zeitachse") render(); }); return; }
-    const priv = '<p class="mute">Die Orte liegen nur auf diesem Gerät. Andere in der Familie sehen sie nicht, und sie gehen nicht in die Google-Tabelle, nicht an Claude und nicht in die Sicherung. Wer dein entsperrtes Handy in der Hand hat, kann sie hier ansehen.</p>', maps = `<label class="c"><input type="checkbox" id="zg"${mapOn() ? " checked" : ""}> <span>Karte und Namensvorschläge laden<small>Nur für den Ort, den du öffnest. Die Karte kommt vom Bundesamt für Kartographie und Geodäsie, die Vorschläge kommen von OpenStreetMap-Diensten (Overpass, ersatzweise Photon). Sie erfahren die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit.</small></span></label>`;
-    if (!d.list.length) { v.innerHTML = `<p>Hier siehst du für jeden Tag, wo du warst. Die App liest dafür den Export deiner Google-Zeitachse. Selbst abholen kann sie ihn nicht, das erlaubt Google nicht.</p>${STEPS}<button class="btn main wide" id="zi">Datei einlesen</button>${priv}`; $("zi").onclick = importSheet; return; }
+    const priv = `<p class="mute">${DEMO ? "" : synced() ? "Die Orte gleicht die App über „Meine Geräte“ mit deinen anderen Geräten ab, auch bei ausgeschaltetem PC. " : ""}Andere in der Familie sehen sie nicht, und an Claude gehen sie nicht. ${synced() ? "In der Google-Tabelle stehen nur unlesbare Zeichen. " : ""}Wer dein entsperrtes Gerät in der Hand hat, kann sie hier ansehen.</p>${DEMO || synced() ? "" : '<section class="hint"><h3>Nur auf diesem Gerät</h3><p>Damit du die Orte auf allen deinen Geräten siehst und sie bei einem Verlust nicht weg sind, schalte „Meine Geräte“ ein und lass dort „Zeitachse“ angehakt.</p><div class="row"><button class="btn small main" id="zog">Meine Geräte</button></div></section>'}`, maps = `<label class="c"><input type="checkbox" id="zg"${mapOn() ? " checked" : ""}> <span>Karte und Namensvorschläge laden<small>Nur für den Ort, den du öffnest. Die Karte kommt vom Bundesamt für Kartographie und Geodäsie, die Vorschläge kommen von OpenStreetMap-Diensten (Overpass, ersatzweise Photon). Sie erfahren die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit.</small></span></label>`;
+    if (!d.list.length) { v.innerHTML = `<p>Hier siehst du für jeden Tag, wo du warst. ${can() ? "Die App kann das ab jetzt selbst aufzeichnen. Frühere Tage liest du aus deiner Google-Zeitachse ein." : ""}</p>${recHtml()}<h2>Frühere Tage aus Google Maps</h2><p>Selbst abholen kann die App sie nicht, das erlaubt Google nicht.</p>${STEPS}<button class="btn wide" id="zi">Datei einlesen</button>${priv}`; $("zi").onclick = importSheet; recBind(v); return; }
     const lo = ZA.day(d.list[0].a), hi = ZA.day(d.list.reduce((m, x) => Math.max(m, x.b - 1), 0)); if (!view || view < lo || view > hi) view = view && view < lo ? lo : hi; const X = ZA.ofDay(d.list, view), W = X.filter(o => o.x.m && o.x.km), old = L.diff(hi, today());
     v.innerHTML = `<div class="mnav"><button id="zl" aria-label="Vorheriger Tag"${view <= lo ? " disabled" : ""}>‹</button><b>${esc(L.wdm(view))}<small>${view.slice(0, 4)}</small></b><button id="zr" aria-label="Nächster Tag"${view >= hi ? " disabled" : ""}>›</button></div>
-      ${X.length ? `<ul class="list">${X.map(row).join("")}</ul>${W.length ? `<p class="mute">Unterwegs: ${km(W.reduce((s, o) => s + o.x.km, 0))}</p>` : ""}` : '<p class="empty">Für diesen Tag hat Google nichts aufgezeichnet.</p>'}
+      ${X.length ? `<ul class="list">${X.map(row).join("")}</ul>${W.length ? `<p class="mute">Unterwegs: ${km(W.reduce((s, o) => s + o.x.km, 0))}</p>` : ""}` : '<p class="empty">Für diesen Tag ist nichts aufgezeichnet.</p>'}
       <label class="f">Zu einem Tag springen<input type="date" id="zd" min="${lo}" max="${hi}" value="${view}"></label>
-      <h2>Orte</h2><div id="zu"></div><label class="f">Ort suchen<input type="search" id="zq" autocomplete="off" value="${esc(find)}" placeholder="z. B. Zahnarzt"></label><div id="zp"></div>
-      <h2>Neue Tage nachladen</h2><p>${old > 0 ? "Die Orte reichen bis " + full(hi) + ". " : ""}Für neuere Tage exportierst du die Zeitachse am Handy noch einmal und liest die Datei hier ein.</p><div class="row"><button class="btn" id="zi">Datei einlesen</button><button class="btn bad" id="zw">Alles löschen</button></div>${maps}${priv}`; $("zg").onchange = e => { const on = e.target.checked; delete e.target.dataset.typed; keep({ meta: Object.assign({}, d.meta, { nomap: on ? 0 : 1 }) }).then(render); };
+      ${recHtml()}<h2>Orte</h2><div id="zu"></div><label class="f">Ort suchen<input type="search" id="zq" autocomplete="off" value="${esc(find)}" placeholder="z. B. Zahnarzt"></label><div id="zp"></div>
+      <h2>Datei einlesen oder speichern</h2><p>${old > 0 ? "Die Orte reichen bis " + full(hi) + ". " : ""}Fehlen Tage, exportierst du die Google-Zeitachse am Handy noch einmal und liest die Datei hier ein.</p><div class="row"><button class="btn" id="zi">Datei einlesen</button><button class="btn" id="zsv">Sicherung speichern</button><button class="btn bad" id="zw">Alles löschen</button></div>${maps}${priv}`; recBind(v); $("zsv").onclick = () => DEMO ? toast("Mit Beispieldaten geht das nicht") : saveFile("Zeitachse_" + today() + ".json", backupText(d)); $("zg").onchange = e => { const on = e.target.checked; delete e.target.dataset.typed; keep({ meta: Object.assign({}, d.meta, { nomap: on ? 0 : 1 }) }).then(render); };
     const to = k => { view = k; render(); }; $("zl").onclick = () => to(L.addDays(view, -1)); $("zr").onclick = () => to(L.addDays(view, 1)); $("zd").onchange = e => { if (L.isDay(e.target.value)) { delete e.target.dataset.typed; to(e.target.value < lo ? lo : e.target.value > hi ? hi : e.target.value); } }; $("zi").onclick = importSheet; $("zw").onclick = wipe;
     v.querySelectorAll("[data-zv]").forEach(b => { b.onclick = () => show(d.list.find(x => ZA.id(x) === b.dataset.zv)); });
     const A = ZA.spots(d.list, d.names, P()), draw = () => { const q = L.fold(find.trim()), M = (q ? A.filter(o => o.n && L.fold(o.n).includes(q)) : A).slice(0, 12); $("zp").innerHTML = M.length ? `<ul class="list">${M.map(o => `<li><button class="body" data-zg="${esc(o.g)}">${esc(o.n || "Ort ohne Namen")}<small>${one(o.c, "ein Besuch", "Besuche")}, zuletzt ${full(ZA.day(o.v.a))}</small></button></li>`).join("")}</ul>` : '<p class="empty">Keinen Ort mit diesem Namen gefunden. Google liefert die Namen nicht mit, gesucht wird in den Namen, die du vergeben hast.</p>'; $("zp").querySelectorAll("[data-zg]").forEach(b => { b.onclick = () => spot(A.find(o => o.g === b.dataset.zg)); }); };
@@ -205,7 +304,7 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
     if (!x) return; const n = data().names[ZA.key(x)] || "", auto = ZA.name(x, {}, P());
     form(label(x) || "Welcher Ort ist das?", `<p>${esc(L.wdm(ZA.day(x.a)))}${ZA.day(x.a).slice(0, 4)}, ${time(x.a)} bis ${ZA.day(x.b) === ZA.day(x.a) ? "" : esc(L.wdm(ZA.day(x.b))) + ", "}${time(x.b)}</p>${mapHtml()}<label class="f">Name<input type="text" name="n" maxlength="120" autocomplete="off" value="${esc(n)}" placeholder="${esc(auto || "z. B. Zahnarzt, Oma, Baumarkt")}"><small>Gilt für alle Besuche an diesem Ort.</small></label>${label(x) ? "" : hintHtml}`,
       f => { const N = Object.assign({}, data().names), t = f.n.trim(); if (t) N[ZA.key(x)] = t; else delete N[ZA.key(x)]; keep({ names: N }).then(render); },
-      async () => { if (!confirm("Diesen Besuch löschen? In Google Maps bleibt er stehen.")) return; await keep({ list: data().list.filter(y => y !== x), gone: Object.assign({}, data().gone, { [ZA.id(x)]: 1 }) }); render(); });
+      async () => { if (!confirm("Diesen Besuch löschen? " + (synced() ? "Er verschwindet auf allen deinen Geräten. " : "") + "In Google Maps bleibt er stehen.")) return; await keep({ list: data().list.filter(y => ZA.id(y) !== ZA.id(x)), gone: Object.assign({}, data().gone, { [ZA.id(x)]: 1 }) }); render(); });
     mapBind(x); hintBind(x);
   }
   /** Alle Besuche an einem Ort, die neuesten zuerst */
@@ -213,6 +312,6 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
     if (!o) return; const N = {}, L1 = data().list.filter(v => { if (v.m) return false; const k = ZA.key(v), n = N[k] === undefined ? N[k] = label(v) : N[k]; return (n ? "n" + L.fold(n) : "k" + k) === o.g; }).reverse();
     sheet(`<h2>${esc(o.n || "Ort ohne Namen")}</h2><p>${one(o.c, "Ein Besuch", "Besuche")}, zusammen ${dur(o.ms)}</p>${mapHtml()}<ul class="list">${L1.slice(0, 50).map(v => `<li><button class="body" data-zt="${ZA.day(v.a)}">${esc(L.wdm(ZA.day(v.a)))}${ZA.day(v.a).slice(0, 4)}<small>ab ${time(v.a)}, ${dur(v.b - v.a)}</small></button></li>`).join("")}</ul>${L1.length > 50 ? '<p class="mute">Gezeigt werden die letzten 50.</p>' : ""}<div class="row"><button class="btn" id="zn">${o.n ? "Umbenennen" : "Benennen"}</button><button class="btn main" data-x>Schließen</button></div>`, s => { mapBind(o.v); s.querySelectorAll("[data-zt]").forEach(b => { b.onclick = () => { view = b.dataset.zt; closeSheet(); render(); scrollTo(0, 0); }; }); $("zn").onclick = () => show(o.v); });
   }
-  async function wipe() { if (!confirm("Alle Orte und Ortsnamen von diesem Gerät löschen? Deine Zeitachse in Google Maps bleibt.")) return; if (await keep(none())) { view = find = ""; render(); toast("Gelöscht"); } }
-  return { load };
+  async function wipe() { if (!confirm("Alle Orte und Ortsnamen löschen" + (synced() ? ", auf allen deinen Geräten" : "") + "? Deine Zeitachse in Google Maps bleibt." + (state().mode && state().mode !== "aus" ? " Die Aufzeichnung läuft weiter." : ""))) return; if (can()) NATIVE.trackDrop(Date.now()); if (await keep({ list: [], names: {}, gone: {} })) { view = find = ""; render(); toast("Gelöscht"); } }
+  return { load, own, tick, collect, forBackup };
 })();
