@@ -811,3 +811,7 @@ test("Zeitachse: Namensvorschläge aus der Umgebung", () => {
   const O = ZA.near({ elements: [{ type: "way", center: { lat: 52.4562, lon: 13.321 }, tags: { name: "Praxis Muster", amenity: "doctors" } }, { type: "node", lat: 52.4562, lon: 13.3212, tags: { name: "Rathaus Steglitz", public_transport: "station" } }, { type: "node", lat: 52.456, lon: 13.321, tags: { name: "Rathaus Steglitz", railway: "subway_entrance" } }, { type: "node", lat: 52.456, lon: 13.321, tags: { name: "Bank", amenity: "bench" } }] }, v); A.deepEqual(O.map(s => s.n), ["Rathaus Steglitz", "Praxis Muster"]); A.deepEqual(ZA.near({}, v), []);
   A.equal(ZA.ask(v), ZA.ask({ y: 52.4562, x: 13.3212 })); A.doesNotMatch(ZA.ask(v), /45604|32101/); const [s, w, n, e] = ZA.area(v).box.split(",").map(Number); A.ok(L.dist({ lat: v.y, lon: v.x }, { lat: s, lon: v.x }) >= 200 && L.dist({ lat: v.y, lon: v.x }, { lat: v.y, lon: w }) >= 200 && n > v.y && e > v.x);
 });
+test("Tätigkeits-Tags: Räume zählen getrennt von den Tätigkeiten", () => {
+  const W = require("../taetig.js"), C = [{ id: "r1", wt: 1, n: "2/04", g: "raeume", h: 25 }], I = W.index(W.tags(C), C), S = W.sums(I, [{ job: "IT, 2/04", m: 60 }, { job: "Korrekturen, Lehrerzimmer, 2/04", m: 30 }, { job: "Computerraum", m: 10 }], w => w.m);
+  A.deepEqual(S.G.map(g => [g.t.n, g.min]), [["IT", 60], ["Unterricht", 30]]); A.deepEqual(S.R.map(x => [x.t.n, x.min]), [["2/04", 90], ["Lehrerzimmer", 30], ["Computerraum", 10]]); A.equal(S.multi, false); A.equal(S.none, 10);
+});

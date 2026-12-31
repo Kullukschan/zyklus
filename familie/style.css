@@ -328,3 +328,4 @@ summary small { font-weight: 400; color: var(--mute); margin-left: 10px; }
 .zpin { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #c8102e; border: 3px solid #fff; box-shadow: 0 0 0 2px #0008; box-sizing: border-box; z-index: 1; }
 .zmsg { position: absolute; left: 16px; right: 64px; top: 16px; } .zz { position: absolute; right: 8px; top: 8px; display: grid; gap: 8px; z-index: 1; } .zz button { width: 48px; height: 48px; border-radius: 12px; border: 1px solid #0003; background: #fff; color: #14201e; font-size: 26px; line-height: 1; } .zz button:disabled { opacity: .5; }
 .zatt { font-size: 13px; color: var(--mute); margin: 4px 0 0; } .zatt .link { font-size: inherit; padding: 4px 0; }
+.jt.rm { background: none; color: var(--ink); border: 1.5px solid var(--c); padding: 1px 8px; } .jt.rm .jd { width: 10px; height: 10px; margin-right: 5px; } .jrh { margin: 16px 0 2px; }
