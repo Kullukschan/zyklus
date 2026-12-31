@@ -221,6 +221,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String nights() { return Nights.list(MainActivity.this, SleepService.running).toString(); }
         @JavascriptInterface public String night(String id) { return Nights.epochs(Nights.dir(MainActivity.this, id)).toString(); }
         @JavascriptInterface public void deleteNight(String id) { if (!id.equals(SleepService.running)) Nights.delete(Nights.dir(MainActivity.this, id)); }
+        /** Album für die Sicherung über OneDrive, siehe Album.java. Vor Android 10 liefert albumCan false. */
+        @JavascriptInterface public boolean albumCan() { return Album.can(); }
+        @JavascriptInterface public String albumList() { return Album.list(MainActivity.this); }
+        @JavascriptInterface public boolean albumDelete(String name) { return Album.delete(MainActivity.this, name); }
+        @JavascriptInterface public boolean albumClip(String name, String id, String f) { File d = Nights.dir(MainActivity.this, id); return d != null && f != null && f.matches("\\d+\\.wav") && Album.clip(MainActivity.this, name, new File(d, f)); }
+        @JavascriptInterface public boolean albumData(String name, String b64) { try { return Album.data(MainActivity.this, name, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (Exception e) { return false; } }
         @JavascriptInterface public void deleteClip(String id, String f) { Nights.deleteClip(Nights.dir(MainActivity.this, id), f); }
         /** Fertiges PDF drucken; über den Druckdialog lässt es sich auch als Datei speichern. Maße in Millimetern. */
         @JavascriptInterface public void print(String pdf, String name, double w, double h) { byte[] b; try { b = android.util.Base64.decode(pdf, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return; } runOnUiThread(() -> { if (!Printer.print(MainActivity.this, b, name, w, h)) msg("file", "Drucken ist auf diesem Handy nicht möglich."); }); }
