@@ -42,6 +42,10 @@ public class SyncJob extends JobService {
         @JavascriptInterface public void remind(String list) { Reminders.set(SyncJob.this, list, false); }
         @JavascriptInterface public String nights() { return Nights.list(SyncJob.this, SleepService.running).toString(); }
         @JavascriptInterface public String night(String id) { return Nights.epochs(Nights.dir(SyncJob.this, id)).toString(); }
+        @JavascriptInterface public String trackState() { return Track.state(SyncJob.this); }
+        @JavascriptInterface public String trackData() { return Track.data(SyncJob.this); }
+        @JavascriptInterface public void trackDrop(double before) { Track.drop(SyncJob.this, (long) before); }
+        @JavascriptInterface public void trackSet(String mode) { if ("aus".equals(mode)) Track.off(getApplicationContext()); } // einschalten geht nur bei geöffneter App
         @JavascriptInterface public String watchState() { return Watch.state(SyncJob.this); }
         @JavascriptInterface public String watchData() { return Watch.data(SyncJob.this); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(SyncJob.this, Steps.AR) || Steps.has(SyncJob.this, Steps.HC)) Steps.read(SyncJob.this, Math.min(30, days), o -> h.post(() -> { if (web != null) web.evaluateJavascript("window.__onNative&&window.__onNative(\"steps\"," + o + ")", null); })); }

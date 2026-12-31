@@ -222,7 +222,7 @@ window.HEALTH = (function () {
     if (what === "steps" && d) { if (d.src) G.stepSrc = d.src; if (!G.dev) G.dev = uid().slice(0, 10); const x = new Date(); OWNM.count(G, d, devName(), today(), x.getHours() * 60 + x.getMinutes()); keep(); later(); if (gotSteps) gotSteps(); if (d.msg) toast(d.msg, 5000); quiet(render); }
     if (what === "hc") { SPORT.hc(d || {}); return; }
     if (what === "clips") { BACKUP.clipsDone(d); return; }
-    if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); quiet(render); }
+    if (what === "geo" || what === "file") { if (d && d.msg) toast(d.msg, 6000); if (what === "geo") ZEIT.tick(); quiet(render); }
     if (what === "plant") PFLANZEN.native(d || {});
     if (what === "scan" || what === "lookup") SCAN.native(what, d || {});
     if (what === "sleep") { if (d && d.msg) toast(d.msg, 5000); quiet(render); }
@@ -245,5 +245,5 @@ window.HEALTH = (function () {
   function moved(old) { if (DEMO) return; Object.keys(G.pub || {}).forEach(k => { const id = "share-" + k + "-" + old; if (S.items[id]) del(id); }); G.pub = {}; const X = mySave(); if (X.length) putMany(X.map(s => ({ id: s.id, del: true }))); G.psv = {}; keep(); later(); }
   /** Nacht samt allem, was dazu eingetragen ist, löschen */
   function dropNight(id) { if (NATIVE && !DEMO) NATIVE.deleteNight(id); delete G.stats[id]; if (G.nt) delete G.nt[id]; Object.keys(G.clips || {}).forEach(k => { if (k.startsWith(id + "/")) delete G.clips[k]; }); if (demoN) demoN = demoN.filter(n => n.id !== id); listed = listed.filter(n => n.id !== id); keep(); later(); }
-  return { PARTS, forBackup, releases, dropRelease, hasOwn, publishSave, moved, hard, nights, addSleep, todayCard, nightHtml, dropNight, bg, data: () => G, keep, later, listed: () => listed, read: readNights, bindToday: v => { v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }); v.querySelectorAll("[data-day]").forEach(b => { b.onclick = () => NACHT.day(new Date().getHours() < 12 ? L.addDays(today(), -1) : today()); }); NACHT.bindAsk(v); }, resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
+  return { devName, PARTS, forBackup, releases, dropRelease, hasOwn, publishSave, moved, hard, nights, addSleep, todayCard, nightHtml, dropNight, bg, data: () => G, keep, later, listed: () => listed, read: readNights, bindToday: v => { v.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => go("mehr", b.dataset.go); }); v.querySelectorAll("[data-day]").forEach(b => { b.onclick = () => NACHT.day(new Date().getHours() < 12 ? L.addDays(today(), -1) : today()); }); NACHT.bindAsk(v); }, resume, demo, leaveDemo: () => { demoN = null; G = JSON.parse(JSON.stringify(EMPTYH)); try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) G = Object.assign(G, x); } catch (e) { /* leer */ } } };
 })();
