@@ -209,9 +209,9 @@ const REZ = (() => {
       const nx = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || 0, small = l => l.h < B * 0.94; let z = null;
       S1.slice(S1.head ? 1 : 0).forEach(l => {
         const N = l.it.filter(t => t.x >= nx - 2), Q = l.it.filter(t => t.x < nx - 2), name = N.map(t => t.s.trim()).join(" "), q = Q.map(t => t.s.trim()).join(" ");
-        if (z && (small(l) || z.open)) { if (small(l)) z.note = glue(z.note, l.s); else { if (q) z.a = glue(z.a, q); if (name) z.n = glue(z.n, name); } z.open = false; if (!small(l) && N.length && N[N.length - 1].eol) z.open = true; return; }
+        if (z && (small(l) || z.open && z.y - l.y < B * 1.62)) { z.y = l.y; if (small(l)) z.note = glue(z.note, l.s); else { if (q) z.a = glue(z.a, q); if (name) z.n = glue(z.n, name); } z.open = false; if (!small(l) && N.length && N[N.length - 1].eol) z.open = true; return; }
         if (!N.length && z) { z.a = glue(z.a, q); return; }
-        if (N.length) { z = { a: q, n: name, note: "", grp: st.grp, open: N[N.length - 1].eol }; st.ing.push(z); }
+        if (N.length) { z = { a: q, n: name, note: "", grp: st.grp, open: N[N.length - 1].eol, y: l.y }; st.ing.push(z); }
       });
     });
   }

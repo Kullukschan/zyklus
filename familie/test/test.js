@@ -831,3 +831,8 @@ test("Rezepte: „außer“, erste N Zutaten und gleiche Zutat in zwei Gruppen",
   A.deepEqual(q("300 g Mehl\n2 Eier\n100 ml Milch", "Die ersten zwei Zutaten mischen.\nAlles außer Milch wiegen."), [["300 g Mehl", "2 Eier"], []]);
   A.deepEqual(q("Für den Teig:\n70 g Zucker\n300 g Mehl\nFür die Füllung:\n130 g Zucker\n2 TL Zimt", "Mehl und Zucker mischen.\nZucker und Zimt über den Teig streuen."), [["300 g Mehl", "70 g Zucker"], ["130 g Zucker", "2 TL Zimt"]]);
 });
+test("Rezepte aus PDF: Zeilenende-Marke verklebt keine Zutaten, umbrochene Namen bleiben zusammen", () => {
+  const R = require("../rezepte.js"), t = (s, x, y, h, eol) => ({ s, x, y, w: s.length * h * 0.5, h, eol: !!eol });
+  const r = R.fromPdf([[t("Prüfkuchen", 258, 760, 21), t("Zutaten", 34, 600, 16), t("Zubereitung", 258, 600, 16), t("Für 4 Portionen", 34, 580, 11.9), t("200 g", 42, 525, 11.9), t("Mehl", 90, 525, 11.9, 1), t("3", 42, 505, 11.9), t("Eier", 90, 505, 11.9, 1), t("50 g", 42, 485, 11.9), t("Zucker, sehr", 90, 485, 11.9, 1), t("feiner", 90, 471, 11.9), t("1", 265, 540, 10), t("Alles verrühren.", 286, 540, 11.9)]]);
+  A.deepEqual(r.ing.map(z => [z.q, z.u, z.n]), [[200, "g", "Mehl"], [3, "", "Eier"], [50, "g", "Zucker, sehr feiner"]]);
+});
