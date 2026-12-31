@@ -49,6 +49,12 @@ public class SyncJob extends JobService {
         @JavascriptInterface public String watchState() { return Watch.state(SyncJob.this); }
         @JavascriptInterface public String watchData() { return Watch.data(SyncJob.this); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(SyncJob.this, Steps.AR) || Steps.has(SyncJob.this, Steps.HC)) Steps.read(SyncJob.this, Math.min(30, days), o -> h.post(() -> { if (web != null) web.evaluateJavascript("window.__onNative&&window.__onNative(\"steps\"," + o + ")", null); })); }
+        /** Album für die Sicherung über OneDrive, siehe Album.java. Vor Android 10 liefert albumCan false. */
+        @JavascriptInterface public boolean albumCan() { return Album.can(); }
+        @JavascriptInterface public String albumList() { return Album.list(SyncJob.this); }
+        @JavascriptInterface public boolean albumDelete(String name) { return Album.delete(SyncJob.this, name); }
+        @JavascriptInterface public boolean albumClip(String name, String id, String f) { java.io.File d = Nights.dir(SyncJob.this, id); return d != null && f != null && f.matches("\\d+\\.wav") && Album.clip(SyncJob.this, name, new java.io.File(d, f)); }
+        @JavascriptInterface public boolean albumData(String name, String b64) { try { return Album.data(SyncJob.this, name, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (Exception e) { return false; } }
         @JavascriptInterface public void bgDone() { h.post(SyncJob.this::end); }
     }
 }

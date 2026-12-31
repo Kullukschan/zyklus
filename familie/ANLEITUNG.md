@@ -129,7 +129,13 @@ Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst und wie lang
 
 **Von selbst geht das nicht:** Google bietet anderen Apps keinen Zugang zur Zeitachse. Für neue Tage exportierst du noch einmal und liest die Datei ein. Tage aus der neuen Datei ersetzen die alten, alle anderen bleiben. Was die App selbst aufgezeichnet hat, bleibt überall stehen, wo die Datei eine Lücke hat.
 
-**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Tippe auf einen Ort, dann siehst du einen Kartenausschnitt, die Koordinaten, Namensvorschläge aus der Umgebung und das Feld für den Namen. Ein Vorschlag gilt erst, wenn du ihn antippst und speicherst. Mit **Der Reihe nach benennen** gehst du alle Orte ohne Namen durch, die häufigsten zuerst. Der Name gilt für alle Besuche dort, und du kannst danach suchen.
+**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Tippe auf einen Ort, dann siehst du einen Kartenausschnitt, die Koordinaten, Namensvorschläge aus der Umgebung und das Feld für den Namen. Ein Vorschlag gilt erst, wenn du ihn antippst und speicherst. Mit **der Reihe nach benennen** gehst du alle Orte ohne Namen durch, die gerade ausgewählt sind. Der Name gilt für alle Besuche dort, und du kannst danach suchen.
+
+**Orte filtern:** Unter **Orte** wählst du, was die Liste zeigt, zum Beispiel alle Orte ohne Namen in Berlin mit weniger als 10 Minuten Aufenthalt. Das geht für Orte mit und ohne Namen:
+
+- **Gegend:** Berlin nach Bezirken, sonst nach Städten mit einem Umkreis von 5 bis 50 Kilometern, je nach Größe. Kleine Orte rund um Berlin stehen zusammen unter „Berliner Umland“.
+- **Längster Aufenthalt:** unter 10 Minuten, 10 bis 40 Minuten, 40 Minuten bis 2 Stunden, über 2 Stunden. Warst du mehrmals an einem Ort, zählt der längste Besuch.
+- Die Zuordnung rechnet dein Gerät selbst. Dafür verlässt keine Koordinate das Gerät.
 
 **Was dabei übertragen wird:** Die Karte kommt vom Bundesamt für Kartographie und Geodäsie (BKG). Die Vorschläge kommen aus OpenStreetMap, über die Dienste Overpass oder ersatzweise Photon. Beides lädt die App nur für den Ort, den du gerade öffnest. Die Dienste erfahren dabei die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit. Unter **Karte und Namensvorschläge laden** schaltest du das ab. Google verrät den genauen Namen zu einer Orts-ID nur über einen Zugang mit eigenem Schlüssel, deshalb können Vorschläge fehlen oder danebenliegen. **In Google Maps ansehen** schickt Koordinaten und Kennung des Orts an Google.
 
@@ -523,6 +529,28 @@ Die App legt Unterordner an, zum Beispiel Geld, Steuer, Arbeit, Auto, Inventar, 
 
 Gesichert wird, wenn du auf **Jetzt sichern** tippst, und danach einmal am Tag von selbst, sobald du die App am Computer öffnest und der Browser den Ordner dauerhaft freigegeben hat. Die Dateien werden dabei neu geschrieben, eigene Notizen gehören deshalb in andere Dateien. Fremde Dateien ändert die App nicht, und sie löscht nichts.
 
+### Vom Handy über das Fotoalbum
+
+So kommt alles vom Handy oder Tablet nach OneDrive, auch Tonaufnahmen und Fotos von Kassenbons, ohne dass der PC dabei an sein muss. Die OneDrive-App lädt von selbst nur Bilder hoch. Deshalb legt die Familien-App ihre Dateien mit Bild-Endung in ein eigenes Album. Das braucht Android 10 oder neuer.
+
+| Name beginnt mit | Inhalt | Ziel im Sicherungsordner |
+|---|---|---|
+| `TON_` | Tonaufnahme | `Schlaf - <Name>\Aufnahmen`, wieder als `.wav` |
+| `BON_` | Foto vom Kassenbon | `Kassenbons` |
+| `DAT_` | alle übrigen Bereiche in einem Paket, von Geld bis Zeitachse, höchstens einmal am Tag und nur, wenn sich etwas geändert hat | dieselben Unterordner wie oben |
+
+**Einmal am Handy und am Tablet:** **Mehr**, **Sicherung**, **Einschalten**. Danach in der OneDrive-App auf das Kontosymbol, **Einstellungen**, **Kamerasicherung**, **Sichern von Geräteordnern** und dort **Familien-App** einschalten.
+
+**Einmal am PC:** Wähl unter **Mehr**, **Sicherung** erst den Sicherungsordner und dann unter **Vom Handy einsortieren** den Ordner **Bilder\Eigene Aufnahmen**. Erlaube beides „Bei jedem Besuch“. Nimm den PC auch unter **Meine Geräte** dazu, wenn du das am Handy nutzt. Das Datenpaket ist dann verschlüsselt, und nur deine eigenen Geräte können es öffnen.
+
+Danach sortiert der PC von selbst ein, solange die App dort im Browser offen ist. Er fasst nur Dateien mit diesen drei Kennungen an, prüft ihren Inhalt und liest die Kopie zur Kontrolle zurück. Erst dann verschwindet die Datei aus **Eigene Aufnahmen**, und das Handy räumt sein Album auf, sobald es davon erfährt. Dafür geht eine kurze Prüfsumme über die Google-Tabelle, der Inhalt nicht.
+
+**In der App selbst** bleiben Aufnahmen und Bonfotos zwei Monate. Danach nimmt die App sie vom Gerät, aber nur, wenn der PC sie bestätigt hat. Alles andere bleibt.
+
+**Mehrere Geräte:** Handy und Tablet nutzen denselben Ordner. Vier Zeichen im Dateinamen stehen für das Gerät, nichts überschreibt sich. Bei gemeinsamen Daten gilt der neuere Stand. Sind die Geräte nicht unter **Meine Geräte** verbunden, bekommen die privaten Angaben des zweiten Geräts eigene Dateien mit dem Zusatz „(Gerät …)“.
+
+**Gut zu wissen:** Im Album sind Aufnahmen und Bonfotos unverschlüsselt, und Apps mit Zugriff auf deine Fotos können sie sehen. Das Datenpaket ist nur mit **Meine Geräte** verschlüsselt. Sichere das Album nicht zusätzlich in Google Fotos.
+
 Die Dateien sind **nicht verschlüsselt** und liegen mit OneDrive auch bei Microsoft. Wer den Ordner sehen darf, kann Geldbeträge und Gesundheitsangaben lesen. Teile ihn also nur bewusst.
 
 ## 13. Erinnerungen, To-dos und Überblick
@@ -582,11 +610,11 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |
 | Meldungen der ING-App | nur auf dem Handy, bis du sie übernimmst oder verwirfst. Übernommenes steht wie jede Ausgabe in der Google-Tabelle |
 | Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
-| Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
+| Tonaufnahmen | auf dem Handy, in den ZIP-Dateien, die du selbst speicherst, und mit der Sicherung über das Fotoalbum im Album, in OneDrive und im Sicherungsordner. Nach zwei Monaten dann nur noch dort |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
-| Fotos und Videos von Kassenbons | werden auf dem Gerät gelesen. Das Video wird nie gespeichert, ein Foto nur mit deinem Haken und nur auf diesem Gerät, nicht in der Sicherung |
+| Fotos und Videos von Kassenbons | werden auf dem Gerät gelesen. Das Video wird nie gespeichert, ein Foto nur mit deinem Haken und nur auf diesem Gerät. In die Sicherung kommt es nur über das Fotoalbum (Abschnitt 12) |
 | Bildschirmfotos und PDF von Kassenbons | werden auf dem Gerät gelesen und nicht gespeichert |
 | Aufnahme beim Sprachknopf | wird nicht gespeichert. Bleibt auf dem Gerät oder geht, nur nach deiner Zustimmung, an den Dienst, den die App nennt, etwa Google, Microsoft oder Apple |
 

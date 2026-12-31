@@ -734,6 +734,13 @@ test("Zeitachse: Abgleich und Sicherung geben alles unverändert zurück", () =>
   const B = ZA.flat(D), X = Object.assign({}, ...Object.values(B)); A.deepEqual(Object.keys(B).sort(), ["zeit-2026m12", "zeit-x"]); A.deepEqual(ZA.put(leer, X), D); const E = ZA.put(D, { ["za/" + zt("08:00") + "v"]: null, "zn/@a/b": null, zr: null }); A.deepEqual([E.list.length, E.names, E.rec, D.names["@a/b"]], [2, {}, null, "Oma"]);
   const R = ZA.read(JSON.stringify({ app: "Familien-App", ortsnamen: [{ ort: "@a/b", name: "Oma" }], zeitachse: D.list.map(x => ({ id: ZA.id(x), v: ZA.pack(x) })) })); A.equal(R.seen, true); A.deepEqual(R.items, [{ ort: "@a/b", name: "Oma" }].concat(D.list)); A.equal(ZA.unpack("5v", ["x"]), null);
 });
+test("Zeitachse: Gegend und Dauer rechnet das Gerät selbst", () => {
+  const g = ZA.areas(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../geo/gegend-1.json"), "utf8"))), n = (y, x) => g(y, x).n;
+  A.deepEqual([[52.4562, 13.3204], [52.5163, 13.3777], [52.5074, 13.3040], [52.5030, 13.4240], [52.4430, 13.5740], [52.5352, 13.1980], [52.5860, 13.2850]].map(p => n(...p)), ["Steglitz-Zehlendorf", "Mitte", "Charlottenburg-Wilmersdorf", "Friedrichshain-Kreuzberg", "Treptow-Köpenick", "Spandau", "Reinickendorf"]); A.equal(g(52.4562, 13.3204).bz, 1);
+  A.deepEqual([[52.3906, 13.0645], [52.4070, 13.2200], [52.7550, 13.2400], [55.6730, 12.5650], [55.6180, 12.6500], [55.6050, 13.0000], [40.9900, 29.0280], [41.0080, 28.9780], [37.9750, 23.7300], [38.2460, 21.7350], [48.1400, 11.5600]].map(p => n(...p)), ["Potsdam", "Berliner Umland", "Berliner Umland", "Kopenhagen", "Kopenhagen", "Malmö", "Istanbul", "Istanbul", "Athen", "Pátra", "München"]);
+  A.equal(g(0, -150).n, ""); A.equal(typeof g(-89.9, 179.99).k, "string"); A.deepEqual([0, 9.9, 10, 39, 40, 119, 120, 9e4].map(m => ZA.stayOf(m * 6e4)).join(""), "kkmmllxx");
+  const S = ZA.spots([{ a: 0, b: 5 * 6e4, y: 51, x: 7, p: "1" }, { a: 1e7, b: 1e7 + 50 * 6e4, y: 51, x: 7, p: "1" }, { a: 2e7, b: 2e7 + 3 * 6e4, y: 51, x: 7, p: "1" }], {}); A.equal(S[0].max, 50 * 6e4);
+});
 test("Zeitachse: stückweise gelesen kommt dasselbe heraus", () => {
   const s = zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A\\\"}"), zv("2026-12-28T10:00:00Z", "2026-12-28T11:00:00Z", "Ü")]), all = ZA.read(s).items; A.equal(all.length, 2);
   for (const n of [1, 2, 7, 64]) { const out = [], r = ZA.reader(x => out.push(x)); for (let i = 0; i < s.length; i += n) r.push(s.slice(i, i + n)); A.deepEqual(out, all); A.equal(r.end().whole, true); }
@@ -835,4 +842,20 @@ test("Rezepte aus PDF: Zeilenende-Marke verklebt keine Zutaten, umbrochene Namen
   const R = require("../rezepte.js"), t = (s, x, y, h, eol) => ({ s, x, y, w: s.length * h * 0.5, h, eol: !!eol });
   const r = R.fromPdf([[t("Prüfkuchen", 258, 760, 21), t("Zutaten", 34, 600, 16), t("Zubereitung", 258, 600, 16), t("Für 4 Portionen", 34, 580, 11.9), t("200 g", 42, 525, 11.9), t("Mehl", 90, 525, 11.9, 1), t("3", 42, 505, 11.9), t("Eier", 90, 505, 11.9, 1), t("50 g", 42, 485, 11.9), t("Zucker, sehr", 90, 485, 11.9, 1), t("feiner", 90, 471, 11.9), t("1", 265, 540, 10), t("Alles verrühren.", 286, 540, 11.9)]]);
   A.deepEqual(r.ing.map(z => [z.q, z.u, z.n]), [[200, "g", "Mehl"], [3, "", "Eier"], [50, "g", "Zucker, sehr feiner"]]);
+});
+test("Fotoalbum: Namen hin und zurück, nichts Fremdes", () => {
+  const M = require("../album.js"), t = new Date(2026, 11, 30, 5, 4, 25).getTime(), n = M.ton(t, "Husten/Niesen_x", "Didi", "a1b2"); A.equal(n, "TON_2026-12-30_05-04-25_Husten Niesen x_Didi_a1b2.jpg");
+  A.deepEqual(M.parse(n), { k: "TON", d: "2026-12-30", t: "05-04-25", art: "Husten Niesen x", who: "Didi", dev: "a1b2" }); A.equal(M.parse(n.replace(".jpg", " (1).jpg")).dev, "a1b2");
+  A.deepEqual(M.target(M.parse(n), "Kim"), { dir: ["Schlaf - Didi", "Aufnahmen"], name: "2026-12-30 05_04_25 Familien-App Husten Niesen x.wav" }); A.deepEqual(M.target(M.parse("TON_2026-12-27_22-38-33.jpg"), "Didi"), { dir: ["Schlaf - Didi", "Aufnahmen"], name: "2026-12-27 22_38_33 Familien-App.wav" });
+  const b = M.parse(M.bon("2026-10-01", "Bäcker: Müller & Söhne", "0123456789ab", "Kim", "00ff")); A.deepEqual([b.k, b.n, b.h, b.who], ["BON", "Bäcker Müller Söhne", "01234567", "Kim"]); A.equal(M.target(b).name, "2026-10-01 Bäcker Müller Söhne 01234567.jpg");
+  A.equal(M.parse(M.dat(t, "Didi", "a1b2").normalize("NFD")).k, "DAT"); ["IMG_20261230_050425.jpg", "TON_Urlaub.jpg", "TON_2026-12-30_05-04-25_Video.mp4", "TON_2026-12-30_05-04-25_x/../y_Didi_a1b2.jpg", "DAT_2026-12-30_05-04-25_Didi.jpg", "Screenshot_2026-12-30.jpg", "MTON_2026-12-30_05-04-25.jpg"].forEach(x => A.equal(M.parse(x), null, x));
+  A.ok(M.okPath("Geld/Geld 2026.csv")); ["../x.csv", "Geld/../x.csv", "/x/y.csv", "C:/y.csv", "Geld/x.exe", "Geld/a/b.csv", "Geld/.x.csv", "x.csv"].forEach(x => A.ok(!M.okPath(x), x));
+});
+test("Fotoalbum: Inhalt prüfen, Paket und mehrere Geräte", () => {
+  const M = require("../album.js"), w = Buffer.alloc(100); w.write("RIFF"); w.writeUInt32LE(92, 4); w.write("WAVE", 8); const B = new Uint8Array(w), T = { k: "TON" }; A.ok(M.whole(T, B)); A.ok(!M.whole(T, B.subarray(0, 80))); A.ok(!M.whole({ k: "BON" }, B)); A.ok(!M.whole({ k: "DAT" }, B));
+  const p = M.wrap(3, "abc123", new Uint8Array(40).fill(7)); A.ok(M.whole({ k: "DAT" }, p)); const o = M.open(p); A.deepEqual([o.gz, o.enc, o.kid, o.body.length, o.body[0]], [true, true, "abc123", 40, 7]);
+  const x = (d, t, dev) => ({ p: { d, t, who: "Didi", dev } }), X = [x("2026-12-30", "08-00-00", "aaaa"), x("2026-12-31", "08-00-00", "aaaa"), x("2026-12-31", "07-00-00", "bbbb"), x("2026-12-29", "07-00-00", "cccc")];
+  A.deepEqual(M.plan(X, { "Didi|cccc": "2026-12-2907-00-00" }).map(y => y.s), ["2026-12-3107-00-00", "2026-12-3108-00-00"]);
+  A.ok(M.owner(null, "a", "")); A.ok(M.owner({ dev: "a", kid: "" }, "a", "")); A.ok(!M.owner({ dev: "a", kid: "" }, "b", "")); A.ok(M.owner({ dev: "a", kid: "k" }, "b", "k")); A.ok(!M.owner({ dev: "a", kid: "k" }, "b", "")); A.equal(M.beside("Schlaf 2026 Didi.csv", "b1b1"), "Schlaf 2026 Didi (Gerät b1b1).csv");
+  const now = Date.now(), old = now - 63 * 864e5; A.ok(M.due(old, 5, { ok: 1, b: 5 }, now)); A.ok(!M.due(old, 5, { b: 5 }, now)); A.ok(!M.due(old, 6, { ok: 1, b: 5 }, now)); A.ok(!M.due(now - 60 * 864e5, 5, { ok: 1, b: 5 }, now)); A.ok(!M.due(old, 5, undefined, now));
 });

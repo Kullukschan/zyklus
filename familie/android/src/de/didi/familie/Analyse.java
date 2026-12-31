@@ -70,6 +70,11 @@ final class Analyse {
         }
     }
 
+    /** Verstärkung für eine leise Aufnahme: die lauteste Stelle auf die halbe Aussteuerung, höchstens zwanzigfach, nie leiser. */
+    static double gain(short[] pcm, int n) {
+        int m = 0; for (int i = 0; i < n; i++) m = Math.max(m, Math.abs((int) pcm[i]));
+        return m == 0 ? 1 : Math.max(1, Math.min(20, 16384.0 / m));
+    }
     /** 16 Bit auf 8 Bit nach G.711 µ-law: halbe Größe, klingt fast gleich */
     static byte ulaw(short s) {
         int v = s, sign = 0; if (v < 0) { v = -v; sign = 0x80; }
