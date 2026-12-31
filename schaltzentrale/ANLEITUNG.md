@@ -2,7 +2,7 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.4.** Schalten zu Hause und aus der Familie-App, auch von unterwegs, läuft mit echten Geräten. Farben (seit 0.3) und Mithören (neu) sind mit nachgebauten Lampen und Tonaufnahmen getestet, noch nicht in einer echten Wohnung.
+**Stand: Version 0.4.1.** Schalten zu Hause und aus der Familie-App, auch von unterwegs, läuft mit echten Geräten. Farben (seit 0.3) und Mithören (neu) sind mit nachgebauten Lampen und Tonaufnahmen getestet, noch nicht in einer echten Wohnung.
 
 Aktualisieren: Installiere die neue `Schaltzentrale.apk` einfach über die alte. Deine Geräte bleiben erhalten. Lösch die alte vorher nicht.
 

@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:?ANDROID_HOME fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-schaltzentrale}; OUT=${OUT:-out}
-CODE=${CODE:-4}; NAME=${NAME:-0.4}
+CODE=${CODE:-5}; NAME=${NAME:-0.4.1}
 BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-35/android.jar
 ABIS=${ABIS:-"arm64-v8a armeabi-v7a"}; LIBS=${LIBS:-$HOME/.cache/schaltzentrale}; MAVEN=${MAVEN:-https://repo1.maven.org/maven2}
 hol() { [ -f "$LIBS/$1" ] || { mkdir -p "$LIBS"; curl -fsSL -o "$LIBS/$1.neu" "$MAVEN/$2"; mv "$LIBS/$1.neu" "$LIBS/$1"; }; echo "$3  $LIBS/$1" | sha256sum -c --quiet; }

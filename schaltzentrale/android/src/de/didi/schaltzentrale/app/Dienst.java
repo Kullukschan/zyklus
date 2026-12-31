@@ -94,7 +94,7 @@ public final class Dienst extends Service {
     }
 
     private void vordergrund(boolean mikrofon) {
-        Notification m = meldung();
+        Notification m = meldung(mikrofon);
         if (Build.VERSION.SDK_INT < 30) {
             startForeground(1, m);
             return;
@@ -108,7 +108,7 @@ public final class Dienst extends Service {
         }
     }
 
-    private Notification meldung() {
+    private Notification meldung(boolean mikrofon) {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel k = new NotificationChannel(KANAL, "Zentrale läuft", NotificationManager.IMPORTANCE_LOW);
@@ -118,7 +118,10 @@ public final class Dienst extends Service {
         } else {
             b = new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
         }
-        return b.setSmallIcon(R.drawable.meldung).setContentTitle("Schaltzentrale läuft").setContentText(ohr == null || !ohr.an() ? "Hält die Verbindung zu Lampen und Steckdosen" : ohr.stand() == Ohr.Stand.OEFFNEN ? "Tippe hier, damit das Mithören wieder startet" : "Hört mit und schaltet Lampen und Steckdosen")
+        String text = "Hält die Verbindung zu Lampen und Steckdosen";
+        if (mikrofon && ohr.modellDa()) text = "Hört mit und schaltet Lampen und Steckdosen";
+        else if (ohr != null && ohr.an() && ohr.stand() == Ohr.Stand.OEFFNEN) text = "Tippe hier, damit das Mithören wieder startet";
+        return b.setSmallIcon(R.drawable.meldung).setContentTitle("Schaltzentrale läuft").setContentText(text)
                 .setOngoing(true).setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
     }
@@ -130,7 +133,8 @@ public final class Dienst extends Service {
         // Ein laufendes Mithören nicht herabstufen, wenn der Dienst nebenbei noch einmal angestoßen wird
         if (darf) vordergrund(ohr.an() && ohr.erlaubt());
         ohr.anpassen(darf);
-        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, meldung());
+        // Nur über startForeground: Ein notify() daneben kann Android vor der älteren Meldung zustellen
+        if (!darf && ohr.stand() == Ohr.Stand.OEFFNEN) vordergrund(false);
         return START_STICKY;
     }
 
