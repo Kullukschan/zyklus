@@ -73,6 +73,8 @@ for an in (False, True, False, True):
 app("frage", n="a", b={"b": "schalte", "g": D, "dp": 2, "an": True}); pruefe("Leiste: nur Dose 2", [leiste.dps[i] for i in "123"], [True] * 3)
 app("frage", n="a", b={"b": "stelle", "g": L, "art": "helligkeit", "p": 40}); pruefe("Helligkeit 40 %", lampe.dps["22"], 406)
 app("frage", n="a", b={"b": "stelle", "g": L, "art": "waerme", "p": 0}); pruefe("Wärme 0 %", lampe.dps["23"], 0)
+r = app("frage", n="a", b={"b": "farbe", "g": L, "h": 120, "s": 100}); pruefe("Farbe aus der Familie-App", (lampe.dps["21"], lampe.dps["24"], [d.get("c") for d in r]), ("colour", "007803e80190", [{"h": 120, "s": 100, "m": True}, None]))
+r = app("frage", n="a", b={"b": "weiss", "g": L}); pruefe("Zurück auf Weiß", (lampe.dps["21"], r[0]["c"]["m"]), ("white", False)); pruefe("Leiste kann keine Farbe", app("frage", n="a", b={"b": "farbe", "g": D, "h": 1, "s": 1}), "!nein")
 lampe.dps["20"] = False; lampe.melde({"20": False}); pruefe("Am Taster geschaltet: App erfährt es von selbst", warte(lambda: kurz(app("dev", n="a"))[0][2][0] is False, 4))
 vorher = (dict(lampe.dps), dict(leiste.dps))
 pruefe("Unbekanntes Gerät schaltet nichts", (app("frage", n="a", b={"b": "schalte", "g": "", "dp": 0, "an": True}), app("frage", n="a", b={"b": "schalte", "g": "geheimekennung1", "dp": 20, "an": True})), ("!nein", "!nein"))

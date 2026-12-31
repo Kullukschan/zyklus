@@ -637,7 +637,7 @@ Was nur auf dem Handy liegt, ist weg, wenn du die App löschst oder das Handy ve
 
 ## 16. Lampen und Steckdosen
 
-Unter **Mehr**, **Lampen und Steckdosen** schaltest du WLAN-Lampen und -Steckdosen an und aus, zu Hause und unterwegs. Lampen lassen sich dort auch dimmen und von warm bis kalt einstellen. Tippe auf einen Namen, um ihn zu ändern oder das Gerät auf **Heute** zu zeigen.
+Unter **Mehr**, **Lampen und Steckdosen** schaltest du WLAN-Lampen und -Steckdosen an und aus, zu Hause und unterwegs. Lampen lassen sich dort auch dimmen und von warm bis kalt einstellen. Farblampen haben zusätzlich Farbfelder und einen Regler für den Farbton. **Weiß** stellt sie zurück. Farben brauchen auf dem alten Handy die Schaltzentrale ab Version 0.3. Tippe auf einen Namen, um ihn zu ändern oder das Gerät auf **Heute** zu zeigen.
 
 Dafür muss zu Hause das alte Handy mit der App **Schaltzentrale** laufen, ab deren Version 0.2. Wie du sie einrichtest, steht in ihrer eigenen Anleitung.
 

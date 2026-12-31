@@ -236,6 +236,7 @@ public final class MainActivity extends Activity {
         }
         for (Kanal s : g.kanaele(Kanal.HELLIGKEIT)) k.addView(regler(g, s, "Helligkeit", Befehl.Tat.HELLIGKEIT));
         for (Kanal s : g.kanaele(Kanal.WAERME)) k.addView(regler(g, s, "Warm bis kalt", Befehl.Tat.WAERME));
+        if (g.farbkanal() != null) k.addView(farben(g));
         return k;
     }
 
@@ -299,6 +300,70 @@ public final class MainActivity extends Activity {
             r.setEnabled(p != null && g.zustand == Geraet.Zustand.BEREIT);
         });
         return z;
+    }
+
+    private static final String[] FARBEN = {"Rot", "Orange", "Gelb", "Grün", "Türkis", "Blau", "Lila", "Rosa"};
+    private static final int[] TOENE = {0, 25, 50, 120, 175, 235, 275, 325};
+
+    /** Weiß, acht feste Farben und ein Regler für alles dazwischen */
+    private View farben(Geraet g) {
+        LinearLayout alles = new LinearLayout(this);
+        alles.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout reihe = zeile();
+        for (int i = -1; i < FARBEN.length; i++) {
+            int ton = i < 0 ? -1 : TOENE[i];
+            String name = i < 0 ? "Weiß" : FARBEN[i];
+            View feld = new View(this);
+            GradientDrawable kreis = new GradientDrawable();
+            kreis.setShape(GradientDrawable.OVAL);
+            kreis.setColor(ton < 0 ? Color.WHITE : Color.HSVToColor(new float[]{ton, .85f, .95f}));
+            feld.setBackground(new android.graphics.drawable.InsetDrawable(kreis, dp(4)));
+            feld.setContentDescription(g.name + " " + name);
+            feld.setOnClickListener(v -> sende(ton < 0 ? Befehl.weiss(g.id) : Befehl.farbe(g.id, ton, 100)));
+            reihe.addView(feld, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            frisch.add(() -> {
+                boolean hier = ton < 0 ? !g.farbig() : g.farbig() && Math.abs(g.farbe().ton - ton) < 8;
+                kreis.setStroke(dp(hier ? 4 : 1), getColor(hier ? R.color.text : R.color.leise));
+                feld.setSelected(hier);
+                feld.setEnabled(g.zustand == Geraet.Zustand.BEREIT);
+                feld.setAlpha(feld.isEnabled() ? 1 : .4f);
+            });
+        }
+        android.widget.HorizontalScrollView roll = new android.widget.HorizontalScrollView(this);
+        roll.setHorizontalScrollBarEnabled(false);
+        roll.addView(reihe);
+        alles.addView(roll);
+        LinearLayout z = zeile();
+        z.addView(text("Farbton", 14, R.color.leise), new LinearLayout.LayoutParams(dp(104), ViewGroup.LayoutParams.WRAP_CONTENT));
+        SeekBar r = new SeekBar(this);
+        r.setMax(359);
+        r.setContentDescription(g.name + " Farbton");
+        boolean[] finger = {false};
+        r.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar b, int p, boolean vonHand) {
+                b.setThumbTintList(ColorStateList.valueOf(Color.HSVToColor(new float[]{p, .85f, .95f})));
+                if (vonHand && !finger[0]) sende(Befehl.farbe(g.id, p, 100));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar b) {
+                finger[0] = true;
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar b) {
+                finger[0] = false;
+                sende(Befehl.farbe(g.id, b.getProgress(), 100));
+            }
+        });
+        z.addView(r, new LinearLayout.LayoutParams(0, dp(48), 1));
+        frisch.add(() -> {
+            if (!finger[0]) r.setProgress(g.farbe().ton % 360);
+            r.setEnabled(g.zustand == Geraet.Zustand.BEREIT);
+        });
+        alles.addView(z);
+        return alles;
     }
 
     private void sende(Befehl b) {

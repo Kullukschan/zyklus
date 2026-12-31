@@ -180,7 +180,9 @@ final class Verbindung implements Closeable {
                 JSONObject dps = new JSONObject().put("1", JSONObject.NULL);
                 for (Kanal k : geraet.kanaele) dps.put("" + k.dp, JSONObject.NULL);
                 // Noch nichts bekannt: nach allem fragen, was Lampen und Steckdosen üblicherweise haben
-                if (geraet.kanaele.isEmpty()) for (int i : new int[]{2, 3, 4, 5, 6, 20, 22, 23}) dps.put("" + i, JSONObject.NULL);
+                if (geraet.kanaele.isEmpty()) for (int i : new int[]{2, 3, 4, 5, 6, 20, 21, 22, 23, 24}) dps.put("" + i, JSONObject.NULL);
+                // Farbe und Modus: Listen aus Version 0.2 kennen sie noch nicht
+                if (!geraet.kanaele(Kanal.HELLIGKEIT).isEmpty()) for (int i : geraet.kanal(20) != null ? new int[]{21, 24} : new int[]{2, 5}) dps.put("" + i, JSONObject.NULL);
                 sende(STEUERN_NEU, Krypto.utf8(basis(false).put("dps", dps).toString()));
             } else {
                 sende(FRAGE, Krypto.utf8(basis(true).toString()));

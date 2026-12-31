@@ -5,7 +5,7 @@ import org.json.JSONObject;
 
 /** Etwas, das sich an einem Gerät schalten oder einstellen lässt. Tuya nennt das „Data Point“ (dp). */
 public final class Kanal {
-    public static final String SCHALTER = "schalter", HELLIGKEIT = "helligkeit", WAERME = "waerme";
+    public static final String SCHALTER = "schalter", HELLIGKEIT = "helligkeit", WAERME = "waerme", FARBE = "farbe";
 
     public final int dp;
     public final String art;
