@@ -505,7 +505,36 @@ Darunter stehen alle Autokosten des Jahres nach Art, zum Beispiel Tanken, Versic
 
 ## 12. Sicherung nach OneDrive
 
-Das geht am Computer mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
+Es gibt zwei Wege, die auch nebeneinander laufen: übers Internet, ohne dass ein PC an ist, oder in einen Ordner am Computer.
+
+### Übers Internet
+
+Gesichert wird jeden Tag von selbst: Geld, Steuer, Arbeit, Auto, Essen, Inventar, Pflanzen, Listen, Kalender, Schlaf, Tagesprotokoll, Schritte, Sport, Rauchfrei, Reaktionstest, Zyklus, Zeitachse, Tonaufnahmen und Fotos von Kassenbons.
+
+**Einmal bei Microsoft einrichten**, am besten am PC und mit dem Konto, zu dem dein OneDrive gehört:
+
+1. Leg auf [azure.microsoft.com/free](https://azure.microsoft.com/free/) ein kostenloses Konto an. Microsoft fragt nach Telefonnummer und Kredit- oder Debitkarte. Lehne „nutzungsbasierte Bezahlung“ ab, wenn du später danach gefragt wirst.
+2. Öffne [entra.microsoft.com](https://entra.microsoft.com), dann **Entra ID**, **App-Registrierungen**, **Neue Registrierung**. Name: „Familien-App“. Kontotypen: **Nur persönliche Konten**. Dann **Registrieren**.
+3. Kopiere auf der Übersicht die **Anwendungs-ID (Client-ID)**.
+4. Stell unter **Authentication** (Authentifizierung) in den Einstellungen **Öffentliche Clientflows zulassen** auf **Ja** und speichere.
+
+**In der App verbinden:**
+
+1. Spiel das neue `Code.gs` ein (Abschnitt 1, „Neue Fassung einspielen“) und starte dort einmal **oneDrivePruefen**. Google fragt dabei nach der Erlaubnis.
+2. Geh auf **Mehr**, **Sicherung**, trag die Anwendungs-ID ein und tippe auf **Bei Microsoft anmelden**. Die App zeigt einen Code, den du auf der Microsoft-Seite eingibst.
+3. Verbinde deine übrigen Geräte unter **Mehr**, **Meine Geräte**. Sie bekommen den Zugang zu deinem Bereich dann von selbst. Die andere Person tippt auf ihrem Gerät auf **Meine Angaben mitsichern**.
+
+**Wo die Dateien liegen:** in OneDrive unter **Apps**, **Familien-App**. Privates liegt dort unter **Privat** und deinem Namen. In der App kommt nur an deinen Bereich, wer deinen Schlüssel hat, also deine eigenen Geräte. Wer das OneDrive selbst öffnen kann, kann alles lesen.
+
+**Zwei Monate:** Tonaufnahmen und Fotos von Kassenbons schickt das Gerät im WLAN. Nach zwei Monaten verschwinden sie von dort, aber nur, wenn OneDrive sie unmittelbar vorher mit der richtigen Größe gemeldet hat. Anhören kannst du sie weiter in der Nacht unter **Aufnahmen aus OneDrive zeigen**, Bonfotos holt die App von selbst. Zahlen und Texte bleiben auf dem Gerät.
+
+**Zurückholen:** **Mehr**, **Sicherung**, **Zurückholen**. Ergänzt wird nur, was fehlt.
+
+**Wenn es hängt**, steht auf „Heute“ ein Hinweis. Meist hilft es, sich unter **Sicherung** neu anzumelden. Kostenlos sind bei OneDrive 5 GB, und Tonaufnahmen brauchen davon am meisten. Eine hat etwa 0,4 MB. In OneDrive löscht die App nichts.
+
+### In einen Ordner am Computer
+
+Das geht mit Chrome oder Edge. OneDrive muss dort eingerichtet sein.
 
 1. Leg in OneDrive einen eigenen Ordner an, zum Beispiel „Familien-App“.
 2. Öffne <https://kullukschan.github.io/zyklus/familie/> und verbinde die App mit dem Familien-Code, falls noch nicht geschehen.
@@ -581,12 +610,13 @@ Unter **Mehr**, **Sprachknopf** blendest du den Knopf aus, änderst den Weg der 
 | Zugang zu Tuya (Access ID und Secret) | nur in den Skripteigenschaften deines Google-Teils. Die App, Claude und die Sicherung bekommen ihn nicht |
 | Namen von Lampen und Steckdosen | bei Tuya, eigene Namen in der Google-Tabelle, der letzte Stand auf dem jeweiligen Gerät |
 | Meldungen der ING-App | nur auf dem Handy, bis du sie übernimmst oder verwirfst. Übernommenes steht wie jede Ausgabe in der Google-Tabelle |
-| Sicherung | in dem Ordner, den du am Computer freigibst, zum Beispiel in OneDrive |
-| Tonaufnahmen | nur auf dem Handy und in den ZIP-Dateien, die du selbst speicherst |
+| Sicherung | in dem Ordner, den du am Computer freigibst, und nach dem Verbinden in OneDrive unter „Apps“, „Familien-App“. Dorthin gehen die Dateien durch deinen Google-Teil, der sie nicht speichert |
+| Anmeldung bei OneDrive | nur in den Skripteigenschaften deines Google-Teils. Sie gilt nur für den Ordner der App |
+| Tonaufnahmen | auf dem Handy und in den ZIP-Dateien, die du selbst speicherst. Mit OneDrive übers Internet auch dort, nach zwei Monaten nur noch dort |
 | Nummern gescannter Barcodes | gehen bei der Online-Suche an Open Food Facts, bei Büchern an die Deutsche Nationalbibliothek und Open Library, ohne Namen oder Familiendaten |
 | Fotos von Gegenständen | werden auf dem Gerät erkannt und nicht gespeichert. Nur wenn du auf **Mit Google Lens suchen** tippst, geht das Foto an Google |
 | Fotos zum Bestimmen von Pflanzen | gehen nur an Pl@ntNet, wenn du es antippst. In der App bleibt ein kleines Vorschaubild |
-| Fotos und Videos von Kassenbons | werden auf dem Gerät gelesen. Das Video wird nie gespeichert, ein Foto nur mit deinem Haken und nur auf diesem Gerät, nicht in der Sicherung |
+| Fotos und Videos von Kassenbons | werden auf dem Gerät gelesen. Das Video wird nie gespeichert, ein Foto nur mit deinem Haken und nur auf diesem Gerät. Mit OneDrive übers Internet auch dort, nach zwei Monaten nur noch dort |
 | Bildschirmfotos und PDF von Kassenbons | werden auf dem Gerät gelesen und nicht gespeichert |
 | Aufnahme beim Sprachknopf | wird nicht gespeichert. Bleibt auf dem Gerät oder geht, nur nach deiner Zustimmung, an den Dienst, den die App nennt, etwa Google, Microsoft oder Apple |
 

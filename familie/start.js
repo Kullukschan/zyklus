@@ -2,7 +2,7 @@
 "use strict";
 load();
 if (location.hash === "#demo") startDemo(); else render();
-if (BG) HEALTH.bg().then(ZEIT.collect).then(() => S.conn && S.me ? sync() : null).catch(() => { }).then(() => { REMIND.push(); NATIVE.bgDone(); });
+if (BG) HEALTH.bg().then(ZEIT.collect).then(() => S.conn && S.me ? sync() : null).then(() => OD.tick(25000)).catch(() => { }).then(() => { REMIND.push(); NATIVE.bgDone(); });
 else {
 window.__onResume = () => { quiet(() => { movePlaces(); FAHR.push(); render(); }); UPD.look(); SCAN.resume(); if (window.HEALTH) HEALTH.resume(); ZEIT.tick().then(() => sync()); if (NATIVE && NATIVE.takeGo) { const g = NATIVE.takeGo(); if (g) REMIND.open(g); } };
 /** Die App liegt im Hintergrund, und das Handy möchte Neues von den anderen Geräten holen */

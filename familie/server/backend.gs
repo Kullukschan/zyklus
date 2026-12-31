@@ -3,6 +3,7 @@
    - speichert die gemeinsamen Listen in einer eigenen Google-Tabelle,
    - schickt auf Wunsch morgens eine Übersicht per E-Mail,
    - bietet Claude einen Zugang (MCP),
+   - sichert auf Wunsch jede Nacht nach OneDrive,
    - schaltet auf Wunsch Lampen und Steckdosen über Tuya.
    Diese Datei wird aus backend.gs und logic.js zusammengesetzt (server/build.sh). */
 
@@ -69,6 +70,7 @@ function doPost(e) {
     if (body.a === 'sync') return json_(sync_(body));
     if (body.a === 'hist') return json_({ ok: true, hist: hist_(cals_(body.cals)) });
     if (body.a === 'tuya') return json_(tuya_(body));
+    if (body.a === 'od') return json_(od_(body));
     if (body.a === 'claude') return json_({ ok: true, claude: P.getProperty('claude') });
     return json_({ ok: false, code: 'format', msg: 'Unbekannte Anfrage' });
   } catch (x) { return json_({ ok: false, code: 'server', msg: String(x && x.message || x) }); }
@@ -121,7 +123,7 @@ function sync_(b) {
   });
   write_(ops);
   var rev = +P.getProperty('rev') || 1, since = +b.since || 0, min = +P.getProperty('minRev') || 0;
-  var full = !since || since < min, out = { ok: true, rev: rev, full: full, errors: errors, types: TYPES, rem: 1, items: [], tz: Session.getScriptTimeZone() };
+  var full = !since || since < min, out = { ok: true, rev: rev, full: full, errors: errors, types: TYPES, rem: 1, items: [], tz: Session.getScriptTimeZone(), od: odStand_() };
   if (full || since < rev) {
     // erst Tabelle, dann Stand: ein paralleler Schreibvorgang wird so höchstens doppelt geliefert, nie ausgelassen
     out.items = rows_(tabelle_()).filter(function (r) { return r.rev <= rev && (full ? r.json : r.rev > since); })
@@ -296,6 +298,154 @@ function aufraeumen_() {
     rows_(sh).reverse().forEach(function (r) { if (!r.json && r.at < old && n < 200) { sh.deleteRow(r.row); min = Math.max(min, r.rev); n++; } });
     if (n) P.setProperty('minRev', String(min));
   } finally { lock.releaseLock(); }
+}
+
+// ------------------------------------------------------------------ Sicherung nach OneDrive
+/* Dieser Teil ist die einzige Stelle mit Zugang zu OneDrive. Die Geräte schicken ihm ihre Dateien, er legt sie in den Ordner „Apps/Familien-App“. Auf andere Dateien in OneDrive hat er keinen Zugriff (Files.ReadWrite.AppFolder).
+   Skripteigenschaften: ODR_ID Anwendungs-ID bei Microsoft (kein Geheimnis), ODR_TOK Anmeldung, ODR_DEV laufende Anmeldung, ODR_P Personen mit eigenem Ordner, ODR_ST Stand.
+   Was unter „Privat/<Person>“ liegt, gibt er nur mit dem Schlüssel dieser Person heraus. Der Familiencode allein genügt dafür nicht. Claude hat hier keinen Zugang. */
+var OD_AUTH_ = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/', OD_ROOT_ = 'https://graph.microsoft.com/v1.0/me/drive/special/approot', OD_SCOPE_ = 'offline_access Files.ReadWrite.AppFolder';
+function odFehler_(code, msg) { var e = new Error(msg); e.od = code; return e; }
+function odLies_(k) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(k)) || {}; } catch (x) { return {}; } }
+function odMerk_(k, o) { PropertiesService.getScriptProperties().setProperty(k, JSON.stringify(o)); }
+function odHash_(t) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t), Utilities.Charset.UTF_8)); }
+function odHolen_(url, o) {
+  o.muteHttpExceptions = true;
+  try { return UrlFetchApp.fetch(url, o); }
+  catch (x) { var m = String(x && x.message || x); throw /permission|authoriz|berechtig|autoris/i.test(m) ? odFehler_('erlaubnis', 'Google fehlt noch die Erlaubnis. Starte im Google-Teil einmal oneDrivePruefen.') : odFehler_('netz', 'OneDrive ist gerade nicht erreichbar.'); }
+}
+function odJson_(r) { try { return JSON.parse(r.getContentText()) || {}; } catch (x) { return {}; } }
+
+/** Von Hand starten (▶), wenn die App es verlangt. Dabei fragt Google nach der Erlaubnis für Verbindungen nach außen. */
+function oneDrivePruefen() {
+  try {
+    odHolen_('https://login.microsoftonline.com/consumers/v2.0/.well-known/openid-configuration', { method: 'get' });
+    if (!PropertiesService.getScriptProperties().getProperty('ODR_TOK')) return Logger.log('Die Erlaubnis ist da. Melde dich jetzt in der App unter Mehr, Sicherung bei OneDrive an.');
+    nachts(); var st = odLies_('ODR_ST'); Logger.log(st.err ? 'Es klappt noch nicht: ' + st.err : 'OneDrive ist verbunden, die Sicherung wurde gerade geschrieben.');
+  } catch (x) { Logger.log('Es klappt noch nicht: ' + String(x && x.message || x)); }
+}
+
+/** Zugang für etwa eine Stunde. Die Anmeldung selbst erneuert sich dabei und bleibt gültig, solange sie benutzt wird. */
+function odZugang_(neu) {
+  var P = PropertiesService.getScriptProperties(), C = CacheService.getScriptCache(), t = neu ? null : C.get('odTok'); if (t) return t;
+  var ref = P.getProperty('ODR_TOK'); if (!ref) throw odFehler_('odaus', 'OneDrive ist nicht verbunden.');
+  var r = odHolen_(OD_AUTH_ + 'token', { method: 'post', payload: { client_id: P.getProperty('ODR_ID'), grant_type: 'refresh_token', refresh_token: ref, scope: OD_SCOPE_ } }), j = odJson_(r);
+  if (!j.access_token) throw /invalid_grant|interaction_required|unauthorized_client|invalid_client/.test(j.error || '') ? odFehler_('odlogin', 'Die Anmeldung bei Microsoft gilt nicht mehr. Melde dich in der App unter Mehr, Sicherung neu an.') : odFehler_('netz', 'Microsoft antwortet gerade nicht (' + r.getResponseCode() + ').');
+  if (j.refresh_token && P.getProperty('ODR_TOK') === ref) P.setProperty('ODR_TOK', j.refresh_token);
+  C.put('odTok', j.access_token, Math.max(60, Math.min(21000, (+j.expires_in || 3600) - 300))); return j.access_token;
+}
+function odRuf_(method, url, o) {
+  o = o || {}; var r, c;
+  for (var i = 0; i < 2; i++) {
+    r = odHolen_(url, Object.assign({}, o, { method: method, headers: { Authorization: 'Bearer ' + odZugang_(i > 0) } })); c = r.getResponseCode(); if (c !== 401) break;
+  }
+  if (c === 507 || /quotaLimitReached|insufficientStorage/i.test(c >= 400 ? r.getContentText() : '')) throw odFehler_('voll', 'In OneDrive ist kein Platz mehr.');
+  if (c === 401 || c === 403) throw odFehler_('odlogin', 'Microsoft lehnt den Zugriff auf OneDrive ab. Melde dich in der App unter Mehr, Sicherung neu an.');
+  if (c === 429 || c >= 500) throw odFehler_('netz', 'OneDrive ist gerade beschäftigt. Die App versucht es später noch einmal.');
+  return r;
+}
+
+/** Nur eigene Unterordner, keine Sonderzeichen, die OneDrive nicht erlaubt */
+function odTeile_(p) {
+  var T = String(p || '').split('/'); if (!T.length || T.length > 6) throw odFehler_('format', 'Ungültiger Dateiname');
+  T.forEach(function (t) { if (!t || t.length > 140 || /[\\:*?"<>|\u0000-\u001f]/.test(t) || /^[. ]|[. ]$/.test(t)) throw odFehler_('format', 'Ungültiger Dateiname'); }); return T;
+}
+function odUrl_(T, tail) { return OD_ROOT_ + (T.length ? ':/' + T.map(encodeURIComponent).join('/') + (tail ? ':' + tail : '') : tail || ''); }
+/** Pfad aus der App → Teile. Mit who liegt er im privaten Ordner der Person und verlangt ihren Schlüssel. */
+function odPfad_(b, p) {
+  var T = odTeile_(p); if (!b.who) { if (T[0].toLowerCase() === 'privat') throw odFehler_('odkey', 'Dieser Ordner ist privat.'); return T; }
+  return ['Privat', odPerson_(b).dir].concat(T);
+}
+function odPerson_(b) {
+  var A = odLies_('ODR_P'), x = Object.prototype.hasOwnProperty.call(A, String(b.who)) ? A[b.who] : null;
+  if (!x || !gleich_(odHash_(b.key), x.h)) throw odFehler_('odkey', 'Dieses Gerät kennt deinen Schlüssel für OneDrive nicht. Verbinde es unter Mehr, Meine Geräte.'); return x;
+}
+function odOrdner_(T) {
+  for (var i = 0; i < T.length; i++) {
+    var c = odRuf_('post', odUrl_(T.slice(0, i), '/children'), { contentType: 'application/json', payload: JSON.stringify({ name: T[i], folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) }).getResponseCode();
+    if (c !== 409 && (c < 200 || c > 299)) throw odFehler_('netz', 'Der Ordner in OneDrive ließ sich nicht anlegen (' + c + ').');
+  }
+}
+/** Schreiben. Zurück kommt die Größe, die OneDrive meldet; nur wenn sie stimmt, gilt die Datei als gesichert. */
+function odSchreib_(T, bytes, type) {
+  var put = function () { return odRuf_('put', odUrl_(T, '/content'), { contentType: type || 'application/octet-stream', payload: bytes }); }, r = put();
+  if (r.getResponseCode() === 404 || r.getResponseCode() === 409) { odOrdner_(T.slice(0, -1)); r = put(); }
+  var j = odJson_(r); if (r.getResponseCode() > 299 || j.size !== bytes.length) throw odFehler_('netz', 'OneDrive hat eine Datei nicht vollständig angenommen (' + r.getResponseCode() + ').'); return j.size;
+}
+function odListe_(T) {
+  var out = [], url = odUrl_(T, '/children') + '?$select=name,size,folder,lastModifiedDateTime&$top=200';
+  for (var i = 0; url && i < 40; i++) {
+    if (url.indexOf('https://graph.microsoft.com/') !== 0) break; var r = odRuf_('get', url); if (r.getResponseCode() === 404) return []; var j = odJson_(r); if (r.getResponseCode() > 299 || !j.value) throw odFehler_('netz', 'OneDrive antwortet nicht wie erwartet (' + r.getResponseCode() + ').');
+    j.value.forEach(function (x) { out.push({ n: x.name, b: x.size, d: !!x.folder, at: Date.parse(x.lastModifiedDateTime) || 0 }); }); url = j['@odata.nextLink'];
+  } if (url) throw odFehler_('netz', 'Der Ordner in OneDrive enthält zu viele Dateien.'); return out;
+}
+function odLesen_(T) {
+  var r = odRuf_('get', odUrl_(T, '')), j = odJson_(r); if (r.getResponseCode() === 404) throw odFehler_('fehlt', 'Diese Datei liegt nicht mehr in OneDrive.');
+  var u = j['@microsoft.graph.downloadUrl']; if (!u) throw odFehler_('netz', 'OneDrive gibt die Datei gerade nicht heraus.'); if (j.size > 3e7) throw odFehler_('gross', 'Die Datei ist zu groß. Lade sie in der OneDrive-App herunter.');
+  r = odHolen_(u, { method: 'get' }); if (r.getResponseCode() !== 200) throw odFehler_('netz', 'OneDrive gibt die Datei gerade nicht heraus.'); return Utilities.base64Encode(r.getContent());
+}
+
+function odStand_() {
+  var P = PropertiesService.getScriptProperties(), st = odLies_('ODR_ST'), A = odLies_('ODR_P'), D = odLies_('ODR_DEV'), o = {}; Object.keys(A).forEach(function (k) { o[k] = { dev: A[k].dev, n: A[k].n, at: A[k].at }; });
+  return { on: !!P.getProperty('ODR_TOK'), id: P.getProperty('ODR_ID') || '', c: P.getProperty('ODR_C') || '', at: st.at || 0, err: st.err || '', p: o, wait: D.code && D.end > Date.now() ? { code: D.code, url: D.url } : null };
+}
+function od_(b) {
+  try { return Object.assign({ ok: true }, odMach_(b)); } catch (x) { if (!x || !x.od) throw x; return { ok: false, code: x.od, msg: x.message }; }
+}
+function odMach_(b) {
+  var P = PropertiesService.getScriptProperties(), r, j, D, A, x;
+  if (b.f === 'stand') return { od: odStand_() };
+  if (b.f === 'start') {
+    var id = String(b.id || '').trim().toLowerCase(); if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) throw odFehler_('format', 'Das ist keine Anwendungs-ID. Sie sieht aus wie 1234abcd-12ab-34cd-56ef-1234567890ab.');
+    r = odHolen_(OD_AUTH_ + 'devicecode', { method: 'post', payload: { client_id: id, scope: OD_SCOPE_ } }); j = odJson_(r);
+    if (!j.device_code) throw odFehler_('ms', 'Microsoft kennt diese Anwendungs-ID nicht oder erlaubt sie nicht für private Konten.' + (j.error_description ? ' Meldung: ' + String(j.error_description).split('\n')[0].slice(0, 200) : ''));
+    odMerk_('ODR_DEV', { id: id, dc: j.device_code, code: String(j.user_code), url: /^https:\/\/([a-z]+\.)*microsoft\.com\//.test(j.verification_uri) ? j.verification_uri : 'https://www.microsoft.com/link', end: Date.now() + (+j.expires_in || 900) * 1000 }); return { od: odStand_() };
+  }
+  if (b.f === 'frage') {
+    D = odLies_('ODR_DEV'); if (!D.dc) return { od: odStand_() };
+    r = odHolen_(OD_AUTH_ + 'token', { method: 'post', payload: { client_id: D.id, grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: D.dc } }); j = odJson_(r);
+    if (/authorization_pending|slow_down/.test(j.error || '') && D.end > Date.now()) return { od: odStand_() };
+    P.deleteProperty('ODR_DEV');
+    if (!j.access_token || !j.refresh_token) throw odFehler_('ms', /declined/.test(j.error || '') ? 'Die Anmeldung wurde abgelehnt.' : /expired/.test(j.error || '') || D.end <= Date.now() ? 'Der Code ist abgelaufen. Bitte beginne neu.' : 'Die Anmeldung hat nicht geklappt. Ist bei Microsoft „Öffentliche Clientflows zulassen“ eingeschaltet?' + (j.error_description ? ' Meldung: ' + String(j.error_description).split('\n')[0].slice(0, 200) : ''));
+    P.setProperty('ODR_ID', D.id); P.setProperty('ODR_C', String(Date.now())); P.setProperty('ODR_TOK', j.refresh_token); P.deleteProperty('ODR_P'); P.deleteProperty('ODR_ST'); CacheService.getScriptCache().removeAll(['odTok']);
+    odUhr_(true); nachts(); return { od: odStand_(), neu: true };
+  }
+  if (b.f === 'aus') { ['ODR_TOK', 'ODR_DEV', 'ODR_P', 'ODR_ST'].forEach(function (k) { P.deleteProperty(k); }); CacheService.getScriptCache().removeAll(['odTok']); odUhr_(false); return { od: odStand_() }; }
+  if (b.f === 'jetzt') { nachts(); return { od: odStand_() }; }
+  // Person anmelden oder ihren Schlüssel erneuern (nur mit dem alten). lead: Dieses Gerät schreibt die Tabellen.
+  if (b.f === 'ich') {
+    if (!P.getProperty('ODR_TOK')) throw odFehler_('odaus', 'OneDrive ist nicht verbunden.'); if (!/^[A-Za-z0-9_-]{1,64}$/.test(b.who || '') || !/^[A-Za-z0-9_-]{30,80}$/.test(b.key || '')) throw odFehler_('format', 'Ungültige Anfrage');
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      A = odLies_('ODR_P'); x = Object.prototype.hasOwnProperty.call(A, b.who) ? A[b.who] : null; var h = odHash_(b.key);
+      if (!x) { if (b.lead === 0) throw odFehler_('odkey', 'Für diese Person ist noch nichts eingeschaltet.'); var dir = odTeile_(String(b.dir || 'Person').replace(/\//g, ' '))[0]; if (Object.keys(A).some(function (k) { return A[k].dir.toLowerCase() === dir.toLowerCase(); })) dir += ' ' + b.who.slice(0, 6); x = A[b.who] = { h: h, dir: dir, dev: '', n: '', at: 0 }; }
+      else if (!gleich_(h, x.h)) { if (!gleich_(odHash_(b.old), x.h)) throw odFehler_('odkey', 'Dieses Gerät kennt deinen Schlüssel für OneDrive nicht. Verbinde es unter Mehr, Meine Geräte.'); x.h = h; }
+      if (b.lead) { x.dev = String(b.dev || '').slice(0, 20); x.n = String(b.n || '').slice(0, 60); } odMerk_('ODR_P', A);
+    } finally { lock.releaseLock(); } return { od: odStand_() };
+  }
+  if (b.f === 'fertig') { odPerson_(b); A = odLies_('ODR_P'); A[b.who].at = Date.now(); odMerk_('ODR_P', A); return { od: odStand_() }; }
+  if (b.f === 'leg') return { b: (b.files || []).slice(0, 20).map(function (f) { return odSchreib_(odPfad_(b, f.p), f.b != null ? Utilities.base64Decode(f.b) : Utilities.newBlob(String(f.t)).getBytes(), f.b != null ? 'application/octet-stream' : 'text/plain; charset=utf-8'); }) };
+  if (b.f === 'liste') return { l: odListe_(odPfad_(b, b.p)) };
+  if (b.f === 'hole') return { b: odLesen_(odPfad_(b, b.p)) };
+  return { ok: false, code: 'format', msg: 'Unbekannte Anfrage' };
+}
+function odUhr_(an) {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'nachts') ScriptApp.deleteTrigger(t); });
+  if (an) ScriptApp.newTrigger('nachts').timeBased().everyDays(1).atHour(3).create();
+}
+/** Jede Nacht, ohne dass ein Gerät an sein muss: alle gemeinsamen Einträge als Datei, die sich in der App zurückholen lässt. Eine je Wochentag und eine je Monat, so überschreibt ein Fehler nie alles. */
+function nachts() {
+  if (!PropertiesService.getScriptProperties().getProperty('ODR_TOK')) return; var st = odLies_('ODR_ST');
+  try {
+    var items = {}, n = 0; rows_(tabelle_()).forEach(function (r) { if (r.json && r.type !== 'share') { items[r.id] = { type: r.type, data: JSON.parse(r.json) }; n++; } });
+    if (!n) throw odFehler_('leer', 'In der Tabelle steht nichts, was sich sichern lässt.');
+    var d = new Date(), tag = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'), few = st.n > 20 && n < st.n / 2;
+    var B = Utilities.newBlob(JSON.stringify({ app: 'Familien-App', hinweis: 'Diese Datei schreibt die Familien-App bei jeder Sicherung neu.', version: 1, tag: tag, items: items }, null, 1)).getBytes();
+    var wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][new Date(tag + 'T12:00:00Z').getUTCDay()];
+    odSchreib_(['Sicherung', few ? 'Familie-Sicherung auffällig klein ' + tag + '.json' : 'Familie-Sicherung ' + wd + '.json'], B, 'application/json');
+    if (!few) odSchreib_(['Sicherung', 'Familie-Sicherung ' + tag.slice(0, 7) + '.json'], B, 'application/json');
+    odMerk_('ODR_ST', { at: Date.now(), n: n, err: few ? 'In der Tabelle stehen viel weniger Einträge als zuletzt (' + n + ' statt ' + st.n + '). Prüfe bitte, ob etwas fehlt. Die früheren Sicherungen sind noch da.' : '' });
+  } catch (x) { st.err = x && x.od ? x.message : 'Die nächtliche Sicherung ist fehlgeschlagen: ' + String(x && x.message || x).slice(0, 200); odMerk_('ODR_ST', st); }
 }
 
 // ------------------------------------------------------------------ Lampen und Steckdosen über Tuya

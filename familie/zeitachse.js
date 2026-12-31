@@ -313,5 +313,7 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
     sheet(`<h2>${esc(o.n || "Ort ohne Namen")}</h2><p>${one(o.c, "Ein Besuch", "Besuche")}, zusammen ${dur(o.ms)}</p>${mapHtml()}<ul class="list">${L1.slice(0, 50).map(v => `<li><button class="body" data-zt="${ZA.day(v.a)}">${esc(L.wdm(ZA.day(v.a)))}${ZA.day(v.a).slice(0, 4)}<small>ab ${time(v.a)}, ${dur(v.b - v.a)}</small></button></li>`).join("")}</ul>${L1.length > 50 ? '<p class="mute">Gezeigt werden die letzten 50.</p>' : ""}<div class="row"><button class="btn" id="zn">${o.n ? "Umbenennen" : "Benennen"}</button><button class="btn main" data-x>Schließen</button></div>`, s => { mapBind(o.v); s.querySelectorAll("[data-zt]").forEach(b => { b.onclick = () => { view = b.dataset.zt; closeSheet(); render(); scrollTo(0, 0); }; }); $("zn").onclick = () => show(o.v); });
   }
   async function wipe() { if (!confirm("Alle Orte und Ortsnamen löschen" + (synced() ? ", auf allen deinen Geräten" : "") + "? Deine Zeitachse in Google Maps bleibt." + (state().mode && state().mode !== "aus" ? " Die Aufzeichnung läuft weiter." : ""))) return; if (can()) NATIVE.trackDrop(Date.now()); if (await keep({ list: [], names: {}, gone: {} })) { view = find = ""; render(); toast("Gelöscht"); } }
-  return { load, own, tick, collect, forBackup };
+  /** Sicherungsdatei aus OneDrive: dieselbe Vorschau wie beim Einlesen von Hand */
+  async function restore(t) { await load(); if (!D) throw new Error(err); preview(await readAll([new File([t], "Zeitachse.json")], () => { })); }
+  return { load, own, tick, collect, forBackup, restore };
 })();
