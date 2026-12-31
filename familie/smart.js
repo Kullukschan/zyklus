@@ -38,7 +38,7 @@ if (typeof document !== "undefined") window.SMART = (() => {
   }
   /** Stand holen. Solange die Leitung steht, meldet die Schaltzentrale Änderungen von selbst. */
   function look(now) {
-    if (DEMO || BG || !P) return Promise.resolve(); if (run) return run; const age = Date.now() - asked; if (!now && (L1 && L1.live() && age < FRESH || age < 6e4)) return Promise.resolve(); asked = Date.now();
+    if (DEMO || BG || !P || !FERN.can()) return Promise.resolve(); if (run) return run; const age = Date.now() - asked; if (!now && (L1 && L1.live() && age < FRESH || age < 6e4)) return Promise.resolve(); asked = Date.now();
     const was = shape(); return run = line().ask({ b: "stand" }).then(() => { err = ""; }, e => { err = e.message; }).then(() => { run = null; after(was); });
   }
   const send = b => DEMO ? new Promise(r => setTimeout(r, 300)) : line().ask(b);
@@ -63,12 +63,13 @@ if (typeof document !== "undefined") window.SMART = (() => {
   async function join(code) {
     closeSheet(); toast("Wird gekoppelt …", 20000);
     try {
-      const key = await FERN.pair(code, ((S.me && pname(S.me)) || "Handy") + (NATIVE ? "" : ", Browser")); if (L1) L1.close(); L1 = null; P = { key, dev: [], at: 0 }; keep(); err = ""; asked = 0; toast("Gekoppelt. Die Geräte werden geholt …", 4000);
+      const key = await FERN.pair(code, ((S.me && pname(S.me)) || "Handy")); if (L1) L1.close(); L1 = null; P = { key, dev: [], at: 0 }; keep(); err = ""; asked = 0; toast("Gekoppelt. Die Geräte werden geholt …", 4000);
       await new Promise(r => setTimeout(r, 1200)); const p = look(true); quiet(render); await p;
     } catch (e) { toast(e.message, 8000); }
   }
   const INTRO = `<p>Lampen und Steckdosen schaltet die App <b>Schaltzentrale</b> auf dem alten Handy zu Hause. Kopple dieses Gerät einmal damit, dann geht es auch von unterwegs.</p><ol class="steps"><li>Öffne auf dem alten Handy die <b>Schaltzentrale</b>, tippe unten auf <b>Familie-App</b> und dann auf <b>Handy koppeln</b>.</li><li>Tippe hier auf <b>Code scannen</b> und halte die Kamera davor.</li></ol><div class="row"><button class="btn main" id="smq">Code scannen</button></div><p class="mute">Jedes Gerät der Familie wird einzeln gekoppelt und bekommt einen eigenen Schlüssel. In der Schaltzentrale kannst du es jederzeit wieder entfernen.</p>`;
   PAGES.smart = { t: "Lampen und Steckdosen", s: () => { const X = list().filter(r => !r.x), n = X.filter(r => r.v && r.on).length; return X.length ? n ? n === 1 ? "Eins ist an" : n + " sind an" : "Alles aus" : "Schalten, auch von unterwegs"; }, r: v => {
+    if (!DEMO && !FERN.can()) { v.innerHTML = `<p><b>Hier geht das Schalten nicht.</b> Lampen und Steckdosen schaltest du in der Android-App der Familie, ab Version 1.47. Im Browser und auf dem iPhone geht es nicht, weil der Vermittler ntfy.sh keine Befehle von Webseiten annimmt.</p>`; return; }
     if (!DEMO && !P) { v.innerHTML = INTRO; $("smq").onclick = () => SCAN.open("haus", join); return; }
     look(); const X = list(), A = X.filter(r => !r.x), H = X.filter(r => r.x), G = SMARTM.rooms(A);
     v.innerHTML = (err ? `<p class="late" role="status">${esc(err)}${X.length ? " Der angezeigte Stand kann veraltet sein." : ""}</p>` : "") +
@@ -81,6 +82,6 @@ if (typeof document !== "undefined") window.SMART = (() => {
   } };
   document.addEventListener("visibilitychange", () => { if (document.hidden && L1 && !run && !Object.keys(wait).length) { L1.close(); asked = 0; } });
   /** Auf „Heute“: nur, was dafür ausgewählt ist */
-  const card = () => { if (!DEMO && (!P || !Object.values(own()).some(o => o.h))) return ""; if (!DEMO) setTimeout(() => look(), 0); const X = list().filter(r => r.h || DEMO); return X.length ? sec("smart", "Lampen und Steckdosen") + (err ? `<p class="late" role="status">${esc(err)}</p>` : "") + `<ul class="list">${X.map(r => row(r)).join("")}</ul>` : ""; };
+  const card = () => { if (!DEMO && (!P || !FERN.can() || !Object.values(own()).some(o => o.h))) return ""; if (!DEMO) setTimeout(() => look(), 0); const X = list().filter(r => r.h || DEMO); return X.length ? sec("smart", "Lampen und Steckdosen") + (err ? `<p class="late" role="status">${esc(err)}</p>` : "") + `<ul class="list">${X.map(r => row(r)).join("")}</ul>` : ""; };
   return { card, bind, put: put1, list, look, join };
 })();

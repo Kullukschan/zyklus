@@ -303,6 +303,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean lens(String jpg) { try { return PhotoProvider.lens(MainActivity.this, android.util.Base64.decode(jpg, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { return false; } }
         @JavascriptInterface public void scanFetch() { Scans.fetch(o -> js("scan", o)); }
         @JavascriptInterface public void plant(String id, String key, String jpg) { byte[] b; try { b = android.util.Base64.decode(jpg, android.util.Base64.DEFAULT); } catch (IllegalArgumentException e) { return; } Scans.plant(id, key, b, o -> js("plant", o)); }
+        /** Verschlüsseltes Päckchen an die Schaltzentrale */
+        @JavascriptInterface public void fernSend(String id, String fach, String text) { Vermittler.send(id, fach, text, o -> js("fern", o)); }
         @JavascriptInterface public void lookup(String id, String url) { Scans.lookup(id, url, o -> js("lookup", o)); }
         @JavascriptInterface public void steps(int days) { if (Steps.has(MainActivity.this, Steps.AR) || Steps.has(MainActivity.this, Steps.HC)) Steps.read(MainActivity.this, Math.min(30, days), o -> js("steps", o)); }
         @JavascriptInterface public void stepsRequest() { runOnUiThread(() -> { if (!(Build.VERSION.SDK_INT >= 34 && ask(REQ_STEPS, Steps.HC))) steps2(); }); }
