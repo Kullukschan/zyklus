@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.net.SocketFactory;
@@ -44,6 +45,7 @@ public final class Zentrale {
         return t;
     });
     private volatile Beobachter beobachter;
+    private final List<Beobachter> horcher = new CopyOnWriteArrayList<>();
     private volatile SocketFactory fabrik = SocketFactory.getDefault();
     private boolean laeuft;
 
@@ -71,6 +73,15 @@ public final class Zentrale {
 
     public void beobachte(Beobachter b) {
         beobachter = b;
+    }
+
+    /** Wie {@link #beobachte}, aber neben der Oberfläche. */
+    void horche(Beobachter b) {
+        horcher.add(b);
+    }
+
+    void vergiss(Beobachter b) {
+        horcher.remove(b);
     }
 
     /** Damit die Leitungen sicher über das WLAN laufen und nicht über das Mobilfunknetz. */
@@ -184,6 +195,7 @@ public final class Zentrale {
     private void melde() {
         Beobachter b = beobachter;
         if (b != null) b.geaendert();
+        for (Beobachter h : horcher) h.geaendert();
     }
 
     private void gefunden(String id, String ip, String version) {

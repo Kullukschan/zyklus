@@ -1,66 +1,86 @@
-/* Lampen und Steckdosen über Tuya schalten. Der Weg führt über den Google-Teil: Nur dort liegen die Zugangsdaten, und er lässt nur Lampen und Steckdosen zu.
-   Das kostenlose Tuya-Kontingent ist begrenzt. Deshalb fragt die App nur nach dem Stand, wenn man die Knöpfe sieht, und nicht regelmäßig im Hintergrund. */
+/* Lampen und Steckdosen über die Schaltzentrale schalten, das alte Handy zu Hause. Der Weg dorthin steht in fern.js, Google und Tuya sind nicht beteiligt.
+   Der Vermittler nimmt nur eine begrenzte Zahl Nachrichten am Tag an. Deshalb fragt die App nur nach dem Stand, wenn man die Knöpfe sieht. */
 "use strict";
 const SMARTM = (() => {
-  const LAMPE = { switch_led_1: "Licht 1", switch_led_2: "Licht 2", switch_led_3: "Licht 3", switch_led_4: "Licht 4" };
-  const part = c => LAMPE[c] || (/^switch_usb\d$/.test(c) ? "USB " + c.slice(-1) : /^switch_\d$/.test(c) ? "Schalter " + c.slice(-1) : c === "light" || c === "switch_led" ? "Licht" : "Schalter");
   /** Kennung für die eigenen Angaben zu einem Schalter in der gemeinsamen Tabelle */
-  const key = (id, c) => "sm" + id + "-" + c;
-  /** Ein Eintrag je Schalter. own: { Kennung: { n: eigener Name, h: auf Heute, x: ausgeblendet } } */
-  const rows = (dev, own) => (dev || []).flatMap(d => d.sw.map(s => { const k = key(d.id, s.c), o = (own || {})[k] || {}, n = d.sw.length > 1 ? d.n + ", " + part(s.c) : d.n; return { k, id: d.id, c: s.c, v: s.v, on: d.on, kind: d.k, n: o.n || n, n0: n, h: !!o.h, x: !!o.x }; })).sort((a, b) => a.n.localeCompare(b.n, "de"));
-  /** Schalter im gemerkten Stand umstellen; liefert false, wenn es ihn nicht gibt */
-  const set = (dev, k, v) => { for (const d of dev || []) for (const s of d.sw) if (key(d.id, s.c) === k) { s.v = v; return true; } return false; };
-  return { part, key, rows, set };
+  const key = (i, d) => "sm" + i + "-" + d, sw = d => d.k.filter(x => x.a === "schalter");
+  /** Ein Eintrag je Schalter. own: { Kennung: { n: eigener Name, h: auf Heute, x: ausgeblendet } }. Regler hängen am ersten Schalter des Geräts. */
+  const rows = (dev, own) => (dev || []).flatMap(d => sw(d).map((s, i) => { const k = key(d.i, s.d), o = (own || {})[k] || {}, n = sw(d).length > 1 ? d.n + ", " + (s.n || "Schalter " + (i + 1)) : d.n; return { k, id: d.i, dp: s.d, v: !!s.v, on: !!d.e, kind: d.l ? "lampe" : "dose", raum: d.r || "", reg: i ? [] : d.k.filter(x => x.a !== "schalter"), n: o.n || n, n0: n, h: !!o.h, x: !!o.x }; })).sort((a, b) => a.n.localeCompare(b.n, "de"));
+  const find = (dev, id, dp) => { const d = (dev || []).find(x => x.i === id); return d && d.k.find(x => x.d === dp); };
+  /** Wert im gemerkten Stand ändern; liefert false, wenn es ihn nicht gibt */
+  const set = (dev, id, dp, v) => { const x = find(dev, id, dp); if (x) x.v = v; return !!x; };
+  /** Nach Raum gruppiert, Geräte ohne Raum zuletzt */
+  const rooms = R => [...new Set(R.map(r => r.raum))].sort((a, b) => !a - !b || a.localeCompare(b, "de")).map(raum => ({ raum, rows: R.filter(r => r.raum === raum) }));
+  return { key, rows, set, rooms };
 })();
 if (typeof module === "object" && module.exports) module.exports = SMARTM;
 
 if (typeof document !== "undefined") window.SMART = (() => {
-  /** Ausgeblendet: Der Weg über ein Tuya-Entwicklerkonto wird nicht mehr verfolgt. Seite und Karte kommen zurück, wenn die Schaltzentrale für zu Hause angebunden ist. */
-  const ON = false;
-  const wait = {}; let run = null, err = "", old = false, tried = 0, checkT = null;
-  const own = () => Object.fromEntries(all("cfg").filter(x => x.sm).map(x => [x.id, x])), T = () => S.tuya || {}, list = () => SMARTM.rows(T().dev, own());
-  const FAKE = () => ({ at: Date.now(), set: true, other: 1, dev: [{ id: "demo000001", n: "Fernseher", k: "dose", on: true, sw: [{ c: "switch_1", v: false }] }, { id: "demo000002", n: "Stehlampe", k: "lampe", on: true, sw: [{ c: "switch_led", v: true }] }, { id: "demo000003", n: "Lichterkette", k: "dose", on: false, sw: [{ c: "switch_1", v: false }] }] });
-  const state = r => wait[r.k] ? "Wird geschaltet …" : !r.on ? "Nicht erreichbar" : r.v ? "An" : "Aus";
-  const row = r => `<li class="smr"><button class="body" data-sme="${esc(r.k)}">${badge(r.kind === "lampe" ? "lampe" : "smart")}<span><b>${esc(r.n)}</b><small data-smt="${esc(r.k)}">${state(r)}</small></span></button><button class="tog" role="switch" aria-checked="${!!r.v}" aria-label="${esc(r.n)}" data-smk="${esc(r.k)}"${wait[r.k] ? " disabled" : ""}><i></i></button></li>`;
+  // Der Schlüssel bleibt auf diesem Gerät: nicht im Abgleich, nicht in der Sicherung
+  const KEY = "familie-haus", FRESH = 54e4, wait = {}; let P = null, L1 = null, run = null, err = "", asked = 0; try { P = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* noch nicht gekoppelt */ }
+  const keep = () => { try { P ? localStorage.setItem(KEY, JSON.stringify(P)) : localStorage.removeItem(KEY); } catch (e) { toast("Der Speicher des Browsers ist voll"); } };
+  const T = () => DEMO ? S.haus || (S.haus = FAKE()) : P || {}, own = () => Object.fromEntries(all("cfg").filter(x => x.sm).map(x => [x.id, x])), list = () => SMARTM.rows(T().dev, own());
+  const FAKE = () => ({ at: Date.now(), dev: [{ i: "demo1", n: "Fernseher", r: "Wohnzimmer", l: false, e: true, k: [{ d: 1, a: "schalter", v: false }] }, { i: "demo2", n: "Stehlampe", r: "Wohnzimmer", l: true, e: true, k: [{ d: 20, a: "schalter", v: true }, { d: 22, a: "helligkeit", v: 70 }, { d: 23, a: "waerme", v: 30 }] }, { i: "demo3", n: "Lichterkette", r: "Balkon", l: false, e: false, k: [{ d: 1, a: "schalter", v: false }] }] });
+  const REG = { helligkeit: "Helligkeit", waerme: "Warm bis kalt" }, state = r => wait[r.k] ? "Wird geschaltet …" : !r.on ? "Nicht erreichbar" : r.v ? "An" : "Aus";
+  const row = (r, reg) => `<li class="smr"><button class="body" data-sme="${esc(r.k)}">${badge(r.kind === "lampe" ? "lampe" : "smart")}<span><b>${esc(r.n)}</b><small data-smt="${esc(r.k)}">${state(r)}</small></span></button><button class="tog" role="switch" aria-checked="${r.v}" aria-label="${esc(r.n)}" data-smk="${esc(r.k)}"${wait[r.k] ? " disabled" : ""}><i></i></button></li>` +
+    (reg && r.reg.length ? `<li class="smg">${r.reg.map(x => `<label>${REG[x.a] || esc(x.a)}<input type="range" min="0" max="100" value="${x.v}" data-smv="${esc(r.id + "|" + x.d + "|" + x.a)}"${r.on ? "" : " disabled"}></label>`).join("")}</li>` : "");
   /** Nur die Schalter auffrischen, ohne die Seite neu zu bauen */
-  function paint() { const by = Object.fromEntries(list().map(r => [r.k, r])); document.querySelectorAll("[data-smk]").forEach(b => { const r = by[b.dataset.smk]; if (r) { b.setAttribute("aria-checked", !!r.v); b.disabled = !!wait[r.k]; } }); document.querySelectorAll("[data-smt]").forEach(x => { const r = by[x.dataset.smt]; if (r) x.textContent = state(r); }); }
-  /** Stand holen, wenn er älter als eine Minute ist; now: auf jeden Fall */
-  function look(now) {
-    if (DEMO) { if (!S.tuya) S.tuya = FAKE(); return Promise.resolve(); }
-    if (BG || !S.conn) return Promise.resolve(); if (run) return now ? run.then(() => look(true)) : run; if (!now && Date.now() - Math.max(tried, T().at || 0) < 6e4) return Promise.resolve(); tried = Date.now();
-    const shape = () => JSON.stringify([err, old, T().set, T().other, list().map(r => [r.k, r.n])]), was = shape(), url = S.conn.url;
-    return run = call({ a: "tuya", f: "list" }).then(r => {
-      if (!S.conn || S.conn.url !== url) return; err = ""; old = false; const keep = list().filter(x => wait[x.k]); S.tuya = { at: Date.now(), set: r.set, dev: r.dev, other: r.other }; keep.forEach(x => SMARTM.set(S.tuya.dev, x.k, x.v)); save();
-    }).catch(e => { old = e.code === "format"; err = old ? "" : e instanceof TypeError ? "Keine Internetverbindung. Der angezeigte Stand kann veraltet sein." : e.message; }).then(() => { run = null; if (shape() !== was) quiet(render); else paint(); });
+  function paint() {
+    const X = list(), by = Object.fromEntries(X.map(r => [r.k, r])), rg = Object.fromEntries(X.flatMap(r => r.reg.map(x => [r.id + "|" + x.d + "|" + x.a, [x, r]])));
+    document.querySelectorAll("[data-smk]").forEach(b => { const r = by[b.dataset.smk]; if (r) { b.setAttribute("aria-checked", r.v); b.disabled = !!wait[r.k]; } }); document.querySelectorAll("[data-smt]").forEach(x => { const r = by[x.dataset.smt]; if (r) x.textContent = state(r); });
+    document.querySelectorAll("[data-smv]").forEach(x => { const y = rg[x.dataset.smv]; if (y) { x.disabled = !y[1].on; if (!x.matches(":active")) x.value = y[0].v; } });
   }
-  /** Schalten. v: an oder aus. Liefert true, wenn Tuya den Befehl angenommen hat. */
+  const shape = () => JSON.stringify([err, !P, list().map(r => [r.k, r.n, r.raum, r.reg.length])]), after = was => shape() !== was ? quiet(render) : paint();
+  function line() {
+    return L1 = L1 || FERN.link(P.key, { off: P.off, clock: o => { P.off = o; keep(); }, on: dev => {
+      if (!P) return; const was = shape(), held = list().filter(r => wait[r.k]); P.dev = dev; P.at = Date.now(); held.forEach(r => SMARTM.set(P.dev, r.id, r.dp, r.v)); err = ""; keep(); after(was);
+    }, gone: () => { const n = P; P = null; L1 = null; keep(); if (n) { toast("Dieses Gerät wurde in der Schaltzentrale entfernt", 6000); quiet(render); } } });
+  }
+  /** Stand holen. Solange die Leitung steht, meldet die Schaltzentrale Änderungen von selbst. */
+  function look(now) {
+    if (DEMO || BG || !P) return Promise.resolve(); if (run) return run; const age = Date.now() - asked; if (!now && (L1 && L1.live() && age < FRESH || age < 6e4)) return Promise.resolve(); asked = Date.now();
+    const was = shape(); return run = line().ask({ b: "stand" }).then(() => { err = ""; }, e => { err = e.message; }).then(() => { run = null; after(was); });
+  }
+  const send = b => DEMO ? new Promise(r => setTimeout(r, 300)) : line().ask(b);
+  /** Schalten. v: an oder aus. Liefert true, wenn das Gerät den Befehl angenommen hat. */
   async function put1(k, v) {
     const r = list().find(x => x.k === k); if (!r || wait[k]) return false; wait[k] = true; paint();
-    try { if (!DEMO) await call({ a: "tuya", f: "put", id: r.id, c: r.c, v }); SMARTM.set(T().dev, k, v); save(); return true; }
-    catch (e) { toast(r.n + ": " + (e instanceof TypeError ? "Keine Internetverbindung." : e.code === "format" ? "Im Google-Teil fehlt noch das neue Code.gs." : e.message), 6000); return false; }
-    finally { delete wait[k]; paint(); if (!DEMO) { clearTimeout(checkT); checkT = setTimeout(() => look(true).then(() => { const n = list().find(x => x.k === k); if (n && !err && !wait[k] && n.v !== v) toast(n.n + " ist noch " + (n.v ? "an." : "aus."), 5000); }), 3000); } }
+    try { await send({ b: "schalte", g: r.id, dp: r.dp, an: v }); SMARTM.set(T().dev, r.id, r.dp, v); asked = Date.now(); if (!DEMO) keep(); return true; } catch (e) { toast(r.n + ": " + e.message, 6000); return false; } finally { delete wait[k]; paint(); }
   }
+  async function level(x) { const [g, dp, art] = x.dataset.smv.split("|"), p = +x.value; SMARTM.set(T().dev, g, +dp, p); try { await send({ b: "stelle", g, art, p }); } catch (e) { toast(e.message, 6000); look(true); } }
   function bind(v) {
     v.querySelectorAll("[data-smk]").forEach(b => { b.onclick = () => put1(b.dataset.smk, b.getAttribute("aria-checked") !== "true"); });
     v.querySelectorAll("[data-sme]").forEach(b => { b.onclick = () => edit(b.dataset.sme); });
+    v.querySelectorAll("[data-smv]").forEach(x => { x.onchange = () => level(x); });
   }
   function edit(k) {
     const r = list().find(x => x.k === k); if (!r) return;
-    sheet(`<h2>${esc(r.n)}</h2><form id="smf"><label class="f">Name in der App<input type="text" name="n" maxlength="60" value="${esc(r.n)}" autocomplete="off"></label><label class="c"><input type="checkbox" name="h"${r.h ? " checked" : ""}><span>Auf „Heute“ zeigen</span></label><label class="c"><input type="checkbox" name="x"${r.x ? " checked" : ""}><span>In der Liste ausblenden</span></label><p class="mute">Gilt für alle verbundenen Geräte der Familie. In der Tuya-App heißt es „${esc(r.n0)}“.</p><div class="row"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn main">Speichern</button></div></form>`, () => {
+    sheet(`<h2>${esc(r.n)}</h2><form id="smf"><label class="f">Name in der App<input type="text" name="n" maxlength="60" value="${esc(r.n)}" autocomplete="off"></label><label class="c"><input type="checkbox" name="h"${r.h ? " checked" : ""}><span>Auf „Heute“ zeigen</span></label><label class="c"><input type="checkbox" name="x"${r.x ? " checked" : ""}><span>In der Liste ausblenden</span></label><p class="mute">Gilt für alle verbundenen Geräte der Familie. In der Schaltzentrale heißt es „${esc(r.n0)}“.</p><div class="row"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn main">Speichern</button></div></form>`, () => {
       $("smf").onsubmit = e => { e.preventDefault(); const d = fd(e.target), n = d.n.trim(); closeSheet(); put("cfg", { sm: 1, n: n && n !== r.n0 ? n : "", h: !!d.h && !d.x, x: !!d.x }, k); };
     });
   }
-  const STEPS = `<h2>Einmal einrichten</h2><ol><li>Koppelt eure Geräte in der App <b>Smart Life</b> oder <b>Tuya Smart</b>, falls noch nicht geschehen.</li><li>Leg am Computer auf <b>iot.tuya.com</b> ein kostenloses Entwicklerkonto und ein Cloud-Projekt an und verknüpfe dort dein App-Konto.</li><li>Trag Access ID und Access Secret im Google-Teil unter <b>Projekteinstellungen</b>, <b>Skripteigenschaften</b> ein. Schick sie niemandem, auch nicht in einem Chat.</li><li>Starte dort einmal <b>tuyaPruefen</b>.</li></ol><p>Jeder Schritt steht genau in der Anleitung, Abschnitt „Lampen und Steckdosen“.</p>`;
-  if (ON) PAGES.smart = { t: "Lampen und Steckdosen", s: () => { const X = list().filter(r => !r.x), n = X.filter(r => r.v && r.on).length; return X.length ? n ? n === 1 ? "Eins ist an" : n + " sind an" : "Alles aus" : "Über Tuya schalten, auch von unterwegs"; }, r: v => {
-    look(); const X = list(), A = X.filter(r => !r.x), H = X.filter(r => r.x), t = T();
-    if (!DEMO && !S.conn) { v.innerHTML = '<p>Zum Schalten braucht die App den Google-Teil. Verbinde sie zuerst unter <b>Google und zweites Handy</b>.</p><div class="row"><button class="btn main" id="smg">Verbinden</button></div>'; $("smg").onclick = () => go("mehr", "google"); return; }
-    v.innerHTML = (old ? '<p class="late">Dein Google-Teil kennt Tuya noch nicht. Füg dort das neue <b>Code.gs</b> ein und stell es als neue Version bereit.</p>' : err ? `<p class="late" role="status">${esc(err)}</p>` : "") +
-      (A.length ? `<ul class="list">${A.map(row).join("")}</ul><p class="mute">Tippe auf einen Namen, um ihn zu ändern oder das Gerät auf „Heute“ zu zeigen.</p>` : t.set === false || old ? STEPS : run ? '<p class="empty" role="status">Geräte werden geholt …</p>' : H.length ? '<p class="empty">Alle Geräte sind ausgeblendet.</p>' : t.set ? '<p class="empty">Tuya meldet keine Lampe oder Steckdose. Ist dein App-Konto im Tuya-Projekt verknüpft?</p>' : "") +
-      (H.length ? `<details><summary><span>Ausgeblendet<small>${H.length}</small></span></summary><ul class="list">${H.map(row).join("")}</ul></details>` : "") +
-      (t.other ? `<p class="mute">${t.other === 1 ? "Ein weiteres Gerät wird" : t.other + " weitere Geräte werden"} hier nicht angeboten. Die App schaltet nur Lampen und Steckdosen.</p>` : "") + '<div class="row"><button class="btn" id="smn">Stand neu holen</button></div>';
-    bind(v); $("smn").onclick = () => { $("smn").disabled = true; look(true).then(() => { if (v.isConnected) render(); }); };
+  /** Mit dem Code vom Bildschirm der Schaltzentrale koppeln */
+  async function join(code) {
+    closeSheet(); toast("Wird gekoppelt …", 20000);
+    try {
+      const key = await FERN.pair(code, ((S.me && pname(S.me)) || "Handy") + (NATIVE ? "" : ", Browser")); if (L1) L1.close(); L1 = null; P = { key, dev: [], at: 0 }; keep(); err = ""; asked = 0; toast("Gekoppelt. Die Geräte werden geholt …", 4000);
+      await new Promise(r => setTimeout(r, 1200)); const p = look(true); quiet(render); await p;
+    } catch (e) { toast(e.message, 8000); }
+  }
+  const INTRO = `<p>Lampen und Steckdosen schaltet die App <b>Schaltzentrale</b> auf dem alten Handy zu Hause. Kopple dieses Gerät einmal damit, dann geht es auch von unterwegs.</p><ol class="steps"><li>Öffne auf dem alten Handy die <b>Schaltzentrale</b>, tippe unten auf <b>Familie-App</b> und dann auf <b>Handy koppeln</b>.</li><li>Tippe hier auf <b>Code scannen</b> und halte die Kamera davor.</li></ol><div class="row"><button class="btn main" id="smq">Code scannen</button></div><p class="mute">Jedes Gerät der Familie wird einzeln gekoppelt und bekommt einen eigenen Schlüssel. In der Schaltzentrale kannst du es jederzeit wieder entfernen.</p>`;
+  PAGES.smart = { t: "Lampen und Steckdosen", s: () => { const X = list().filter(r => !r.x), n = X.filter(r => r.v && r.on).length; return X.length ? n ? n === 1 ? "Eins ist an" : n + " sind an" : "Alles aus" : "Schalten, auch von unterwegs"; }, r: v => {
+    if (!DEMO && !P) { v.innerHTML = INTRO; $("smq").onclick = () => SCAN.open("haus", join); return; }
+    look(); const X = list(), A = X.filter(r => !r.x), H = X.filter(r => r.x), G = SMARTM.rooms(A);
+    v.innerHTML = (err ? `<p class="late" role="status">${esc(err)}${X.length ? " Der angezeigte Stand kann veraltet sein." : ""}</p>` : "") +
+      (A.length ? G.map(g => (G.length > 1 || g.raum ? `<h2>${esc(g.raum || "Ohne Raum")}</h2>` : "") + `<ul class="list">${g.rows.map(r => row(r, true)).join("")}</ul>`).join("") + '<p class="mute">Tippe auf einen Namen, um ihn zu ändern oder das Gerät auf „Heute“ zu zeigen.</p>' : run ? '<p class="empty" role="status">Geräte werden geholt …</p>' : H.length ? '<p class="empty">Alle Geräte sind ausgeblendet.</p>' : err ? "" : '<p class="empty">In der Schaltzentrale ist noch kein Gerät eingerichtet.</p>') +
+      (H.length ? `<details><summary><span>Ausgeblendet<small>${H.length}</small></span></summary><ul class="list">${H.map(r => row(r)).join("")}</ul></details>` : "") +
+      `<div class="row">${X.length ? '<button class="btn" id="sma">Alles aus</button>' : ""}<button class="btn" id="smn">Stand neu holen</button>${DEMO ? "" : '<button class="btn" id="smd">Entkoppeln</button>'}</div>`;
+    bind(v); $("smn").onclick = () => { $("smn").disabled = true; look(true).then(() => { if (v.isConnected) quiet(render); }); };
+    if ($("sma")) $("sma").onclick = async () => { $("sma").disabled = true; try { await send({ b: "allesaus" }); if (DEMO) list().forEach(r => SMARTM.set(T().dev, r.id, r.dp, false)); paint(); toast("Alles ist aus"); } catch (e) { toast(e.message, 8000); } if ($("sma")) $("sma").disabled = false; };
+    if ($("smd")) $("smd").onclick = () => { if (!confirm("Dieses Gerät von der Schaltzentrale trennen? Entferne es danach auch dort.")) return; if (L1) L1.close(); L1 = null; P = null; keep(); render(); };
   } };
+  document.addEventListener("visibilitychange", () => { if (document.hidden && L1 && !run && !Object.keys(wait).length) { L1.close(); asked = 0; } });
   /** Auf „Heute“: nur, was dafür ausgewählt ist */
-  const card = () => { if (!ON) return ""; if (!DEMO && !Object.values(own()).some(o => o.h)) return ""; if (DEMO) look(); else setTimeout(() => look(), 0); const X = list().filter(r => r.h || DEMO); return X.length ? sec("smart", "Lampen und Steckdosen") + `<ul class="list">${X.map(row).join("")}</ul>` : ""; };
-  return { card, bind, put: put1, list, look };
+  const card = () => { if (!DEMO && (!P || !Object.values(own()).some(o => o.h))) return ""; if (!DEMO) setTimeout(() => look(), 0); const X = list().filter(r => r.h || DEMO); return X.length ? sec("smart", "Lampen und Steckdosen") + (err ? `<p class="late" role="status">${esc(err)}</p>` : "") + `<ul class="list">${X.map(r => row(r)).join("")}</ul>` : ""; };
+  return { card, bind, put: put1, list, look, join };
 })();

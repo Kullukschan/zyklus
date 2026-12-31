@@ -2,7 +2,9 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.1, erste Stufe.** Getestet mit nachgebauten Geräten und einem nachgebauten Tuya-Server auf einem simulierten Handy mit Android 9. Noch nicht getestet mit echten Lampen, einem echten Tuya-Konto und neueren Android-Versionen.
+**Stand: Version 0.2.** Das Schalten zu Hause läuft auf einem echten alten Handy mit echten Geräten. Neu ist das Schalten aus der Familie-App, auch von unterwegs. Es ist mit nachgebauten Geräten, einem simulierten Handy mit Android 9 und dem echten Vermittler ntfy.sh getestet, noch nicht mit echten Lampen.
+
+Aktualisieren: Installiere die neue `Schaltzentrale.apk` einfach über die alte. Deine Geräte bleiben erhalten. Lösch die alte vorher nicht.
 
 ## Was du brauchst
 
@@ -29,6 +31,33 @@ Nach einem Neustart startet die App von selbst. Hat das alte Handy eine Bildschi
 - Auf den Namen tippen: umbenennen, Raum ändern, entfernen.
 - **Alles aus** schaltet alle Lampen und Steckdosen aus.
 
+## Aus der Familie-App schalten
+
+1. Tippe in der Schaltzentrale unten auf **Familie-App koppeln** und dann auf **Handy koppeln**. Es erscheint ein QR-Code.
+2. Öffne auf deinem Handy die Familie-App ab Version 1.46, **Mehr**, **Lampen und Steckdosen**, und tippe auf **Code scannen**. Halte die Kamera vor das alte Handy oder tippe die 20 Zeichen ab.
+3. Fertig. Schalte zum Ausprobieren am Handy das WLAN aus und versuch es über das Mobilfunknetz.
+
+Jedes Handy koppelst du einzeln, mit einem neuen Code. Unter **Familie-App** siehst du alle gekoppelten Handys, wann sie zuletzt geschaltet haben, und kannst sie entfernen. Ein entferntes Handy kann sofort nicht mehr schalten.
+
+**So ist es abgesichert:**
+
+- Das alte Handy baut die Verbindung nach außen selbst auf. Am Router wird nichts freigegeben, und von außen ist zu Hause nichts erreichbar.
+- Als Vermittler dient der freie Dienst [ntfy.sh](https://ntfy.sh). Er reicht verschlüsselte Päckchen weiter und bekommt die Anweisung, sie nicht aufzuheben. Er sieht, wann etwas gesendet wird und von welchem Internetanschluss, aber nicht, was. Deine Gerätekennungen und Schlüssel verlassen das alte Handy nicht.
+- Jedes gekoppelte Handy hat einen eigenen, zufälligen Schlüssel. Der QR-Code dient nur dazu, ihn einmal zu übergeben, und ist danach wertlos.
+- Ein Befehl gilt eine Minute und nur einmal. Ein mitgeschnittener lässt sich nicht wiederholen.
+
+ntfy.sh nimmt 250 Nachrichten am Tag je Internetanschluss an, einmal Schalten braucht zwei. Fällt der Dienst aus, geht das Schalten aus der Familie-App nicht, in der Schaltzentrale schon.
+
+## Neue Geräte aufnehmen
+
+1. Richte die neue Lampe oder Steckdose zuerst in Smart Life oder Tuya Smart ein, im selben WLAN wie das alte Handy, und gib ihr dort Namen und Raum.
+2. Tippe in der Schaltzentrale auf **Geräte aus Smart Life holen** und scanne den QR-Code wie beim ersten Mal. Bekannte Geräte behalten ihren Namen und Raum, das neue kommt dazu.
+3. In der Familie-App erscheint es von selbst, sobald du **Lampen und Steckdosen** öffnest. Die Handys musst du nicht neu koppeln.
+
+Denselben Weg gehst du, wenn du ein Gerät in Smart Life neu gekoppelt hast oder „Schlüssel passt nicht mehr“ erscheint.
+
+**Beim Kaufen:** Es muss WLAN haben und mit Smart Life oder Tuya Smart laufen. Zigbee- und Bluetooth-Geräte gehen noch nicht, auch keine Heizungen, Schlösser oder Kameras. Matter-Geräte ohne Smart Life sind nicht getestet.
+
 ## Wie viel Tuya noch drinsteckt
 
 - **Einmal nötig:** Jedes Gerät hat einen geheimen Schlüssel, und nur Tuya kennt ihn. Die App holt ihn mit Schritt 3 und 4 ab und meldet sich danach bei Tuya wieder ab. Ein Entwicklerkonto brauchst du nicht, und verlängern musst du nichts.
@@ -42,7 +71,7 @@ Nach einem Neustart startet die App von selbst. Hat das alte Handy eine Bildschi
 - Die Schlüssel liegen verschlüsselt auf dem alten Handy und werden nicht in Sicherungen übernommen. Die App zeigt sie nirgends an. Schick sie auch nicht in einen Chat.
 - Dein Tuya-Passwort gibst du nie in der App ein.
 - Die App schaltet bewusst nur Lampen und Steckdosen, keine Schlösser, Tore, Heizungen oder Kameras.
-- Wer das alte Handy in der Hand hat, kann schalten.
+- Wer das alte Handy in der Hand hat, kann schalten und Handys koppeln. Eine Bildschirmsperre hilft.
 
 ## Wenn etwas nicht klappt
 
@@ -51,19 +80,20 @@ Nach einem Neustart startet die App von selbst. Hat das alte Handy eine Bildschi
 | Suche im WLAN … | Das Gerät hat sich noch nicht gemeldet. Bis zu einer Minute warten. |
 | Nicht erreichbar | Kein Strom, anderes WLAN, oder eine andere App hält die Leitung. Viele Geräte erlauben nur eine Verbindung. Smart Life auf anderen Handys schließen. |
 | Schlüssel passt nicht mehr | Das Gerät wurde neu gekoppelt. Geräte noch einmal aus Smart Life holen. |
+| Familie-App: kein Internet | Das alte Handy erreicht den Vermittler nicht. WLAN und Router prüfen. Es verbindet sich von selbst wieder. |
+| Familie-App: Tagesgrenze erreicht | Am nächsten Tag geht es weiter. In der Schaltzentrale selbst kannst du weiter schalten. |
 | Nicht übernommen: hängt an einer Funkzentrale | Zigbee- und Bluetooth-Geräte gehen noch nicht. |
 
 Wenn das Abholen per QR-Code scheitert, schick mir die Fehlermeldung. Zur Not lässt sich ein Gerät mit ID und Schlüssel **von Hand eintragen**.
 
 ## Was als Nächstes kommt
 
-1. **Von unterwegs schalten, über die Familien-App.** Das alte Handy hält dafür selbst eine Verbindung nach draußen und wartet auf Befehle. Am Router muss nichts geöffnet werden. Nur Geräte, die du vorher zu Hause gekoppelt hast, dürfen schalten.
-2. **Codewort.** Ihr sprecht es beide selbst ein. Bis es fällt, wird nur auf dem Gerät gelauscht und nichts gespeichert.
+**Codewort.** Ihr sprecht es beide selbst ein. Bis es fällt, wird nur auf dem Gerät gelauscht und nichts gespeichert.
 
 ## Für Entwickler
 
 - `android/src/de/didi/schaltzentrale/kern`: Protokoll, Suche, Abholen, Befehle. Reines Java, läuft auch ohne Android.
 - `android/src/de/didi/schaltzentrale/app`: Dienst, verschlüsselter Speicher, Oberfläche.
-- Alles, was schaltet, geht als `Befehl` durch `Zentrale.ausfuehren`. Fernzugriff und Sprache sollen denselben Weg nehmen.
-- Bauen: `android/build.sh`. Testen: `test/test.py`. Beide erklären oben, was sie brauchen.
+- Alles, was schaltet, geht als `Befehl` durch `Zentrale.ausfuehren`. Der Fernzugriff (`kern/Fernzugriff.java`, Gegenstück `familie/fern.js`) nimmt denselben Weg, die Sprache soll es auch.
+- Bauen: `android/build.sh`. Testen: `test/test.py` (Geräte) und `test/test_fern.py` (Familie-App über einen echten ntfy-Server). Alle erklären oben, was sie brauchen.
 - Protokoll nach [TinyTuya](https://github.com/jasonacox/tinytuya) (MIT), Abholen nach [tuya-device-sharing-sdk](https://github.com/tuya/tuya-device-sharing-sdk) (MIT), QR-Code von [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) (MIT).

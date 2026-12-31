@@ -22,8 +22,8 @@ final class Tresor implements Zentrale.Speicher {
     private static final String NAME = "geraete";
     private final AtomicFile datei;
 
-    Tresor(Context c) {
-        datei = new AtomicFile(new File(c.getFilesDir(), "geraete.bin"));
+    Tresor(Context c, String name) {
+        datei = new AtomicFile(new File(c.getFilesDir(), name));
     }
 
     private static SecretKey schluessel() throws GeneralSecurityException, IOException {
@@ -46,7 +46,7 @@ final class Tresor implements Zentrale.Speicher {
             c.init(Cipher.DECRYPT_MODE, schluessel(), new GCMParameterSpec(128, Arrays.copyOf(b, 12)));
             return new String(c.doFinal(b, 12, b.length - 12), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | RuntimeException e) {
-            throw new IOException("Geräteliste lässt sich nicht entschlüsseln", e);
+            throw new IOException("Gespeichertes lässt sich nicht entschlüsseln", e);
         }
     }
 
@@ -59,7 +59,7 @@ final class Tresor implements Zentrale.Speicher {
             iv = c.getIV();
             inhalt = c.doFinal(s.getBytes(StandardCharsets.UTF_8));
         } catch (GeneralSecurityException | RuntimeException e) {
-            throw new IOException("Geräteliste lässt sich nicht verschlüsseln", e);
+            throw new IOException("Speichern lässt sich nicht verschlüsseln", e);
         }
         FileOutputStream f = datei.startWrite();
         try {

@@ -19,6 +19,8 @@ public class KernTest {
         Zentrale z = new Zentrale(sp);
         z.start();
         Tuya t = null;
+        Fernzugriff f = null;
+        String[] handys = {null};
         BufferedReader r = new BufferedReader(new InputStreamReader(System.in));
         for (String zeile; (zeile = r.readLine()) != null; ) {
             String[] a = zeile.split(" ");
@@ -45,6 +47,24 @@ public class KernTest {
                     case "qr": t = new Tuya(a[1], a[2]); aus = t.qrText(); break;
                     case "bestaetigt": aus = "" + t.bestaetigt(); break;
                     case "holen": { Tuya.Ergebnis e = t.geraete(); t.abmelden(); z.uebernehmen(e.geraete); aus = e.geraete.size() + " " + e.ausgelassen; break; }
+                    case "fern": // fern adresse des vermittlers
+                        if (f != null) f.stopp();
+                        f = new Fernzugriff(z, new Zentrale.Speicher() {
+                            public String lesen() { return handys[0]; }
+                            public void schreiben(String s) { handys[0] = s; }
+                        }, a[1], u -> (java.net.HttpURLConnection) u.openConnection());
+                        f.start();
+                        break;
+                    case "code": aus = f.koppeln(); break;
+                    case "gekoppelt": aus = "" + f.gekoppelt(a[1]) + " " + f.codeGilt(a[1]); break;
+                    case "fernstand": aus = "" + f.stand(); break;
+                    case "handys": {
+                        StringBuilder s = new StringBuilder();
+                        for (Fernzugriff.Handy h : f.handys()) s.append(h.name).append(h.zuletzt > 0 ? "+" : "-").append(' ');
+                        aus = s.toString().trim();
+                        break;
+                    }
+                    case "handyweg": f.entfernen(f.handys().get(0).id); break;
                     default: aus = "?";
                 }
             } catch (Exception e) {
