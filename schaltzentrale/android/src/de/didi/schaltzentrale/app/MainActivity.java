@@ -60,7 +60,10 @@ public final class MainActivity extends Activity {
     private Zentrale zentrale;
     /** null, wenn die Liste der Handys nicht zu lesen ist. */
     private Fernzugriff fern;
+    private Ohr ohr;
     private LinearLayout inhalt;
+    private ScrollView rolle;
+    private String seite = "";
     private String aufbau = "";
     private boolean uebersicht;
     /** Zählt hoch, sobald ein Verbinden-Vorgang nicht mehr gilt, etwa nach „Zurück“. */
@@ -69,7 +72,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        ScrollView s = new ScrollView(this);
+        ScrollView s = rolle = new ScrollView(this);
         s.setFillViewport(true);
         FrameLayout mitte = new FrameLayout(this);
         inhalt = new LinearLayout(this);
@@ -91,7 +94,12 @@ public final class MainActivity extends Activity {
         } catch (IOException e) {
             fern = null;
         }
-        Dienst.start(this);
+        try {
+            ohr = Haus.ohr(this);
+        } catch (IOException e) {
+            defekt();
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         zeigeUebersicht();
@@ -107,6 +115,8 @@ public final class MainActivity extends Activity {
         };
         zentrale.beobachte(b);
         if (fern != null) fern.beobachte(b);
+        ohr.beobachte(() -> haupt.post(this::ohrGeaendert));
+        Dienst.start(this, true);
         auffrischen();
     }
 
@@ -114,6 +124,7 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         if (zentrale != null) zentrale.beobachte(null);
         if (fern != null) fern.beobachte(null);
+        if (ohr != null) ohr.beobachte(null);
         super.onStop();
     }
 
@@ -138,8 +149,10 @@ public final class MainActivity extends Activity {
     // Übersicht
 
     private void zeigeUebersicht() {
+        hoerStand = null;
         vorgang++;
         uebersicht = true;
+        seite = "";
         aufbau = "";
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         auffrischen();
@@ -189,6 +202,11 @@ public final class MainActivity extends Activity {
             TextView familie = knopf("", false, v -> zeigeHandys());
             inhalt.addView(abstand(familie, 10));
             frisch.add(() -> familie.setText(fern != null && fern.handys().isEmpty() ? "Familie-App koppeln" : "Familie-App: " + leitung()));
+        }
+        if (!alle.isEmpty()) {
+            TextView hoeren = knopf("", false, v -> zeigeMithoeren());
+            inhalt.addView(abstand(hoeren, 10));
+            frisch.add(() -> hoeren.setText("Mithören: " + (ohr.stand() == Ohr.Stand.HOERT ? "an" : ohr.an() ? "eingeschaltet, hört gerade nicht" : "aus")));
         }
         View akku = abstand(knopf("Dauerbetrieb erlauben", false, v -> akku()), 10);
         inhalt.addView(akku);
@@ -413,6 +431,123 @@ public final class MainActivity extends Activity {
     @SuppressLint("BatteryLife")
     private void akku() {
         startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+    }
+
+    // Mithören
+
+    /** Nicht null, solange die Seite „Mithören“ offen ist */
+    private TextView hoerStand;
+
+    private void ohrGeaendert() {
+        if (hoerStand != null) {
+            hoerStand.setText(hoerText());
+            // Fertig geladen oder erst jetzt sind die unbekannten Namen zu sehen: neu aufbauen
+            if (ohr.stand() != gezeigt && ohr.stand() != Ohr.Stand.BEREITET_VOR) zeigeMithoeren();
+        }
+        auffrischen();
+    }
+
+    private Ohr.Stand gezeigt;
+
+    private String hoerText() {
+        switch (ohr.stand()) {
+            case HOERT: return "Hört mit." + (ohr.zuletzt().isEmpty() ? "" : " Zuletzt: " + ohr.zuletzt() + ", " + DateFormat.getTimeInstance(DateFormat.SHORT, Locale.GERMANY).format(new Date(ohr.zuletztUm())) + " Uhr.");
+            case BEREITET_VOR: return "Wird vorbereitet …";
+            case LAEDT: return "Sprachmodell wird geladen, " + ohr.prozent() + " %";
+            case KEINE_ERLAUBNIS: return "Android erlaubt dieser App das Mikrofon noch nicht.";
+            case MODELL_FEHLT: return ohr.fehler().isEmpty() ? "Das Sprachmodell fehlt noch." : ohr.fehler();
+            case STOERUNG: return ohr.fehler();
+            case OEFFNEN: return "Wird gleich wieder gestartet …";
+            default: return "Aus. Das Mikrofon wird nicht benutzt.";
+        }
+    }
+
+    private void zeigeMithoeren() {
+        uebersicht = false;
+        vorgang++;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        leer("Mithören");
+        gezeigt = ohr.stand();
+        inhalt.addView(text("Klatsche zweimal oder sag „Licht“. Nach dem Ton hast du sieben Sekunden für den Raum, zum Beispiel „Schlafzimmer“. Ist dort Licht an, geht es aus, sonst an. Es geht auch in einem Satz: „Licht Küche aus“.", 16, R.color.text));
+        LinearLayout k = karte();
+        k.addView(wahl("Mithören", ohr.an(), an -> {
+            ohr.an(an);
+            if (an && !ohr.erlaubt()) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2);
+            else hoerWechsel();
+        }));
+        hoerStand = text(hoerText(), 15, R.color.leise);
+        k.addView(hoerStand);
+        if (ohr.an() && ohr.stand() == Ohr.Stand.MODELL_FEHLT) k.addView(abstand(knopf("Sprachmodell laden (" + Ohr.MODELL_MB + " MB)", true, v -> ohr.modellHolen()), 12));
+        if (ohr.an() && ohr.stand() == Ohr.Stand.KEINE_ERLAUBNIS) k.addView(abstand(knopf("Mikrofon in den Einstellungen erlauben", true, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))), 12));
+        k.addView(wahl("Auf Klatschen hören", ohr.klatschen(), an -> ohr.setze("klatschen", an)));
+        k.addView(wahl("Töne zur Bestätigung", ohr.toene(), an -> ohr.setze("toene", an)));
+        inhalt.addView(k);
+        inhalt.addView(abstand(text("Ausgewertet wird alles auf diesem Handy. Nichts davon wird gespeichert oder verschickt. Beim ersten Einschalten lädt die App einmal ein Sprachmodell (" + Ohr.MODELL_MB + " MB).", 15, R.color.leise), 10));
+
+        List<Geraet> alle = zentrale.geraete();
+        java.util.LinkedHashSet<String> raeume = new java.util.LinkedHashSet<>();
+        for (Geraet g : alle) if (!g.raum.isEmpty()) raeume.add(g.raum);
+        ueberschrift("Räume");
+        for (String raum : raeume) {
+            LinearLayout r = karte();
+            String ruf = ohr.rufname(raum).isEmpty() ? raum : ohr.rufname(raum);
+            r.addView(text(raum, 18, R.color.text));
+            List<String> fremd = ohr.unbekannt(ruf);
+            if (!fremd.isEmpty()) r.addView(text("„" + android.text.TextUtils.join(" ", fremd) + "“ kennt die Spracherkennung nicht. Tippe hier und gib einen anderen Rufnamen ein.", 14, R.color.warnung));
+            else r.addView(text("Hört auf „" + ruf + "“", 14, R.color.leise));
+            r.setOnClickListener(v -> {
+                LinearLayout f = formular();
+                EditText e = feld(f, "Rufname", ruf, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+                new AlertDialog.Builder(this).setTitle(raum).setView(f).setPositiveButton("Speichern", (d, w) -> {
+                    String n = e.getText().toString().trim();
+                    ohr.rufname(raum, n.equals(raum) ? "" : n);
+                    zeigeMithoeren();
+                }).setNegativeButton("Abbrechen", null).show();
+            });
+            inhalt.addView(r);
+        }
+        if (raeume.isEmpty()) inhalt.addView(text("Noch hat kein Gerät einen Raum. Tippe in der Übersicht auf einen Namen, um einen einzutragen.", 15, R.color.leise));
+        ueberschrift("Was schaltet mit dem Raum?");
+        LinearLayout m = karte();
+        for (Geraet g : alle) if (!g.raum.isEmpty()) m.addView(wahl(g.name + " (" + g.raum + ")", ohr.hoert(g), an -> ohr.hoert(g, an)));
+        m.addView(text("Steckdosen sind anfangs aus, damit ein Ruf nichts abschaltet, was laufen soll. Jedes Gerät hört außerdem auf seinen eigenen Namen, wenn die Spracherkennung ihn kennt.", 14, R.color.leise));
+        inhalt.addView(m);
+        inhalt.addView(abstand(knopf("Zurück", false, x -> zeigeUebersicht()), 16));
+    }
+
+    private void hoerWechsel() {
+        Dienst.start(this, true);
+        if (ohr.an() && ohr.erlaubt() && !ohr.modellDa()) ohr.modellHolen();
+        haupt.postDelayed(() -> {
+            if (hoerStand != null) zeigeMithoeren();
+        }, 300);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int frage, String[] was, int[] antwort) {
+        if (frage == 2) hoerWechsel();
+    }
+
+    private interface Wahl {
+        void geaendert(boolean an);
+    }
+
+    private View wahl(String name, boolean an, Wahl w) {
+        @SuppressLint("UseSwitchCompatOrMaterialCode") Switch s = new Switch(this);
+        s.setText(name);
+        s.setTextSize(16);
+        s.setTextColor(getColor(R.color.text));
+        s.setMinHeight(dp(48));
+        s.setChecked(an);
+        s.setOnCheckedChangeListener((b, x) -> w.geaendert(x));
+        return s;
+    }
+
+    private void ueberschrift(String s) {
+        TextView r = text(s, 15, R.color.leise);
+        r.setTypeface(Typeface.DEFAULT_BOLD);
+        r.setPadding(dp(4), dp(22), 0, 0);
+        inhalt.addView(r);
     }
 
     // Familie-App
@@ -654,6 +789,9 @@ public final class MainActivity extends Activity {
         inhalt.removeAllViews();
         frisch.clear();
         inhalt.addView(titel(titel));
+        // Eine neue Seite beginnt oben, dieselbe bleibt beim Auffrischen, wo sie ist
+        if (!titel.equals(seite)) rolle.scrollTo(0, 0);
+        seite = titel;
     }
 
     private int dp(int n) {

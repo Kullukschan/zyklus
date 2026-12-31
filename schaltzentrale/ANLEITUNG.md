@@ -2,7 +2,7 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.3.** Schalten zu Hause und aus der Familie-App, auch von unterwegs, läuft mit echten Geräten. Neu sind Farben. Sie sind mit nachgebauten Lampen getestet, noch nicht mit echten.
+**Stand: Version 0.4.** Schalten zu Hause und aus der Familie-App, auch von unterwegs, läuft mit echten Geräten. Farben (seit 0.3) und Mithören (neu) sind mit nachgebauten Lampen und Tonaufnahmen getestet, noch nicht in einer echten Wohnung.
 
 Aktualisieren: Installiere die neue `Schaltzentrale.apk` einfach über die alte. Deine Geräte bleiben erhalten. Lösch die alte vorher nicht.
 
@@ -31,6 +31,30 @@ Nach einem Neustart startet die App von selbst. Hat das alte Handy eine Bildschi
 - Farben: Farblampen haben Farbfelder und einen Regler für den Farbton. Eine Farbe schaltet die Lampe auch an, das weiße Feld stellt sie zurück auf weißes Licht. Die Felder erscheinen von selbst, neu holen musst du die Lampen nicht.
 - Auf den Namen tippen: umbenennen, Raum ändern, entfernen.
 - **Alles aus** schaltet alle Lampen und Steckdosen aus.
+
+## Mit Klatschen oder Stimme schalten
+
+1. Tippe in der Schaltzentrale unten auf **Mithören** und schalte es ein. Erlaube das Mikrofon. Die App lädt einmal ein Sprachmodell (47 MB) und braucht dafür Internet und etwa 150 MB freien Speicher.
+2. **Klatsche zweimal** oder sag **„Licht“**. Nach dem Ton hast du sieben Sekunden.
+3. Sag den Raum, zum Beispiel **„Schlafzimmer“**. Ist dort ein Licht an, gehen alle aus, sonst gehen alle an.
+
+Es geht auch in einem Satz:
+
+- „Licht Schlafzimmer“, „Licht Küche aus“, „Licht im Wohnzimmer an“
+- „Licht Wohnzimmer blau“ (rot, orange, gelb, grün, türkis, blau, lila, rosa, weiß)
+- „Licht Wohnzimmer dunkler“ oder „heller“
+- „Licht Stehlampe“ für ein einzelnes Gerät mit seinem Namen
+- „Licht alles aus“ für alle Lampen
+
+**Gut zu wissen:**
+
+- Sprich den Befehl für sich, mit einer kurzen Pause davor und danach. Mitten im Gespräch reagiert die App absichtlich nicht.
+- Räume heißen so wie in der Übersicht. Kennt die Spracherkennung einen Namen nicht, steht das auf der Seite **Mithören**. Tippe dort auf den Raum und gib einen anderen Rufnamen ein.
+- **Steckdosen hören anfangs nicht auf den Raum**, damit ein Ruf nichts abschaltet, was laufen soll. Hängt eine Lampe an einer Steckdose, schalte sie unter **Was schaltet mit dem Raum?** ein.
+- Laufen Fernseher oder Musik laut, versteht die App schlechter. Stell das Handy nicht direkt daneben.
+- Ab Android 11 darf eine App das Mikrofon nach einem Neustart erst wieder benutzen, wenn du sie einmal öffnest. Die Meldung oben am Bildschirm erinnert dich daran.
+
+**Was mit dem Ton passiert:** Er wird nur auf dem alten Handy ausgewertet und sofort verworfen. Nichts wird gespeichert, nichts verschickt, es gibt kein Protokoll. Schaltest du **Mithören** aus, ist auch das Mikrofon aus.
 
 ## Aus der Familie-App schalten
 
@@ -87,14 +111,11 @@ Denselben Weg gehst du, wenn du ein Gerät in Smart Life neu gekoppelt hast oder
 
 Wenn das Abholen per QR-Code scheitert, schick mir die Fehlermeldung. Zur Not lässt sich ein Gerät mit ID und Schlüssel **von Hand eintragen**.
 
-## Was als Nächstes kommt
-
-**Codewort.** Ihr sprecht es beide selbst ein. Bis es fällt, wird nur auf dem Gerät gelauscht und nichts gespeichert.
-
 ## Für Entwickler
 
 - `android/src/de/didi/schaltzentrale/kern`: Protokoll, Suche, Abholen, Befehle. Reines Java, läuft auch ohne Android.
 - `android/src/de/didi/schaltzentrale/app`: Dienst, verschlüsselter Speicher, Oberfläche.
-- Alles, was schaltet, geht als `Befehl` durch `Zentrale.ausfuehren`. Der Fernzugriff (`kern/Fernzugriff.java`, Gegenstück `familie/fern.js`) nimmt denselben Weg, die Sprache soll es auch.
-- Bauen: `android/build.sh`. Testen: `test/test.py` (Geräte) und `test/test_fern.py` (Familie-App über einen echten ntfy-Server). Alle erklären oben, was sie brauchen.
+- Alles, was schaltet, geht als `Befehl` durch `Zentrale.ausfuehren`. Der Fernzugriff (`kern/Fernzugriff.java`, Gegenstück `familie/fern.js`) und die Sprache (`kern/Gehoer.java`, `kern/Sprache.java`, `app/Ohr.java`) nehmen denselben Weg.
+- Bauen: `android/build.sh`. Testen: `test/test.py` (Geräte) und `test/test_fern.py` (Familie-App über einen echten ntfy-Server). `test/test_sprache.py` prüft, was aus Wörtern wird, `test/SprachTest.java` die Erkennung an Tonaufnahmen. Alle erklären oben, was sie brauchen.
+- Spracherkennung: [Vosk](https://alphacephei.com/vosk/) mit dem Modell `vosk-model-small-de-0.15` (Apache 2.0) und JNA (Apache 2.0). Beim Bauen und beim Laden wird die Prüfsumme verglichen.
 - Protokoll nach [TinyTuya](https://github.com/jasonacox/tinytuya) (MIT), Abholen nach [tuya-device-sharing-sdk](https://github.com/tuya/tuya-device-sharing-sdk) (MIT), QR-Code von [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) (MIT).

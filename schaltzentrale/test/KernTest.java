@@ -12,6 +12,7 @@ public class KernTest {
     static String gespeichert;
 
     public static void main(String[] x) throws Exception {
+        System.setOut(new java.io.PrintStream(System.out, true, "UTF-8"));
         Zentrale.Speicher sp = new Zentrale.Speicher() {
             public String lesen() { return gespeichert; }
             public void schreiben(String s) { gespeichert = s; }
@@ -21,7 +22,8 @@ public class KernTest {
         Tuya t = null;
         Fernzugriff f = null;
         String[] handys = {null};
-        BufferedReader r = new BufferedReader(new InputStreamReader(System.in));
+        Sprache sprache = new Sprache();
+        BufferedReader r = new BufferedReader(new InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
         for (String zeile; (zeile = r.readLine()) != null; ) {
             String[] a = zeile.split(" ");
             String aus = "ok";
@@ -32,6 +34,21 @@ public class KernTest {
                         break;
                     case "schalte": aus = tue(z, a[1].equals("alle") ? Befehl.allesAus() : Befehl.schalte(a[1], Integer.parseInt(a[2]), a[3].equals("an"))); break;
                     case "stelle": aus = tue(z, Befehl.stelle(a[1], Befehl.Tat.valueOf(a[2]), Integer.parseInt(a[3]))); break;
+                    case "raum": z.umbenennen(a[1], a[2].replace('_', ' '), a.length > 3 ? a[3].replace('_', ' ') : ""); break;
+                    case "klatsch": sprache.geklatscht(Long.parseLong(a[1])); break;
+                    case "sag": { // sag zeit wort wort:sicherheit ...
+                        java.util.Map<String, String> ruf = new java.util.HashMap<>();
+                        ruf.put("WC", "Toilette");
+                        sprache.stelle(z.geraete(), ruf, new java.util.HashSet<>(), new java.util.HashSet<>());
+                        java.util.List<Gehoer.Wort> w = new java.util.ArrayList<>();
+                        for (int i = 2; i < a.length; i++) { String[] p = a[i].split(":"); w.add(new Gehoer.Wort(p[0], p.length > 1 ? Double.parseDouble(p[1]) : 1)); }
+                        Sprache.Ergebnis e = sprache.satz(w, Long.parseLong(a[1]));
+                        if (e == null) { aus = "nichts"; break; }
+                        if (e.wartet) { aus = "wartet"; break; }
+                        for (Befehl b : e.befehle) tue(z, b);
+                        aus = e.text + " " + e.befehle.size();
+                        break;
+                    }
                     case "farbe": aus = tue(z, Befehl.farbe(a[1], Integer.parseInt(a[2]), Integer.parseInt(a[3]))); break;
                     case "weiss": aus = tue(z, Befehl.weiss(a[1])); break;
                     case "farben": {

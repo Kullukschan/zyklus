@@ -9,12 +9,18 @@ import java.io.IOException;
 final class Haus {
     private static Zentrale zentrale;
     private static Fernzugriff fern;
+    private static Ohr ohr;
 
     private Haus() {}
 
     static synchronized Zentrale zentrale(Context c) throws IOException {
         if (zentrale == null) zentrale = new Zentrale(new Tresor(c.getApplicationContext(), "geraete.bin"));
         return zentrale;
+    }
+
+    static synchronized Ohr ohr(Context c) throws IOException {
+        if (ohr == null) ohr = new Ohr(c.getApplicationContext(), zentrale(c));
+        return ohr;
     }
 
     static synchronized Fernzugriff fern(Context c) throws IOException {
