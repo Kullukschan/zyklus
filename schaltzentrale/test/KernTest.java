@@ -1,0 +1,65 @@
+package de.didi.schaltzentrale.kern;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/** Wird von test.py gesteuert: eine Zeile hinein, eine Zeile heraus. */
+public class KernTest {
+    static String gespeichert;
+
+    public static void main(String[] x) throws Exception {
+        Zentrale.Speicher sp = new Zentrale.Speicher() {
+            public String lesen() { return gespeichert; }
+            public void schreiben(String s) { gespeichert = s; }
+        };
+        Zentrale z = new Zentrale(sp);
+        z.start();
+        Tuya t = null;
+        BufferedReader r = new BufferedReader(new InputStreamReader(System.in));
+        for (String zeile; (zeile = r.readLine()) != null; ) {
+            String[] a = zeile.split(" ");
+            String aus = "ok";
+            try {
+                switch (a[0]) {
+                    case "hand": // hand id schluessel ip version
+                        z.uebernehmen(Collections.singletonList(new Geraet(a[1], a[1], "", false, a[2], a[3].equals("-") ? null : a[3], a[4].equals("-") ? null : a[4], Collections.<Kanal>emptyList())));
+                        break;
+                    case "schalte": aus = tue(z, a[1].equals("alle") ? Befehl.allesAus() : Befehl.schalte(a[1], Integer.parseInt(a[2]), a[3].equals("an"))); break;
+                    case "stelle": aus = tue(z, Befehl.stelle(a[1], Befehl.Tat.valueOf(a[2]), Integer.parseInt(a[3]))); break;
+                    case "zeige": {
+                        StringBuilder s = new StringBuilder();
+                        for (Geraet g : z.geraete()) {
+                            s.append(g.id).append('=').append(g.zustand).append(':').append(g.raum).append(':');
+                            for (Kanal k : g.kanaele) s.append(k.dp).append(k.art.charAt(0)).append(k.art.equals(Kanal.SCHALTER) ? "" + g.an(k) : "" + g.prozent(k)).append(k.name.replace(" ", "")).append(',');
+                            s.append(' ');
+                        }
+                        aus = s + "fremd=" + z.unbekannte();
+                        break;
+                    }
+                    case "entferne": z.entfernen(a[1]); break;
+                    case "neustart": z.stopp(); z = new Zentrale(sp); z.start(); break;
+                    case "qr": t = new Tuya(a[1], a[2]); aus = t.qrText(); break;
+                    case "bestaetigt": aus = "" + t.bestaetigt(); break;
+                    case "holen": { Tuya.Ergebnis e = t.geraete(); t.abmelden(); z.uebernehmen(e.geraete); aus = e.geraete.size() + " " + e.ausgelassen; break; }
+                    default: aus = "?";
+                }
+            } catch (Exception e) {
+                aus = "FEHLER " + e.getMessage();
+            }
+            System.out.println(aus);
+            System.out.flush();
+        }
+    }
+
+    static String tue(Zentrale z, Befehl b) throws Exception {
+        CountDownLatch l = new CountDownLatch(1);
+        String[] r = {"zeit"};
+        z.ausfuehren(b, (List<String> f) -> { r[0] = f.isEmpty() ? "ok" : "nicht " + f; l.countDown(); });
+        l.await(15, TimeUnit.SECONDS);
+        return r[0];
+    }
+}
