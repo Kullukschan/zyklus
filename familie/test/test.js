@@ -869,7 +869,7 @@ test("Fotoalbum: Inhalt prüfen, Paket und mehrere Geräte", () => {
 
 test("Fernschalten: In der Android-App verschickt der Java-Teil das Päckchen, im Browser geht es nicht", async () => {
   const F = require("../fern.js"), key = Buffer.alloc(32, 7).toString("base64"), out = [], alt = globalThis.fetch;
-  globalThis.document = {}; globalThis.fetch = async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"event":"open"}\n')); } }));
+  globalThis.document = {}; globalThis.fetch = async (u, o) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"event":"open"}\n')); o.signal.addEventListener("abort", () => c.error(new Error("zu"))); } }));
   try {
     A.equal(F.can(), false); await A.rejects(F.link(key).ask({ b: "stand" }), e => e.code === "app");
     let antwort = { status: 403, body: "" }; globalThis.FamNative = { fernSend: (id, fach, text) => { out.push([fach, text]); setTimeout(() => F.native(Object.assign({ id }, antwort)), 0); } };
