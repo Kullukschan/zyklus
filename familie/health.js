@@ -28,7 +28,7 @@ window.HEALTH = (function () {
   /** Freigaben der anderen entschlüsseln */
   async function open() {
     if (DEMO || !S.conn) return; let neu = false; const ids = {};
-    for (const s of all("share")) { if (s.who === S.me || s.kind === "save" || s.kind === "own") continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
+    for (const s of all("share")) { if (s.who === S.me || s.kind === "save" || s.kind === "own" || s.kind === "alb") continue; ids[s.id] = 1; if (OPEN[s.id] && OPEN[s.id].enc === s.enc) continue; try { OPEN[s.id] = { enc: s.enc, who: s.who, kind: s.kind, d: await unseal(s.enc) }; neu = true; } catch (e) { OPEN[s.id] = { enc: s.enc }; } }
     Object.keys(OPEN).forEach(k => { if (!ids[k]) { delete OPEN[k]; neu = true; } });
     if (neu) quiet(render);
   }

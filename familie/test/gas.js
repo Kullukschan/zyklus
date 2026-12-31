@@ -13,28 +13,9 @@ function tuyaServer(t, u, o) {
   const m = /^\/v1\.0\/iot-03\/devices\/(\w+)\/commands$/.exec(x.pathname), d = m && t.list.find(y => y.id === m[1]); if (!d) return no(1106, "permission deny"); if (!d.online) return no(2001, "device is offline");
   JSON.parse(body).commands.forEach(c => { if (!t.stuck) d.status.find(s => s.code === c.code).value = c.value; }); return ok(true);
 }
-/** Nachgebautes Microsoft: Anmeldung mit Code und der App-Ordner in OneDrive. m.files: { Pfad: Buffer }, Ordner müssen vor dem Schreiben da sein */
-function msServer(m, u, o) {
-  const x = new URL(u), q = typeof o.payload === "object" && !Buffer.isBuffer(o.payload) && !Array.isArray(o.payload) ? o.payload : {}, R = (c, j) => ({ c, j }); m.calls.push(o.method + " " + x.host + decodeURIComponent(x.pathname)); m.n = (m.n || 0) + 1;
-  if (m.down) throw new Error("Address unavailable");
-  if (x.host === "dl.example") { if (o.headers) return R(401, {}); return { c: 200, buf: m.files[decodeURIComponent(x.pathname.slice(1))] }; }
-  if (x.host === "login.microsoftonline.com") {
-    if (!x.pathname.startsWith("/consumers/")) return R(400, { error: "wrong_tenant" }); if (x.pathname.endsWith("openid-configuration")) return R(200, {});
-    if (q.client_id !== m.id) return R(400, { error: "unauthorized_client", error_description: "AADSTS700016: unbekannt\nTrace" });
-    if (x.pathname.endsWith("/devicecode")) return /offline_access/.test(q.scope) && !/Files.ReadWrite( |$)/.test(q.scope) ? R(200, { device_code: "dc1", user_code: "ABCD1234", verification_uri: "https://www.microsoft.com/link", expires_in: 900, interval: 5 }) : R(400, { error: "scope" });
-    if (/device_code$/.test(q.grant_type)) return m.signed ? R(200, { access_token: m.tok = "at" + m.n, refresh_token: m.ref = "rt" + m.n, expires_in: 3600 }) : R(400, { error: "authorization_pending" });
-    return q.refresh_token === m.ref || q.refresh_token === m.ref0 ? (m.ref0 = m.ref, R(200, { access_token: m.tok = "at" + m.n, refresh_token: m.ref = "rt" + m.n, expires_in: 3600 })) : R(400, { error: "invalid_grant" });
-  }
-  if (o.headers.Authorization !== "Bearer " + m.tok) return R(401, {}); if (m.full && o.method === "put") return R(507, { error: { code: "quotaLimitReached" } });
-  const t = /^\/v1\.0\/me\/drive\/special\/approot(?::\/(.*?))?(?::)?(\/children|\/content)?$/.exec(decodeURIComponent(x.pathname)); if (!t) return R(400, {}); const p = t[1] || "", par = p.includes("/") ? p.replace(/\/[^/]*$/, "") : "";
-  if (o.method === "put") { if (par && !m.dirs.has(par)) return R(404, {}); m.files[p] = Buffer.from(o.payload); return R(201, { name: p, size: m.cut ? 1 : m.files[p].length }); }
-  if (o.method === "post") { const n = (p ? p + "/" : "") + JSON.parse(o.payload).name; if (p && !m.dirs.has(p)) return R(404, {}); if (m.dirs.has(n)) return R(409, {}); m.dirs.add(n); return R(201, {}); }
-  if (t[2] === "/children") { if (p && !m.dirs.has(p)) return R(404, {}); const kid = k => k.startsWith(p ? p + "/" : "") && !k.slice(p ? p.length + 1 : 0).includes("/"), nm = k => k.slice(p ? p.length + 1 : 0), A = Object.keys(m.files).filter(kid).map(k => ({ name: nm(k), size: m.files[k].length, lastModifiedDateTime: new Date().toISOString() })).concat([...m.dirs].filter(kid).map(k => ({ name: nm(k), folder: {} }))), s = +(x.searchParams.get("$skip") || 0); return R(200, Object.assign({ value: A.slice(s, s + 2) }, s + 2 < A.length ? { "@odata.nextLink": x.origin + x.pathname + "?$skip=" + (s + 2) } : {})); }
-  return m.files[p] ? R(200, { name: p, size: m.files[p].length, "@microsoft.graph.downloadUrl": "https://dl.example/" + encodeURIComponent(p) }) : R(404, {});
-}
 module.exports = function (opts) {
   opts = opts || {};
-  const ms = { calls: [], files: {}, dirs: new Set(), id: "11111111-2222-3333-4444-555555555555" }, cache = {}, tuya = { calls: [], list: [], fail: null, down: false }, props = {}, sheets = {}, log = [], mails = [], triggers = [];
+  const cache = {}, tuya = { calls: [], list: [], fail: null, down: false }, props = {}, sheets = {}, log = [], mails = [], triggers = [];
   const cal = { "ich@example.org": {}, "arbeit@example.org": {}, "nur-lesen@example.org": {} };
   class Range { constructor(s, r, c, n, m) { Object.assign(this, { s, r, c, n, m }); }
     setNumberFormat() { return this; }
@@ -63,13 +44,13 @@ module.exports = function (opts) {
   };
   const ctx = {
     console, Calendar: opts.noCalendar ? undefined : Calendar, Logger: { log: x => log.push(x) }, Session: { getScriptTimeZone: () => process.env.TZ || "Europe/Berlin" },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => k in props ? props[k] : null, setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => k in props ? props[k] : null, setProperty: (k, v) => { props[k] = String(v); } }) },
     SpreadsheetApp: { create: () => { const id = "s" + Object.keys(sheets).length, s = mkSheet(); sheets[id] = s; return { getId: () => id, getSheets: () => [s], getSheetByName: () => s }; }, openById: id => sheets[id] ? { getSheetByName: () => sheets[id] } : api("weg"), flush() { } },
     LockService: { getScriptLock: () => ({ waitLock() { }, tryLock: () => true, releaseLock() { } }) },
     ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1), newTrigger: f => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ create: () => triggers.push({ getHandlerFunction: () => f }) }) }) }) }) },
-    Utilities: { base64Decode: t => signed(Buffer.from(t, "base64")), base64Encode: B => Buffer.from(B).toString("base64"), newBlob: t => ({ getBytes: () => signed(Buffer.from(t, "utf8")) }), Charset: { UTF_8: "u8" }, DigestAlgorithm: { SHA_256: "s" }, computeDigest: (a, t) => signed(crypto.createHash("sha256").update(t, "utf8").digest()), computeHmacSha256Signature: (t, k) => signed(crypto.createHmac("sha256", k).update(t, "utf8").digest()), getUuid: () => crypto.randomUUID(), formatDate: (d, z, f) => { const p = n => String(n).padStart(2, "0"); return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); } },
+    Utilities: { Charset: { UTF_8: "u8" }, DigestAlgorithm: { SHA_256: "s" }, computeDigest: (a, t) => signed(crypto.createHash("sha256").update(t, "utf8").digest()), computeHmacSha256Signature: (t, k) => signed(crypto.createHmac("sha256", k).update(t, "utf8").digest()), getUuid: () => crypto.randomUUID(), formatDate: (d, z, f) => { const p = n => String(n).padStart(2, "0"); return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); } },
     CacheService: { getScriptCache: () => ({ get: k => k in cache ? cache[k] : null, put: (k, v, s) => { if (!(s > 0 && s <= 21600) || v.length > 1e5) throw new Error("Cache"); cache[k] = v; }, removeAll: K => K.forEach(k => { delete cache[k]; }) }) },
-    UrlFetchApp: { fetch: (u, o) => { if (/microsoft|dl\.example/.test(new URL(u).host)) { const r = msServer(ms, u, o); return { getContentText: () => r.buf ? r.buf.toString() : JSON.stringify(r.j), getContent: () => signed(r.buf), getResponseCode: () => r.c }; } if (tuya.down) throw new Error("Address unavailable"); const r = tuyaServer(tuya, u, o); return { getContentText: () => typeof r === "string" ? r : JSON.stringify(r), getResponseCode: () => 200 }; } },
+    UrlFetchApp: { fetch: (u, o) => { if (tuya.down) throw new Error("Address unavailable"); const r = tuyaServer(tuya, u, o); return { getContentText: () => typeof r === "string" ? r : JSON.stringify(r), getResponseCode: () => 200 }; } },
     MailApp: { sendEmail: m => mails.push(m) },
     ContentService: { MimeType: { JSON: "json" }, createTextOutput: t => ({ t, setMimeType() { return this; } }) }
   };
@@ -85,5 +66,5 @@ module.exports = function (opts) {
       if (rq.method === "GET") { rs.writeHead(200, { "content-type": "text/plain" }); return rs.end("läuft"); }
       let b = ""; rq.setEncoding("utf8"); rq.on("data", d => b += d); rq.on("end", () => { const id = String(++n); store[id] = post(b, Object.fromEntries(u.searchParams)); rs.writeHead(302, Object.assign({ location: `http://localhost:${srv.address().port}/echo/${id}` }, cors)); rs.end(); }); });
     srv.listen(port || 0, () => res({ port: srv.address().port, close: () => srv.close(), down })); });
-  return { ms, tuya, cache, ctx, props, sheets, log, mails, triggers, cal, post, call: (b, q) => JSON.parse(post(b, q)), serve };
+  return { tuya, cache, ctx, props, sheets, log, mails, triggers, cal, post, call: (b, q) => JSON.parse(post(b, q)), serve };
 };

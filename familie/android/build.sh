@@ -8,7 +8,7 @@ SDK=${SDK:?SDK fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-familie}; OUT=${OUT:-
 CODE=${CODE:-44}; NAME=${NAME:-$(sed -n 's/^const VERSION = { n: "\([0-9.]*\)".*/\1/p' ../version.js)}
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex,assets/web/familie}
 cp "$WEB"/{model.js,qrcode.js} "$OUT/assets/web/"
-cp ../{index.html,style.css,logic.js,demo.js,zeichen.js,app.js,leute.js,geld.js,ocr.js,vorrat.js,rezepte.js,beleg.js,fahrplan.js,taetig.js,arbeit.js,import.js,kalimp.js,produkt.js,bild.js,scan.js,auto.js,sicherung.js,onedrive.js,erinnern.js,woche.js,sport.js,fitimp.js,zeitachse.js,tags.js,health.js,nacht.js,schlafimp.js,wach.js,frei.js,geraete.js,pflanzen.js,smart.js,etikett.js,bons.js,kassen.js,ausgaben.js,liste.js,bank.js,sprache.js,version.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
+cp ../{index.html,style.css,logic.js,demo.js,zeichen.js,app.js,leute.js,geld.js,ocr.js,vorrat.js,rezepte.js,beleg.js,fahrplan.js,taetig.js,arbeit.js,import.js,kalimp.js,produkt.js,bild.js,scan.js,auto.js,sicherung.js,album.js,erinnern.js,woche.js,sport.js,fitimp.js,zeitachse.js,tags.js,health.js,nacht.js,schlafimp.js,wach.js,frei.js,geraete.js,pflanzen.js,smart.js,etikett.js,bons.js,kassen.js,ausgaben.js,liste.js,bank.js,sprache.js,version.js,start.js,manifest.webmanifest,icon-180.png,icon-192.png} "$OUT/assets/web/familie/"
 cp -r ../ocr ../scan ../bild ../ton ../pdf "$OUT/assets/web/familie/"; rm "$OUT/assets/web/familie/bild/"{werkzeug.py,begriffe.txt,bild-1.onnx} # das Bildmodell lädt die App beim ersten Foto nach
 cp ../icon-512.png res/drawable/icon.png
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"

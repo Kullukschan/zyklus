@@ -55,11 +55,9 @@ window.catList = v => L.CATS.concat(v && v !== "Einnahme" && !L.CATS.includes(v)
 // ------------------------------------------------------------------ Fotos von Bons, nur auf diesem Gerät
 window.BONPIC = (() => {
   const DB = "familie-bons", tx = async (mode, f) => { const d = await new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore("o"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); try { return await new Promise((ok, no) => { const t = d.transaction("o", mode), q = f(t.objectStore("o")); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
-  /** Ältere Fotos liegen nur noch in OneDrive. full merkt sich, wofür wirklich alle da waren; lost, wo OneDrive nicht erreichbar war. */
-  const full = new Set(), lost = new Set();
-  const load = async id => { let a = []; try { a = (await tx("readonly", s => s.get(id)) || {}).p || []; } catch (e) { /* kein Speicher */ } const c = await OD.photo(id); if (c === null) { lost.add(id); full.delete(id); return a; } lost.delete(id); full.add(id); return [...new Set(c.concat(a))]; };
+  const load = async id => { try { return (await tx("readonly", s => s.get(id)) || {}).p || []; } catch (e) { return []; } };
   const list = async () => { if (DEMO) return []; const K = await tx("readonly", s => s.getAllKeys()), V1 = await tx("readonly", s => s.getAll()); return K.map((id, i) => ({ id, at: V1[i].at, p: V1[i].p })).filter(x => x.p && x.p.length); }, away = id => tx("readwrite", s => s.delete(id));
-  const save1 = async (id, p) => { await tx("readwrite", s => p.length ? s.put({ at: Date.now(), p }, id) : s.delete(id)); if (full.has(id)) OD.photoBack(id); }, drop = async id => { try { await tx("readwrite", s => s.delete(id)); } catch (e) { /* kein Speicher */ } OD.drop(id); };
+  const save1 = (id, p) => tx("readwrite", s => p.length ? s.put({ at: Date.now(), p }, id) : s.delete(id)), drop = id => save1(id, []).catch(() => { /* kein Speicher */ });
   /** Fotos zu Einträgen, die es seit über einem Monat nicht mehr gibt */
   const tidy = async () => { if (DEMO || !all("money").length) return; try { const K = await tx("readonly", s => s.getAllKeys()); for (const k of K) if (!S.items[k]) { const o = await tx("readonly", s => s.get(k)); if (o && Date.now() - o.at > 26e8) await drop(k); } } catch (e) { /* kein Speicher */ } };
   /** Blob oder Bild → kleines JPEG */
@@ -67,7 +65,7 @@ window.BONPIC = (() => {
     if (typeof src === "string") return src; const im = await createImageBitmap(src), k = Math.min(1, 1000 / im.width, 3000 / im.height), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .65);
   }
   function show(p) { const d = document.createElement("div"); d.className = "pv"; d.innerHTML = '<button type="button" class="btn">Schließen</button><div></div>'; p.forEach(s => { const i = new Image(); i.src = s; i.alt = "Foto vom Kassenbon"; d.lastChild.append(i); }); d.firstChild.onclick = () => d.remove(); $("modal").append(d); d.firstChild.focus(); }
-  return { lost, list, away, load, save: save1, drop, tidy, small, show };
+  return { list, away, load, save: save1, drop, tidy, small, show };
 })();
 
 // ------------------------------------------------------------------ Bon vorhanden? Aufheben für Umtausch und Garantie
@@ -82,7 +80,7 @@ window.bindKeep = (x, pics, back) => {
   // Zum Aufheben gehört ein Foto, weil Thermopapier verblasst. Wer den Haken selbst setzt oder wegnimmt, behält seine Wahl.
   function auto() { const c = $("kf"); if (c && !own) c.checked = F.umo.checked || F.gao.checked || !!(F.tx && F.tx.value); }
   const paint = () => {
-    if (!$("kp")) return; $("kp").innerHTML = `${P && P.length ? `<div class="bpics">${P.map((s, i) => `<button type="button" data-bp="${i}" aria-label="Foto ${i + 1} vom Bon ansehen"><img src="${s}" alt=""></button>`).join("")}</div>` : ""}${far ? '<p class="mute">${BONPIC.lost.has(x.id) ? "Das Foto liegt in OneDrive. Dafür braucht dieses Gerät gerade Internet." : "Das Foto liegt auf dem Gerät, mit dem es gemacht wurde."}</p>' : ""}${fresh.length ? `<label class="c"><input type="checkbox" id="kf"> <span>Foto vom Bon behalten<small>${OD.ready() ? "Es wird in OneDrive gesichert." : "Es bleibt nur auf diesem Gerät."} Thermopapier verblasst mit der Zeit.</small></span></label>` : ""}<div class="row">${!fresh.length ? '<label class="btn small">Foto dazu<input type="file" id="kn" accept="image/*" capture="environment"></label>' : ""}${P && P.length ? '<button type="button" class="btn small" id="kx">Fotos entfernen</button>' : ""}</div>`;
+    if (!$("kp")) return; $("kp").innerHTML = `${P && P.length ? `<div class="bpics">${P.map((s, i) => `<button type="button" data-bp="${i}" aria-label="Foto ${i + 1} vom Bon ansehen"><img src="${s}" alt=""></button>`).join("")}</div>` : ""}${far ? `<p class="mute">${ALBUM.gone(x.id) ? "Das Foto liegt im Sicherungsordner am PC unter „Kassenbons“." : "Das Foto liegt auf dem Gerät, mit dem es gemacht wurde."}</p>` : ""}${fresh.length ? `<label class="c"><input type="checkbox" id="kf"> <span>Foto vom Bon behalten<small>${ALBUM.ready() ? "Es wird über das Fotoalbum gesichert." : "Es bleibt nur auf diesem Gerät."} Thermopapier verblasst mit der Zeit.</small></span></label>` : ""}<div class="row">${!fresh.length ? '<label class="btn small">Foto dazu<input type="file" id="kn" accept="image/*" capture="environment"></label>' : ""}${P && P.length ? '<button type="button" class="btn small" id="kx">Fotos entfernen</button>' : ""}</div>`;
     if ($("kf")) $("kf").onchange = () => { own = true; }; if ($("kn")) $("kn").onchange = async e => { const b = e.target.files[0]; if (!b) return; try { P = (P || []).concat(await BONPIC.small(b)); dirty = sheetGuard = true; far = false; paint(); } catch (er) { toast("Dieses Bild lässt sich nicht öffnen."); } };
     if ($("kx")) $("kx").onclick = () => { P = []; dirty = true; paint(); }; $("kp").querySelectorAll("[data-bp]").forEach(b => { b.onclick = () => BONPIC.show([P[b.dataset.bp]]); }); auto();
   };
