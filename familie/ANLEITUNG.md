@@ -129,7 +129,13 @@ Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst und wie lang
 
 **Von selbst geht das nicht:** Google bietet anderen Apps keinen Zugang zur Zeitachse. Für neue Tage exportierst du noch einmal und liest die Datei ein. Tage aus der neuen Datei ersetzen die alten, alle anderen bleiben. Was die App selbst aufgezeichnet hat, bleibt überall stehen, wo die Datei eine Lücke hat.
 
-**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Tippe auf einen Ort, dann siehst du einen Kartenausschnitt, die Koordinaten, Namensvorschläge aus der Umgebung und das Feld für den Namen. Ein Vorschlag gilt erst, wenn du ihn antippst und speicherst. Mit **Der Reihe nach benennen** gehst du alle Orte ohne Namen durch, die häufigsten zuerst. Der Name gilt für alle Besuche dort, und du kannst danach suchen.
+**Namen:** Der Export vom Handy enthält keine Ortsnamen. Zuhause, Arbeit und deine Tätigkeitsstätten erkennt die App, andere Orte benennst du einmal selbst. Tippe auf einen Ort, dann siehst du einen Kartenausschnitt, die Koordinaten, Namensvorschläge aus der Umgebung und das Feld für den Namen. Ein Vorschlag gilt erst, wenn du ihn antippst und speicherst. Mit **der Reihe nach benennen** gehst du alle Orte ohne Namen durch, die gerade ausgewählt sind. Der Name gilt für alle Besuche dort, und du kannst danach suchen.
+
+**Orte filtern:** Unter **Orte** wählst du, was die Liste zeigt, zum Beispiel alle Orte ohne Namen in Berlin mit weniger als 10 Minuten Aufenthalt. Das geht für Orte mit und ohne Namen:
+
+- **Gegend:** Berlin nach Bezirken, sonst nach Städten mit einem Umkreis von 5 bis 50 Kilometern, je nach Größe. Kleine Orte rund um Berlin stehen zusammen unter „Berliner Umland“.
+- **Längster Aufenthalt:** unter 10 Minuten, 10 bis 40 Minuten, 40 Minuten bis 2 Stunden, über 2 Stunden. Warst du mehrmals an einem Ort, zählt der längste Besuch.
+- Die Zuordnung rechnet dein Gerät selbst. Dafür verlässt keine Koordinate das Gerät.
 
 **Was dabei übertragen wird:** Die Karte kommt vom Bundesamt für Kartographie und Geodäsie (BKG). Die Vorschläge kommen aus OpenStreetMap, über die Dienste Overpass oder ersatzweise Photon. Beides lädt die App nur für den Ort, den du gerade öffnest. Die Dienste erfahren dabei die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit. Unter **Karte und Namensvorschläge laden** schaltest du das ab. Google verrät den genauen Namen zu einer Orts-ID nur über einen Zugang mit eigenem Schlüssel, deshalb können Vorschläge fehlen oder danebenliegen. **In Google Maps ansehen** schickt Koordinaten und Kennung des Orts an Google.
 

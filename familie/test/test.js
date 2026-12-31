@@ -734,6 +734,13 @@ test("Zeitachse: Abgleich und Sicherung geben alles unverändert zurück", () =>
   const B = ZA.flat(D), X = Object.assign({}, ...Object.values(B)); A.deepEqual(Object.keys(B).sort(), ["zeit-2026m12", "zeit-x"]); A.deepEqual(ZA.put(leer, X), D); const E = ZA.put(D, { ["za/" + zt("08:00") + "v"]: null, "zn/@a/b": null, zr: null }); A.deepEqual([E.list.length, E.names, E.rec, D.names["@a/b"]], [2, {}, null, "Oma"]);
   const R = ZA.read(JSON.stringify({ app: "Familien-App", ortsnamen: [{ ort: "@a/b", name: "Oma" }], zeitachse: D.list.map(x => ({ id: ZA.id(x), v: ZA.pack(x) })) })); A.equal(R.seen, true); A.deepEqual(R.items, [{ ort: "@a/b", name: "Oma" }].concat(D.list)); A.equal(ZA.unpack("5v", ["x"]), null);
 });
+test("Zeitachse: Gegend und Dauer rechnet das Gerät selbst", () => {
+  const g = ZA.areas(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../geo/gegend-1.json"), "utf8"))), n = (y, x) => g(y, x).n;
+  A.deepEqual([[52.4562, 13.3204], [52.5163, 13.3777], [52.5074, 13.3040], [52.5030, 13.4240], [52.4430, 13.5740], [52.5352, 13.1980], [52.5860, 13.2850]].map(p => n(...p)), ["Steglitz-Zehlendorf", "Mitte", "Charlottenburg-Wilmersdorf", "Friedrichshain-Kreuzberg", "Treptow-Köpenick", "Spandau", "Reinickendorf"]); A.equal(g(52.4562, 13.3204).bz, 1);
+  A.deepEqual([[52.3906, 13.0645], [52.4070, 13.2200], [52.7550, 13.2400], [55.6730, 12.5650], [55.6180, 12.6500], [55.6050, 13.0000], [40.9900, 29.0280], [41.0080, 28.9780], [41.9450, 34.5900], [41.9000, 34.7000], [42.0270, 35.1500], [48.1400, 11.5600]].map(p => n(...p)), ["Potsdam", "Berliner Umland", "Berliner Umland", "Kopenhagen", "Kopenhagen", "Malmö", "Istanbul", "Istanbul", "Ayancık", "Ayancık", "Sinop", "München"]);
+  A.equal(g(0, -150).n, ""); A.equal(typeof g(-89.9, 179.99).k, "string"); A.deepEqual([0, 9.9, 10, 39, 40, 119, 120, 9e4].map(m => ZA.stayOf(m * 6e4)).join(""), "kkmmllxx");
+  const S = ZA.spots([{ a: 0, b: 5 * 6e4, y: 51, x: 7, p: "1" }, { a: 1e7, b: 1e7 + 50 * 6e4, y: 51, x: 7, p: "1" }, { a: 2e7, b: 2e7 + 3 * 6e4, y: 51, x: 7, p: "1" }], {}); A.equal(S[0].max, 50 * 6e4);
+});
 test("Zeitachse: stückweise gelesen kommt dasselbe heraus", () => {
   const s = zfile([zv("2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", "A\\\"}"), zv("2026-12-28T10:00:00Z", "2026-12-28T11:00:00Z", "Ü")]), all = ZA.read(s).items; A.equal(all.length, 2);
   for (const n of [1, 2, 7, 64]) { const out = [], r = ZA.reader(x => out.push(x)); for (let i = 0; i < s.length; i += n) r.push(s.slice(i, i + n)); A.deepEqual(out, all); A.equal(r.end().whole, true); }
