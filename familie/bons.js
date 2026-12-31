@@ -45,10 +45,18 @@ if (typeof module === "object" && module.exports) module.exports = BONT;
 if (typeof document !== "undefined") {
 window.BONS = (() => {
   let lib = null, run = 0;
-  async function pdf(file, tick) {
+  async function open(file) {
     if (!lib) { try { lib = await import(new URL("pdf/pdf.min.js", document.baseURI).href); } catch (e) { throw new Error("Das Lesen von PDF-Dateien konnte nicht geladen werden. Beim ersten Mal braucht es Internet."); } lib.GlobalWorkerOptions.workerSrc = new URL("pdf/pdf.worker.min.js", document.baseURI).href; }
     const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, enableXfa: false, verbosity: 0 }); let doc;
     try { doc = await task.promise; } catch (e) { throw new Error(e && e.name === "PasswordException" ? "Die PDF-Datei ist mit einem Kennwort geschützt." : "Diese PDF-Datei lässt sich nicht öffnen."); }
+    return { task, doc };
+  }
+  /** Textstücke jeder Seite mit Ort und Schriftgröße, für Seiten mit mehreren Spalten */
+  async function items(file) {
+    const { task, doc } = await open(file); try { const out = []; for (let i = 1; i <= Math.min(doc.numPages, 60); i++) { const c = await (await doc.getPage(i)).getTextContent(); out.push(c.items.filter(x => x.str && x.str.trim()).map(x => ({ s: x.str, x: x.transform[4], y: x.transform[5], w: x.width, h: x.height, eol: x.hasEOL }))); } return out; } finally { task.destroy(); }
+  }
+  async function pdf(file, tick) {
+    const { task, doc } = await open(file);
     try {
       const out = []; for (let i = 1; i <= Math.min(doc.numPages, 60); i++) {
         const p = await doc.getPage(i), c = await p.getTextContent(); let t = BONT.lines(c.items.filter(x => x.str != null).map(x => ({ s: x.str, x: x.transform[4], y: x.transform[5], w: x.width })));
@@ -117,6 +125,6 @@ window.BONS = (() => {
       <h2>Bei einer einzelnen Ausgabe</h2><p>Tippe unter <b>Geld und Budget</b> oder <b>Steuer</b> auf die Ausgabe und dann auf <b>Posten</b>. Dort trägst du Posten von Hand nach oder scannst den Bon dazu.</p><p class="mute">Gelesen wird auf diesem Gerät. Gespeichert werden Geschäft, Datum, Summe und Posten, nicht die Datei. Heb sie für das Finanzamt selbst auf.</p>`;
     $("bf1").onchange = e => { files(e.target.files); }; $("bf3").onclick = () => { const t = $("bf2").value; if (!t.trim()) return toast("Füge zuerst den Text ein"); let R; try { R = /"(laden|posten)"\s*:/.test(t) ? BELEG.answers(t, today()) : [BELEG.parse(t, today())]; } catch (e) { return toast(e.message, 5000); } review(R.filter(r => r.total || r.items.length).map(r => Object.assign(r, { way: "text" })), []); }; $("bf4").onclick = () => receiptScan(); $("bf5").onclick = () => go("mehr", "aufheben"); shared();
   } };
-  return { files, review, shared };
+  return { files, review, shared, items, pdf };
 })();
 }

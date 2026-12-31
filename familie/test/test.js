@@ -815,3 +815,24 @@ test("Tätigkeits-Tags: Räume zählen getrennt von den Tätigkeiten", () => {
   const W = require("../taetig.js"), C = [{ id: "r1", wt: 1, n: "2/04", g: "raeume", h: 25 }], I = W.index(W.tags(C), C), S = W.sums(I, [{ job: "IT, 2/04", m: 60 }, { job: "Korrekturen, Lehrerzimmer, 2/04", m: 30 }, { job: "Computerraum", m: 10 }], w => w.m);
   A.deepEqual(S.G.map(g => [g.t.n, g.min]), [["IT", 60], ["Unterricht", 30]]); A.deepEqual(S.R.map(x => [x.t.n, x.min]), [["2/04", 90], ["Lehrerzimmer", 30], ["Computerraum", 10]]); A.equal(S.multi, false); A.equal(S.none, 10);
 });
+test("Rezepte aus einer PDF-Druckansicht: Spalten, Gruppen, Schritte, zweite Seite", () => {
+  const R = require("../rezepte.js"), t = (s, x, y, h) => ({ s, x, y, w: s.length * h * 0.5, h });
+  const p1 = [t("Prüfkuchen mit Guss", 258, 760, 21), t("Vegetarisch", 258, 735, 10), t("Zutaten", 34, 600, 16), t("Zubereitung", 258, 600, 16), t("Für 1 Portionen", 34, 580, 11.9), t("1 Std. 10 Min.", 265, 582, 11.9), t("Gesamtzeit", 265, 566, 10),
+    t("Für den Teig:", 34, 550, 13.4), t("200 g", 42, 525, 11.9), t("Mehl", 90, 525, 11.9), t("100 g", 42, 505, 11.9), t("Butter", 90, 505, 11.9), t("Zimmertemperatur", 90, 492, 10.4), t("Für den Guss:", 34, 465, 13.4), t("50 g", 42, 440, 11.9), t("Butter", 90, 440, 11.9), t("2 Pck.", 42, 420, 11.9), t("Vanillezucker", 90, 420, 11.9),
+    t("1", 265, 540, 10), t("Mehl und Butter zu einem Teig ver-", 286, 540, 11.9), t("kneten und kalt stellen.", 286, 525, 11.9), t("2", 265, 495, 10), t("Für den Guss die Butter schmelzen und", 286, 495, 11.9)];
+  const p2 = [t("mit dem Vanillezucker verrühren.", 62, 780, 11.9), t("Hält sich drei Tage.", 34, 740, 11.9), t("Nährwerte pro Portion", 34, 690, 16), t("1.234 kcal", 34, 670, 11.9)];
+  const r = R.fromPdf([p1, p2]); A.ok(r); A.equal(r.title, "Prüfkuchen mit Guss"); A.equal(r.por, 1); A.equal(r.min, 70); A.equal(r.kcal, 1234); A.deepEqual(r.tags, ["Vegetarisch"]); A.match(r.note, /drei Tage/);
+  A.deepEqual(r.ing.map(z => [z.grp, z.q, z.u, z.n]), [["Für den Teig", 200, "g", "Mehl"], ["Für den Teig", 100, "g", "Butter (Zimmertemperatur)"], ["Für den Guss", 50, "g", "Butter"], ["Für den Guss", 2, "Pck.", "Vanillezucker"]]);
+  A.deepEqual(R.plan(r).map(s => [s.x, s.z.map(z => z.a + " " + z.n)]), [["Mehl und Butter zu einem Teig verkneten und kalt stellen.", ["200 g Mehl", "100 g Butter (Zimmertemperatur)"]], ["Für den Guss die Butter schmelzen und mit dem Vanillezucker verrühren.", ["50 g Butter", "2 Pck. Vanillezucker"]]]);
+  A.equal(R.fromPdf([[t("Rechnung", 34, 700, 16)]]), null); A.equal(R.fromPdf([]), null);
+});
+test("Rezepte: „außer“, erste N Zutaten und gleiche Zutat in zwei Gruppen", () => {
+  const R = require("../rezepte.js"), q = (ing, st) => R.plan({ ing: R.ings(ing), steps: R.steps(st) }).map(s => s.z.map(z => (z.a + " " + z.n).trim()));
+  A.deepEqual(q("300 g Mehl\n2 Eier\n100 ml Milch", "Die ersten zwei Zutaten mischen.\nAlles außer Milch wiegen."), [["300 g Mehl", "2 Eier"], []]);
+  A.deepEqual(q("Für den Teig:\n70 g Zucker\n300 g Mehl\nFür die Füllung:\n130 g Zucker\n2 TL Zimt", "Mehl und Zucker mischen.\nZucker und Zimt über den Teig streuen."), [["300 g Mehl", "70 g Zucker"], ["130 g Zucker", "2 TL Zimt"]]);
+});
+test("Rezepte aus PDF: Zeilenende-Marke verklebt keine Zutaten, umbrochene Namen bleiben zusammen", () => {
+  const R = require("../rezepte.js"), t = (s, x, y, h, eol) => ({ s, x, y, w: s.length * h * 0.5, h, eol: !!eol });
+  const r = R.fromPdf([[t("Prüfkuchen", 258, 760, 21), t("Zutaten", 34, 600, 16), t("Zubereitung", 258, 600, 16), t("Für 4 Portionen", 34, 580, 11.9), t("200 g", 42, 525, 11.9), t("Mehl", 90, 525, 11.9, 1), t("3", 42, 505, 11.9), t("Eier", 90, 505, 11.9, 1), t("50 g", 42, 485, 11.9), t("Zucker, sehr", 90, 485, 11.9, 1), t("feiner", 90, 471, 11.9), t("1", 265, 540, 10), t("Alles verrühren.", 286, 540, 11.9)]]);
+  A.deepEqual(r.ing.map(z => [z.q, z.u, z.n]), [[200, "g", "Mehl"], [3, "", "Eier"], [50, "g", "Zucker, sehr feiner"]]);
+});
