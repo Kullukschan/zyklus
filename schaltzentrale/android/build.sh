@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Baut Schaltzentrale.apk ohne Gradle. Benötigt JDK 17+, zip und ein Android SDK mit platforms;android-35 und build-tools;35.0.0.
 # $KEY: Signaturschlüssel (PKCS12, Alias schaltzentrale). Er liegt nicht im Repository; Updates brauchen denselben Schlüssel.
-# $TESTSERVER: nur für Tests, zum Beispiel http://10.0.2.2:8099. Ersetzt den Tuya-Server und erlaubt unverschlüsselte Verbindungen.
+# $TESTSERVER: nur für Tests, zum Beispiel http://10.0.2.2:8099. Ersetzt den Tuya-Server und erlaubt unverschlüsselte Verbindungen. $TESTVERMITTLER ersetzt den Vermittler für den Fernzugriff.
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:?ANDROID_HOME fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-schaltzentrale}; OUT=${OUT:-out}
-CODE=${CODE:-1}; NAME=${NAME:-0.1}
+CODE=${CODE:-2}; NAME=${NAME:-0.2}
 BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-35/android.jar
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex}
 cp -r src "$OUT/src"; cp AndroidManifest.xml "$OUT/"
 if [ -n "${TESTSERVER:-}" ]; then
+  sed -i "s#https://ntfy.sh#${TESTVERMITTLER:-https://ntfy.sh}#" "$OUT/src/de/didi/schaltzentrale/kern/Fernzugriff.java"
   sed -i "s#https://apigw.iotbing.com#$TESTSERVER#" "$OUT/src/de/didi/schaltzentrale/kern/Tuya.java"
   sed -i 's/android:allowBackup/android:usesCleartextTraffic="true" android:debuggable="true" android:allowBackup/' "$OUT/AndroidManifest.xml"
 fi

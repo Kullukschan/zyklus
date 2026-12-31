@@ -37,15 +37,19 @@ import android.widget.TextView;
 import android.widget.Toast;
 import de.didi.schaltzentrale.R;
 import de.didi.schaltzentrale.kern.Befehl;
+import de.didi.schaltzentrale.kern.Fernzugriff;
 import de.didi.schaltzentrale.kern.Geraet;
 import de.didi.schaltzentrale.kern.Kanal;
 import de.didi.schaltzentrale.kern.Tuya;
 import de.didi.schaltzentrale.kern.Zentrale;
 import io.nayuki.qrcodegen.QrCode;
 import java.io.IOException;
+import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /** Die Oberfläche: Übersicht mit Schaltern, und der Weg zum Verbinden neuer Geräte. */
 public final class MainActivity extends Activity {
@@ -54,6 +58,8 @@ public final class MainActivity extends Activity {
     private final Runnable zeichnen = this::auffrischen;
     private final List<Runnable> frisch = new ArrayList<>();
     private Zentrale zentrale;
+    /** null, wenn die Liste der Handys nicht zu lesen ist. */
+    private Fernzugriff fern;
     private LinearLayout inhalt;
     private String aufbau = "";
     private boolean uebersicht;
@@ -80,6 +86,11 @@ public final class MainActivity extends Activity {
             defekt();
             return;
         }
+        try {
+            fern = Haus.fern(this);
+        } catch (IOException e) {
+            fern = null;
+        }
         Dienst.start(this);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
@@ -90,27 +101,32 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         if (zentrale == null) return;
-        zentrale.beobachte(() -> {
+        Zentrale.Beobachter b = () -> {
             haupt.removeCallbacks(zeichnen);
             haupt.postDelayed(zeichnen, 50);
-        });
+        };
+        zentrale.beobachte(b);
+        if (fern != null) fern.beobachte(b);
         auffrischen();
     }
 
     @Override
     protected void onStop() {
         if (zentrale != null) zentrale.beobachte(null);
+        if (fern != null) fern.beobachte(null);
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
         vorgang++;
+        if (fern != null) fern.koppelnBeenden();
         super.onDestroy();
     }
 
     @Override
     public void onBackPressed() {
+        if (fern != null) fern.koppelnBeenden();
         if (uebersicht || zentrale == null) super.onBackPressed(); else zeigeUebersicht();
     }
 
@@ -169,6 +185,11 @@ public final class MainActivity extends Activity {
         if (!alle.isEmpty()) inhalt.addView(abstand(knopf("Alles aus", true, v -> sende(Befehl.allesAus())), 24));
         inhalt.addView(abstand(knopf("Geräte aus Smart Life holen", alle.isEmpty(), v -> zeigeVerbinden()), alle.isEmpty() ? 24 : 10));
         inhalt.addView(abstand(knopf("Gerät von Hand eintragen", false, v -> vonHand()), 10));
+        if (!alle.isEmpty()) {
+            TextView familie = knopf("", false, v -> zeigeHandys());
+            inhalt.addView(abstand(familie, 10));
+            frisch.add(() -> familie.setText(fern != null && fern.handys().isEmpty() ? "Familie-App koppeln" : "Familie-App: " + leitung()));
+        }
         View akku = abstand(knopf("Dauerbetrieb erlauben", false, v -> akku()), 10);
         inhalt.addView(akku);
         frisch.add(() -> akku.setVisibility(((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()) ? View.GONE : View.VISIBLE));
@@ -329,6 +350,100 @@ public final class MainActivity extends Activity {
         startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
     }
 
+    // Familie-App
+
+    private String leitung() {
+        if (fern == null) return "Handys neu koppeln";
+        if (fern.voll()) return "Tagesgrenze erreicht";
+        switch (fern.stand()) {
+            case VERBUNDEN: return "verbunden";
+            case VERBINDE: return "verbinde …";
+            case GETRENNT: return "kein Internet";
+            default: return "nicht gekoppelt";
+        }
+    }
+
+    private void zeigeHandys() {
+        uebersicht = false;
+        vorgang++;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        leer("Familie-App");
+        if (fern == null) {
+            LinearLayout k = karte();
+            k.addView(text("Die Liste der gekoppelten Handys lässt sich nicht mehr entschlüsseln. Lösche in den Android-Einstellungen die Daten dieser App und richte sie neu ein.", 16, R.color.text));
+            inhalt.addView(k);
+            inhalt.addView(abstand(knopf("Zurück", false, x -> zeigeUebersicht()), 16));
+            return;
+        }
+        inhalt.addView(text("Gekoppelte Handys schalten aus der Familie-App, auch von unterwegs. Jedes hat einen eigenen Schlüssel.", 16, R.color.leise));
+        List<Fernzugriff.Handy> alle = fern.handys();
+        for (Fernzugriff.Handy h : alle) {
+            LinearLayout k = karte();
+            LinearLayout z = zeile();
+            LinearLayout links = new LinearLayout(this);
+            links.setOrientation(LinearLayout.VERTICAL);
+            links.addView(text(h.name, 18, R.color.text));
+            links.addView(text(h.zuletzt == 0 ? "Noch nicht benutzt" : "Zuletzt " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.GERMANY).format(new Date(h.zuletzt)), 14, R.color.leise));
+            z.addView(links, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView weg = text("Entfernen", 16, R.color.warnung);
+            weg.setGravity(Gravity.CENTER);
+            weg.setMinHeight(dp(48));
+            weg.setPadding(dp(12), 0, dp(12), 0);
+            weg.setContentDescription(h.name + " entfernen");
+            weg.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(h.name + " entfernen?")
+                    .setMessage("Dieses Handy kann danach nicht mehr schalten. Du kannst es jederzeit neu koppeln.")
+                    .setPositiveButton("Entfernen", (d, w) -> {
+                        sicher(() -> fern.entfernen(h.id));
+                        zeigeHandys();
+                    }).setNegativeButton("Abbrechen", null).show());
+            z.addView(weg);
+            k.addView(z);
+            inhalt.addView(k);
+        }
+        inhalt.addView(abstand(knopf("Handy koppeln", true, x -> koppeln()), 24));
+        inhalt.addView(abstand(knopf("Zurück", false, x -> zeigeUebersicht()), 10));
+    }
+
+    private void koppeln() {
+        int v = ++vorgang;
+        String code = fern.koppeln();
+        leer("Handy koppeln");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        inhalt.addView(qrBild("SCHALTZENTRALE1|" + code, "QR-Code zum Koppeln mit der Familie-App"));
+        StringBuilder lesbar = new StringBuilder();
+        for (int i = 0; i < code.length(); i++) lesbar.append(i > 0 && i % 4 == 0 ? " " : "").append(code.charAt(i));
+        TextView c = text(lesbar.toString(), 20, R.color.text);
+        c.setTypeface(Typeface.MONOSPACE);
+        c.setGravity(Gravity.CENTER);
+        inhalt.addView(abstand(c, 12));
+        LinearLayout k = karte();
+        k.addView(text("Öffne auf deinem Handy die Familie-App. Tippe auf Mehr, dann auf Lampen und Steckdosen, und scanne diesen Code. Du kannst ihn auch abtippen.\n\nEr gilt zehn Minuten und nur für ein Handy.", 16, R.color.text));
+        inhalt.addView(k);
+        TextView warte = text("Warte auf dein Handy …", 16, R.color.leise);
+        inhalt.addView(abstand(warte, 16));
+        inhalt.addView(abstand(knopf("Abbrechen", false, x -> {
+            fern.koppelnBeenden();
+            zeigeHandys();
+        }), 16));
+        haupt.post(new Runnable() {
+            @Override
+            public void run() {
+                if (v != vorgang) return;
+                String name = fern.gekoppelt(code);
+                if (name != null) {
+                    zeigeHandys();
+                    hinweis(name + " ist gekoppelt.");
+                } else if (!fern.codeGilt(code)) {
+                    zeigeHandys();
+                    hinweis("Der Code ist abgelaufen.");
+                } else {
+                    warte.setText(fern.stand() == Fernzugriff.Stand.GETRENNT ? "Kein Internet. Prüfe das WLAN dieses Handys." : fern.stand() == Fernzugriff.Stand.VERBUNDEN ? "Warte auf dein Handy …" : "Verbinde …");
+                    haupt.postDelayed(this, 500);
+                }
+            }
+        });
+    }
+
     // Verbinden
 
     private void zeigeVerbinden() {
@@ -404,20 +519,7 @@ public final class MainActivity extends Activity {
     private void zeigeQr(String s) {
         leer("Code scannen");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        QrCode q = QrCode.encodeText(s, QrCode.Ecc.QUARTILE);
-        int rand = 4, n = q.size + 2 * rand;
-        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
-        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) b.setPixel(x, y, q.getModule(x - rand, y - rand) ? Color.BLACK : Color.WHITE);
-        BitmapDrawable d = new BitmapDrawable(getResources(), b);
-        d.setFilterBitmap(false);
-        ImageView i = new ImageView(this);
-        i.setImageDrawable(d);
-        i.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        i.setContentDescription("QR-Code zum Scannen mit Smart Life");
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(280), dp(280));
-        p.gravity = Gravity.CENTER_HORIZONTAL;
-        p.topMargin = dp(16);
-        inhalt.addView(i, p);
+        inhalt.addView(qrBild(s, "QR-Code zum Scannen mit Smart Life"));
         LinearLayout k = karte();
         k.addView(text("Tippe in Smart Life oben rechts auf Plus, dann auf Scannen, und halte das Handy vor diesen Code. Bestätige danach die Anmeldung.\n\nDort steht „Home Assistant“. Das ist richtig: Diese App nutzt den Zugang, den Tuya dafür anbietet.", 16, R.color.text));
         inhalt.addView(k);
@@ -451,6 +553,24 @@ public final class MainActivity extends Activity {
     }
 
     // Bausteine
+
+    private View qrBild(String s, String beschreibung) {
+        QrCode q = QrCode.encodeText(s, QrCode.Ecc.QUARTILE);
+        int rand = 4, n = q.size + 2 * rand;
+        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) b.setPixel(x, y, q.getModule(x - rand, y - rand) ? Color.BLACK : Color.WHITE);
+        BitmapDrawable d = new BitmapDrawable(getResources(), b);
+        d.setFilterBitmap(false);
+        ImageView i = new ImageView(this);
+        i.setImageDrawable(d);
+        i.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        i.setContentDescription(beschreibung);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(280), dp(280));
+        p.gravity = Gravity.CENTER_HORIZONTAL;
+        p.topMargin = dp(16);
+        i.setLayoutParams(p);
+        return i;
+    }
 
     private void sicher(Arbeit a) {
         try {

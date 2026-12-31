@@ -675,10 +675,17 @@ test("Tuya: Zugangsdaten bleiben im Google-Teil, geschaltet werden nur Lampen un
   T.down = true; A.match(list().msg, /nicht erreichbar/); T.down = false; g.props.TUYA_SECRET = "falsch"; g.cache = 0; g.ctx.tuyaPruefen(); A.match(g.log.slice(-1)[0], /Zugangsdaten/); g.props.TUYA_SECRET = "geheimnis"; g.ctx.tuyaPruefen(); A.match(g.log.slice(-1)[0], /verbunden/); g.props.TUYA_REGION = "mars"; A.match(list().msg, /TUYA_REGION/);
   A.doesNotMatch(JSON.stringify(g.call({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { claude: g.props.claude = "c" })), /tuya|steckdose/i);
 });
-test("Tuya: Schalter in der App", () => {
-  const M = require("../smart.js"), dev = [{ id: "a1", n: "Leiste", k: "dose", on: true, sw: [{ c: "switch_1", v: true }, { c: "switch_usb1", v: false }] }, { id: "b2", n: "Lampe", k: "lampe", on: false, sw: [{ c: "switch_led", v: false }] }];
-  const own = { [M.key("a1", "switch_1")]: { n: "Fernseher", h: true } }, R = M.rows(dev, own); A.deepEqual(R.map(r => [r.n, r.v, r.h]), [["Fernseher", true, true], ["Lampe", false, false], ["Leiste, USB 1", false, false]]); A.equal(R[0].n0, "Leiste, Schalter 1");
-  A.match(M.key("bf0123456789abcdef0123", "switch_usb1"), /^[A-Za-z0-9_-]{1,64}$/); A.equal(M.set(dev, M.key("b2", "switch_led"), true), true); A.equal(dev[1].sw[0].v, true); A.equal(M.set(dev, "weg", true), false); A.deepEqual(M.rows(null, null), []);
+test("Schaltzentrale: Schalter in der App", () => {
+  const M = require("../smart.js"), dev = [{ i: "a1", n: "Leiste", r: "", l: false, e: true, k: [{ d: 1, a: "schalter", v: true }, { d: 7, a: "schalter", n: "USB 1", v: false }] }, { i: "b2", n: "Lampe", r: "Flur", l: true, e: false, k: [{ d: 20, a: "schalter", v: false }, { d: 22, a: "helligkeit", v: 40 }] }, { i: "c3", n: "Nur Regler", r: "", l: true, e: true, k: [{ d: 22, a: "helligkeit", v: 40 }] }];
+  const own = { [M.key("a1", 1)]: { n: "Fernseher", h: true } }, R = M.rows(dev, own); A.deepEqual(R.map(r => [r.n, r.v, r.on, r.h, r.kind, r.reg.length]), [["Fernseher", true, true, true, "dose", 0], ["Lampe", false, false, false, "lampe", 1], ["Leiste, USB 1", false, true, false, "dose", 0]]); A.equal(R[0].n0, "Leiste, Schalter 1");
+  A.match(M.key("0123456789abcdef", 20), /^[A-Za-z0-9_-]{1,64}$/); A.equal(M.set(dev, "b2", 20, true), true); A.equal(dev[1].k[0].v, true); A.equal(M.set(dev, "b2", 99, true), false); A.equal(M.set(dev, "weg", 1, true), false); A.deepEqual(M.rows(null, null), []);
+  A.deepEqual(M.rooms(R).map(g => [g.raum, g.rows.map(r => r.n)]), [["Flur", ["Lampe"]], ["", ["Fernseher", "Leiste, USB 1"]]]);
+});
+test("Schaltzentrale: Code und Päckchen", async () => {
+  // Der ganze Weg bis zur Lampe wird in schaltzentrale/test/test_fern.py geprüft
+  const F = require("../fern.js"), c = "ABCDEFGHJKLMNPQRSTUV"; A.equal(F.code("SCHALTZENTRALE1|" + c), c); A.equal(F.code(" abcd efgh-jklm npqr stuv "), c); ["", null, "4001234567890", c + "A", c.replace("A", "0"), "FAMILIE1|" + c].forEach(t => A.equal(F.code(t), null));
+  const k = await F.keys(new Uint8Array(32)), k2 = await F.keys(new Uint8Array(32).fill(1)), p = await F.seal(k, { b: "stand" }); A.match(k.hin, /^sz[0-9a-f]{40}$/); A.notEqual(k.hin, k.her); A.deepEqual(await F.unseal(k, p, "hin"), { b: "stand" }); A.notEqual(p, await F.seal(k, { b: "stand" }));
+  await A.rejects(F.unseal(k, p, "her")); await A.rejects(F.unseal(k2, p, "hin")); A.match(require("node:fs").readFileSync(__dirname + "/../index.html", "utf8"), /connect-src [^;]*https:\/\/ntfy\.sh /);
 });
 test("ING-Meldungen: Betrag, Richtung, Händler und Tag aus unterschiedlichem Wortlaut", () => {
   const B = require("../bank.js"), at = new Date("2026-12-28T17:42").getTime(), R = x => { const r = B.read({ x, at }); return r && [r.c, r.in, r.t, r.d.slice(5)]; };

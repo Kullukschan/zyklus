@@ -17,6 +17,7 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
 import de.didi.schaltzentrale.R;
+import de.didi.schaltzentrale.kern.Fernzugriff;
 import de.didi.schaltzentrale.kern.Zentrale;
 import java.io.IOException;
 import javax.net.SocketFactory;
@@ -26,6 +27,7 @@ public final class Dienst extends Service {
     private static final String KANAL = "laeuft";
     static volatile boolean wlan;
     private Zentrale zentrale;
+    private Fernzugriff fern;
     private PowerManager.WakeLock wach;
     private WifiManager.WifiLock funk;
     private WifiManager.MulticastLock rundruf;
@@ -61,11 +63,19 @@ public final class Dienst extends Service {
         rundruf = w.createMulticastLock("schaltzentrale");
         rundruf.acquire();
         zentrale.start();
+        try {
+            fern = Haus.fern(this);
+            fern.start();
+        } catch (IOException e) {
+            // Zu Hause schalten geht auch ohne
+            Log.e("Schaltzentrale", "Liste der Handys", e);
+        }
         netz = new ConnectivityManager.NetworkCallback() {
             @Override
             public void onAvailable(Network n) {
                 wlan = true;
                 zentrale.netz(n.getSocketFactory());
+                if (fern != null) fern.neuVerbinden();
             }
 
             @Override
@@ -102,6 +112,7 @@ public final class Dienst extends Service {
     @Override
     public void onDestroy() {
         if (netz != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netz);
+        if (fern != null) fern.stopp();
         if (zentrale != null) zentrale.stopp();
         if (rundruf != null) rundruf.release();
         if (funk != null) funk.release();

@@ -12,7 +12,7 @@ const MON = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "Augu
 const COLORS = ["#0f766e", "#c2410c", "#6d4bb5", "#1d6fb8", "#a21d53", "#4d7c0f"];
 
 // ------------------------------------------------------------------ Speicher
-const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], win: null, arch: {}, archC: "", td: null, hist: [], histAt: "", out: [], synced: 0, err: "", claude: "", tuya: null, tz: "", rm: null, srvRem: false };
+const EMPTY = { conn: null, me: null, rev: 0, items: {}, cals: [], events: [], win: null, arch: {}, archC: "", td: null, hist: [], histAt: "", out: [], synced: 0, err: "", claude: "", haus: null, tz: "", rm: null, srvRem: false };
 let S = Object.assign({}, EMPTY), DEMO = false;
 function load() { try { const x = JSON.parse(localStorage.getItem(STORE)); if (x) S = Object.assign({}, EMPTY, x); } catch (e) { /* beschädigt: leer beginnen */ } }
 function save() { if (DEMO) return; REMIND.soon(); try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { toast("Der Speicher des Browsers ist voll"); } }
