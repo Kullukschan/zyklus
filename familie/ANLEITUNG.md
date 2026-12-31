@@ -401,7 +401,7 @@ Unter **Essen**, oben auf **Rezepte**. Beide Handys sehen dieselben Rezepte.
 - **Portionen:** Mit **−** und **+** rechnet die App alle Mengen um, auch die im Text. Zeiten und Formgröße bleiben gleich.
 - **Beim Kochen:** Tippe auf die Nummer, wenn ein Schritt erledigt ist. In der Android-App bleibt der Bildschirm an, solange das Rezept offen ist.
 - **Neues Rezept:** eine Zutat und ein Schritt pro Zeile. Eine Zeile mit Doppelpunkt am Ende, zum Beispiel „Teig:“, beginnt einen Abschnitt. **Fließtext in Schritte teilen** macht aus einem langen Absatz einzelne Schritte.
-- **Rezepte einlesen:** Text einfügen oder Dateien wählen (Text, HTML, JSON), auch mehrere. Vor dem Eintragen siehst du, was gefunden wurde. Unter **Mit Claude gliedern lassen** kopierst du einen Auftrag, mit dem Claude Fließtext in Abschnitte teilt und die Mengen zuordnet.
+- **Rezepte einlesen:** Text einfügen oder Dateien wählen (PDF, Text, HTML, JSON), auch mehrere auf einmal. Am besten klappt bei PDF-Dateien die Druckansicht von Chefkoch. Andere PDF-Dateien gehen, wenn „Zutaten“ und „Zubereitung“ als Überschriften darin stehen. Vor dem Eintragen siehst du, was gefunden wurde und welche Datei nicht ging. Unter **Mit Claude gliedern lassen** kopierst du einen Auftrag, mit dem Claude Fließtext in Abschnitte teilt und die Mengen zuordnet.
 - **Einkaufen und planen:** **Zutaten einkaufen** setzt die Zutaten auf die Einkaufsliste, **In den Essensplan** trägt das Gericht an einem Tag ein. Ein Gericht aus dem Essensplan behältst du mit **Zum Rezept**.
 
 ## 8. Arbeitszeit und Steuer
