@@ -866,3 +866,17 @@ test("Fotoalbum: Inhalt prüfen, Paket und mehrere Geräte", () => {
   A.ok(M.owner(null, "a", "")); A.ok(M.owner({ dev: "a", kid: "" }, "a", "")); A.ok(!M.owner({ dev: "a", kid: "" }, "b", "")); A.ok(M.owner({ dev: "a", kid: "k" }, "b", "k")); A.ok(!M.owner({ dev: "a", kid: "k" }, "b", "")); A.equal(M.beside("Schlaf 2026 Didi.csv", "b1b1"), "Schlaf 2026 Didi (Gerät b1b1).csv");
   const now = Date.now(), old = now - 63 * 864e5; A.ok(M.due(old, 5, { ok: 1, b: 5 }, now)); A.ok(!M.due(old, 5, { b: 5 }, now)); A.ok(!M.due(old, 6, { ok: 1, b: 5 }, now)); A.ok(!M.due(now - 60 * 864e5, 5, { ok: 1, b: 5 }, now)); A.ok(!M.due(old, 5, undefined, now));
 });
+
+test("Fernschalten: In der Android-App verschickt der Java-Teil das Päckchen, im Browser geht es nicht", async () => {
+  const F = require("../fern.js"), key = Buffer.alloc(32, 7).toString("base64"), out = [], alt = globalThis.fetch;
+  globalThis.document = {}; globalThis.fetch = async (u, o) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"event":"open"}\n')); o.signal.addEventListener("abort", () => c.error(new Error("zu"))); } }));
+  try {
+    A.equal(F.can(), false); await A.rejects(F.link(key).ask({ b: "stand" }), e => e.code === "app");
+    let antwort = { status: 403, body: "" }; globalThis.FamNative = { fernSend: (id, fach, text) => { out.push([fach, text]); setTimeout(() => F.native(Object.assign({ id }, antwort)), 0); } };
+    A.equal(F.can(), true); const frage = async () => { const l = F.link(key); try { await l.ask({ b: "stand" }, 50); } catch (e) { return e; } finally { l.close(); } };
+    let e = await frage(); A.equal(e.code, "server"); A.match(e.message, /403.*An deinem Internet liegt es nicht/);
+    antwort = { err: true }; A.equal((await frage()).code, "netz"); antwort = { status: 429, body: '{"code":42908}' }; e = await frage(); A.equal(e.code, "voll"); A.match(e.message, /Tagesgrenze/);
+    antwort = { status: 200, body: "{}" }; A.equal((await frage()).code, "stumm");
+    A.ok(out.every(([f, t]) => /^sz[0-9a-f]{40}$/.test(f) && /^[A-Za-z0-9+/]+={0,2}$/.test(t)));
+  } finally { delete globalThis.document; delete globalThis.FamNative; globalThis.fetch = alt; }
+});

@@ -641,6 +641,8 @@ Unter **Mehr**, **Lampen und Steckdosen** schaltest du WLAN-Lampen und -Steckdos
 
 Dafür muss zu Hause das alte Handy mit der App **Schaltzentrale** laufen, ab deren Version 0.2. Wie du sie einrichtest, steht in ihrer eigenen Anleitung.
 
+Das geht nur in der **Android-App** der Familie, ab Version 1.47. Im Browser und auf dem iPhone geht es nicht, weil der Vermittler [keine Befehle von Webseiten annimmt](https://docs.ntfy.sh/publish/#publishing-from-a-website).
+
 ### Koppeln (einmal für jedes Handy)
 
 1. Öffne auf dem alten Handy die **Schaltzentrale**, tippe unten auf **Familie-App koppeln** und dann auf **Handy koppeln**. Dort erscheint ein QR-Code.

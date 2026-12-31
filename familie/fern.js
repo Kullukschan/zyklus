@@ -14,7 +14,24 @@ const FERN = (() => {
   }
   async function seal(K, o, way = "hin") { const iv = rnd(12), c = new Uint8Array(await C().subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(way) }, K.aes, te.encode(JSON.stringify(o)))), b = new Uint8Array(12 + c.length); b.set(iv); b.set(c, 12); return b64(b); }
   async function unseal(K, s, way = "her") { const b = unb(s); return JSON.parse(td.decode(await C().subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: te.encode(way) }, K.aes, b.slice(12)))); }
-  const fail = (c, m) => Object.assign(new Error(m), { code: c });
+  const OFFLINE = "Der Vermittler ntfy.sh ist nicht zu erreichen. Prüfe die Internetverbindung.", fail = (c, m) => Object.assign(new Error(m), { code: c });
+
+  /* ntfy.sh nimmt keine Nachrichten von Webseiten an, nur von Apps und Programmen: https://docs.ntfy.sh/publish/#publishing-from-a-website
+     Deshalb verschickt in der Android-App der Java-Teil die Päckchen. Im Browser und auf dem iPhone geht es nicht. Zuhören darf auch die Seite. */
+  const N = () => { const n = globalThis.FamNative; return n && n.fernSend ? n : null; }, can = server => (server || SERVER) !== SERVER || typeof document === "undefined" || !!N(), NOAPP = "Koppeln und Schalten geht nur in der Android-App der Familie, ab Version 1.47.", sent = {}; let num = 0;
+  /** Antwort des Java-Teils */
+  function native(d) { const f = sent[d.id]; delete sent[d.id]; if (f) f(d); }
+  /** Ein Päckchen abschicken. Liefert { status, body } und scheitert nur, wenn der Vermittler nicht zu erreichen ist. */
+  async function send(server, fach, text) {
+    if (!can(server)) throw fail("app", NOAPP); const n = server === SERVER && N();
+    if (!n) { const r = await fetch(server + "/" + fach + "?cache=no&firebase=no", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer", body: text }); return { status: r.status, body: await r.text().catch(() => "") }; }
+    return new Promise((ok, no) => { const id = "f" + (++num), t = setTimeout(() => native({ id, err: true }), 25000); sent[id] = d => { clearTimeout(t); d.err ? no(new Error("Netz")) : ok(d); }; n.fernSend(id, fach, text); });
+  }
+  function refused(r) {
+    let d = {}; try { d = JSON.parse(r.body) || {}; } catch (e) { /* keine Angabe */ }
+    if (r.status !== 429) return fail("server", r.status === 403 ? "Der Vermittler ntfy.sh nimmt den Befehl nicht an (Fehler 403). An deinem Internet liegt es nicht." : "Der Vermittler antwortet mit Fehler " + r.status + ".");
+    return fail("voll", d.code === 42908 ? "Über diesen Internetanschluss ist die Tagesgrenze des Vermittlers erreicht. Im Mobilfunknetz teilen sich viele einen Anschluss, versuch es dann im WLAN." : "Zu viel auf einmal. Warte ein paar Sekunden.");
+  }
 
   /** Leitung zu einem Schlüssel. on(Geräte): neuer Stand; gone(): Dieses Gerät wurde zu Hause entfernt. */
   function link(secret, o = {}) {
@@ -46,7 +63,7 @@ const FERN = (() => {
               const x = await rd.read(); if (x.done) break; clearTimeout(dog); dog = setTimeout(stop, SILENT); buf += dec.decode(x.value, { stream: true }); if (!once) { once = true; ok(); } n = 0;
               for (let i; (i = buf.indexOf("\n")) >= 0;) { const l = buf.slice(0, i); buf = buf.slice(i + 1); await take(l); } if (buf.length > 20000) break;
             }
-          } catch (e) { if (!once) { if (ctl === me) { ctl = null; up = null; } no(e.code === "voll" || e.code === "server" ? e : fail("netz", "Keine Internetverbindung.")); return; } }
+          } catch (e) { if (!once) { if (ctl === me) { ctl = null; up = null; } no(e.code === "voll" || e.code === "server" ? e : fail("netz", OFFLINE)); return; } }
           finally { clearTimeout(dog); me.signal.removeEventListener("abort", stop); one.abort(); }
           if (ctl === me) await sleep(Math.min(30000, 1000 * 2 ** n++));
         }
@@ -57,11 +74,11 @@ const FERN = (() => {
     function close() { clearTimeout(idle); const c = ctl; ctl = null; up = null; if (c) c.abort(); }
     /** Befehl schicken und auf die Antwort warten. Dieselbe Nummer führt die Schaltzentrale nur einmal aus, deshalb darf nachgefasst werden. */
     async function ask(b, ms = 20000, again) {
-      await open(); const id = hex(rnd(12)), end = Date.now() + ms; let ans = null, wake = () => { }; wait[id] = a => { ans = a; wake(); };
+      if (!can(server)) throw fail("app", NOAPP); await open(); const id = hex(rnd(12)), end = Date.now() + ms; let ans = null, wake = () => { }; wait[id] = a => { ans = a; wake(); };
       try {
         for (let i = 0; i < 3 && !ans && Date.now() < end; i++) {
-          let r; try { r = await fetch(server + "/" + K.hin + "?cache=no&firebase=no", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer", body: await seal(K, Object.assign({ id, t: Date.now() + off }, b)) }); } catch (e) { throw fail("netz", "Keine Internetverbindung."); }
-          if (!r.ok) { const d = await r.json().catch(() => ({})); throw fail(r.status === 429 ? "voll" : "server", r.status !== 429 ? "Der Vermittler antwortet mit Fehler " + r.status + "." : d.code === 42908 ? "Über diesen Internetanschluss ist die Tagesgrenze des Vermittlers erreicht. Im Mobilfunknetz teilen sich viele einen Anschluss, versuch es dann im WLAN." : "Zu viel auf einmal. Warte ein paar Sekunden."); }
+          const text = await seal(K, Object.assign({ id, t: Date.now() + off }, b)); let r; try { r = await send(server, K.hin, text); } catch (e) { throw e.code ? e : fail("netz", OFFLINE); }
+          if (r.status < 200 || r.status > 299) throw refused(r);
           if (!ans) await new Promise(ok => { wake = ok; setTimeout(ok, i === 2 ? end - Date.now() : Math.min(6000, end - Date.now())); });
         }
       } finally { delete wait[id]; }
@@ -76,6 +93,6 @@ const FERN = (() => {
     const neu = b64(rnd(32)), l = link(te.encode(c), { server });
     try { await l.ask({ b: "koppeln", neu, name }); return neu; } catch (e) { throw e.code === "stumm" ? fail("stumm", "Die Schaltzentrale meldet sich nicht. Ist der Code noch zu sehen und das alte Handy im WLAN?") : e; } finally { l.close(); }
   }
-  return { SERVER, code, keys, seal, unseal, pair, link: (s, o) => link(unb(s), o) };
+  return { SERVER, NOAPP, can, native, code, keys, seal, unseal, pair, link: (s, o) => link(unb(s), o) };
 })();
 if (typeof module === "object" && module.exports) module.exports = FERN;
