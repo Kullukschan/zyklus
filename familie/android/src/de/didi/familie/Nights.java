@@ -61,7 +61,8 @@ final class Nights {
         java.nio.charset.Charset a = StandardCharsets.US_ASCII; java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(58 + n).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         b.put("RIFF".getBytes(a)).putInt(50 + n).put("WAVEfmt ".getBytes(a)).putInt(18).putShort((short) 7).putShort((short) 1)
                 .putInt(Analyse.RATE).putInt(Analyse.RATE).putShort((short) 1).putShort((short) 8).putShort((short) 0).put("fact".getBytes(a)).putInt(4).putInt(n).put("data".getBytes(a)).putInt(n);
-        for (int i = 0; i < n; i++) b.put(Analyse.ulaw(pcm[i]));
+        double g = Analyse.gain(pcm, n); // vor dem Umwandeln, sonst werden leise Töne zu Stille
+        for (int i = 0; i < n; i++) b.put(Analyse.ulaw((short) Math.round(pcm[i] * g)));
         try (FileOutputStream o = new FileOutputStream(f)) { o.write(b.array()); }
     }
     static void deleteClip(File d, String f) { if (d != null && f != null && f.matches("\\d+\\.wav")) new File(d, f).delete(); }
