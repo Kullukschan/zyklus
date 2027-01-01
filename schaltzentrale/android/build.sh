@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:?ANDROID_HOME fehlt}; KEY=${KEY:?KEY fehlt}; PASS=${PASS:-schaltzentrale}; OUT=${OUT:-out}
-CODE=${CODE:-2}; NAME=${NAME:-0.2}
+CODE=${CODE:-3}; NAME=${NAME:-0.3}
 BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-35/android.jar
 rm -rf "$OUT"; mkdir -p "$OUT"/{gen,classes,dex}
 cp -r src "$OUT/src"; cp AndroidManifest.xml "$OUT/"

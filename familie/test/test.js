@@ -681,6 +681,12 @@ test("Schaltzentrale: Schalter in der App", () => {
   A.match(M.key("0123456789abcdef", 20), /^[A-Za-z0-9_-]{1,64}$/); A.equal(M.set(dev, "b2", 20, true), true); A.equal(dev[1].k[0].v, true); A.equal(M.set(dev, "b2", 99, true), false); A.equal(M.set(dev, "weg", 1, true), false); A.deepEqual(M.rows(null, null), []);
   A.deepEqual(M.rooms(R).map(g => [g.raum, g.rows.map(r => r.n)]), [["Flur", ["Lampe"]], ["", ["Fernseher", "Leiste, USB 1"]]]);
 });
+test("Schaltzentrale: Farben", () => {
+  const M = require("../smart.js"), dev = [{ i: "a", n: "Lampe", r: "", l: true, e: true, k: [{ d: 20, a: "schalter", v: false }], c: { h: 0, s: 100, m: false } }, { i: "b", n: "Dose", r: "", l: false, e: true, k: [{ d: 1, a: "schalter", v: false }, { d: 2, a: "schalter", v: false }] }];
+  A.deepEqual(M.rows(dev, {}).map(r => !!r.c), [false, false, true]); A.equal(M.tint(dev, "a", 235, 100), true); A.deepEqual([dev[0].c, dev[0].k[0].v], [{ h: 235, s: 100, m: true }, true]);
+  A.deepEqual(M.FARBEN.filter(x => M.sel(dev[0].c, x[1])).map(x => x[0]), ["Blau"]); M.tint(dev, "a", null); A.deepEqual(M.FARBEN.filter(x => M.sel(dev[0].c, x[1])).map(x => x[0]), ["Weiß"]); A.equal(dev[0].c.h, 235);
+  A.equal(M.tint(dev, "b", 0, 100), false); A.equal(M.tint(null, "a", 0, 100), false);
+});
 test("Schaltzentrale: Code und Päckchen", async () => {
   // Der ganze Weg bis zur Lampe wird in schaltzentrale/test/test_fern.py geprüft
   const F = require("../fern.js"), c = "ABCDEFGHJKLMNPQRSTUV"; A.equal(F.code("SCHALTZENTRALE1|" + c), c); A.equal(F.code(" abcd efgh-jklm npqr stuv "), c); ["", null, "4001234567890", c + "A", c.replace("A", "0"), "FAMILIE1|" + c].forEach(t => A.equal(F.code(t), null));

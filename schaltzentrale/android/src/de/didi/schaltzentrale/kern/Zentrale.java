@@ -355,9 +355,10 @@ public final class Zentrale {
 
         /** Von Hand eingetragene Geräte: Was sie können, zeigen erst ihre Werte. */
         private void ergaenzeKanaele() {
-            if (!g.kanaele.isEmpty()) return;
-            List<Kanal> k = new ArrayList<>();
-            if (g.hatSchalter(20)) {
+            List<Kanal> k = new ArrayList<>(g.kanaele);
+            if (!k.isEmpty()) {
+                // Farbe erkennt die App erst seit Version 0.3, ältere Listen werden hier ergänzt
+            } else if (g.hatSchalter(20)) {
                 k.add(new Kanal(20, Kanal.SCHALTER, "", 0, 0));
                 if (g.hat(22)) k.add(new Kanal(22, Kanal.HELLIGKEIT, "", 10, 1000));
                 if (g.hat(23)) k.add(new Kanal(23, Kanal.WAERME, "", 0, 1000));
@@ -366,7 +367,11 @@ public final class Zentrale {
                 while (n < 6 && g.hatSchalter(n + 1)) n++;
                 for (int i = 1; i <= n; i++) k.add(new Kanal(i, Kanal.SCHALTER, n > 1 ? "Dose " + i : "", 0, 0));
             }
-            if (k.isEmpty()) return;
+            if (g.farbkanal() == null) {
+                int schalter = k.isEmpty() ? 0 : k.get(0).dp, dp = schalter == 20 ? 24 : schalter == 1 ? 5 : 0;
+                if (dp > 0 && Farbe.aus(g.wert(dp)) != null && g.wert(Farbe.modus(dp)) instanceof String) k.add(new Kanal(dp, Kanal.FARBE, "", 0, 0));
+            }
+            if (k.size() == g.kanaele.size()) return;
             g.kanaele = k;
             befehle.execute(() -> {
                 try {
@@ -384,8 +389,31 @@ public final class Zentrale {
                 case AUS:
                     for (Kanal k : g.kanaele(Kanal.SCHALTER)) if (b.dp == 0 || b.dp == k.dp) dps.put("" + k.dp, b.tat == Befehl.Tat.AN);
                     break;
-                default:
-                    for (Kanal k : g.kanaele(b.tat == Befehl.Tat.HELLIGKEIT ? Kanal.HELLIGKEIT : Kanal.WAERME)) dps.put("" + k.dp, k.wert(b.prozent));
+                case FARBE:
+                case WEISS: {
+                    Kanal k = g.farbkanal();
+                    if (k == null) return false;
+                    for (Kanal s : g.kanaele(Kanal.SCHALTER)) dps.put("" + s.dp, true);
+                    dps.put("" + Farbe.modus(k.dp), b.tat == Befehl.Tat.FARBE ? "colour" : "white");
+                    if (b.tat == Befehl.Tat.FARBE) {
+                        List<Kanal> h = g.kanaele(Kanal.HELLIGKEIT);
+                        Integer hell = h.isEmpty() ? null : g.prozent(h.get(0));
+                        dps.put("" + k.dp, new Farbe(b.ton, b.prozent, hell == null ? 100 : hell).wie(g.wert(k.dp)));
+                    }
+                    break;
+                }
+                case HELLIGKEIT:
+                    if (g.farbig()) {
+                        Kanal k = g.farbkanal();
+                        dps.put("" + k.dp, g.farbe().hell(b.prozent).wie(g.wert(k.dp)));
+                        break;
+                    }
+                    for (Kanal k : g.kanaele(Kanal.HELLIGKEIT)) dps.put("" + k.dp, k.wert(b.prozent));
+                    break;
+                case WAERME:
+                    for (Kanal k : g.kanaele(Kanal.WAERME)) dps.put("" + k.dp, k.wert(b.prozent));
+                    // Warm bis kalt gibt es nur bei weißem Licht
+                    if (dps.length() > 0 && g.farbig()) dps.put("" + Farbe.modus(g.farbkanal().dp), "white");
             }
             if (dps.length() == 0) return false;
             Verbindung v = leitung();

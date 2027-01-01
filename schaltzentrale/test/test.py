@@ -43,8 +43,8 @@ threading.Thread(target=rufen, daemon=True).start()
 for v, d in g.items(): pruefe(f"{v} gefunden und verbunden", warte(d.id + "=BEREIT"))
 pruefe("Gerät mit aufgezählten Fragen: verbindet", warte("zicke=BEREIT", 3))
 s = sag("zeige")
-pruefe("Lampe erkannt: Schalter, Helligkeit, Wärme", "id35=BEREIT::20strue,22h100,23w50," in s)
-pruefe("Lampe mit aufgezählten Fragen erkannt", "zicke=BEREIT::20strue,22h100,23w50," in s)
+pruefe("Lampe erkannt: Schalter, Helligkeit, Wärme", "id35=BEREIT::20strue,22h100,23w50,24fnull," in s)
+pruefe("Lampe mit aufgezählten Fragen erkannt", "zicke=BEREIT::20strue,22h100,23w50,24fnull," in s)
 pruefe("Leiste erkannt: drei Dosen", "id33=BEREIT::1strueDose1,2sfalseDose2,3strueDose3," in s)
 for v, d in g.items():
     dp = "20" if v == "3.5" else "1"
@@ -55,6 +55,17 @@ pruefe("Leiste: alle drei an", [g["3.3"].dps[i] for i in "123"], [True] * 3)
 pruefe("Leiste: nur Dose 2 aus", (sag("schalte id33 2 aus"), [g["3.3"].dps[i] for i in "123"]), ("ok", [True, False, True]))
 pruefe("Helligkeit 40 %", (sag("stelle id35 HELLIGKEIT 40"), g["3.5"].dps["22"]), ("ok", 406))
 pruefe("Wärme 0 %", (sag("stelle id35 WAERME 0"), g["3.5"].dps["23"]), ("ok", 0))
+L = g["3.5"].dps
+pruefe("Farbe: Lampe geht an, Helligkeit bleibt", (sag("schalte id35 0 aus"), sag("farbe id35 240 100"), L["20"], L["21"], L["24"]), ("ok", "ok", True, "colour", "00f003e80190"))
+pruefe("Farbe wird angezeigt", "id35=240/100/40" in sag("farben")); pruefe("Dimmen im Farbmodus ändert die Farbe", (sag("stelle id35 HELLIGKEIT 80"), L["24"], L["22"]), ("ok", "00f003e80320", 406))
+pruefe("Weiß", (sag("weiss id35"), L["21"], "id35~240/100/80" in sag("farben")), ("ok", "white", True))
+sag("farbe id35 0 100"); pruefe("Wärme stellt auf Weiß zurück", (sag("stelle id35 WAERME 0"), L["21"], L["23"]), ("ok", "white", 0))
+alt, nw = Geraet("127.0.0.21", "3.3", K + "a", "altlampe", "alt"), Geraet("127.0.0.22", "3.3", K + "w", "weisslampe", "weiss")
+for d in (alt, nw): sag(f"hand {d.id} {d.key.decode()} {d.ip} 3.3"); warte(d.id + "=BEREIT")
+pruefe("Ältere Lampe: lange Schreibweise", (sag("farbe altlampe 120 100"), alt.dps["2"], alt.dps["5"]), ("ok", "colour", "00ff000078ffff"))
+pruefe("Lampe ohne Farbe bekommt keine", ("weisslampe" in sag("farben"), sag("farbe weisslampe 120 100")), (False, "nicht [weisslampe]"))
+pruefe("Dose kann keine Farbe", sag("farbe id34 120 100"), "nicht [id34]")
+for d in (alt, nw): sag("entferne " + d.id)
 pruefe("Dose kann keine Helligkeit", sag("stelle id34 HELLIGKEIT 40"), "nicht [id34]")
 
 # 3. Meldungen vom Gerät, zum Beispiel am Taster geschaltet

@@ -10,9 +10,10 @@ from tinytuya.core.message_helper import TuyaMessage, pack_message, unpack_messa
 from tinytuya.core.udp_helper import udpkey
 
 LAMPE = {"20": True, "21": "white", "22": 1000, "23": 500, "24": "000003e803e8", "26": 0}
+ALT = {"1": True, "2": "white", "3": 255, "4": 128, "5": "ff00000000ffff"}  # ältere Farblampe, Farbe in der langen Schreibweise
 DOSE = {"1": False, "9": 0}
 LEISTE = {"1": True, "2": False, "3": True, "9": 0}
-DPS = {"lampe": LAMPE, "dose": DOSE, "leiste": LEISTE}
+DPS = {"lampe": LAMPE, "alt": ALT, "weiss": {k: v for k, v in LAMPE.items() if k != "24"}, "dose": DOSE, "leiste": LEISTE}
 
 
 class Geraet:

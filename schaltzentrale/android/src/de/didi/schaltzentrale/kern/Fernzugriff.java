@@ -486,6 +486,12 @@ public final class Fernzugriff {
             case "stelle":
                 b = Befehl.stelle(echt(o.getString("g")), Kanal.WAERME.equals(o.getString("art")) ? Befehl.Tat.WAERME : Befehl.Tat.HELLIGKEIT, o.getInt("p"));
                 break;
+            case "farbe":
+                b = Befehl.farbe(echt(o.getString("g")), o.getInt("h"), o.getInt("s"));
+                break;
+            case "weiss":
+                b = Befehl.weiss(echt(o.getString("g")));
+                break;
             case "allesaus":
                 b = Befehl.allesAus();
                 break;
@@ -516,12 +522,17 @@ public final class Fernzugriff {
         for (Geraet g : zentrale.geraete()) {
             JSONArray k = new JSONArray();
             for (Kanal x : g.kanaele) {
+                if (x.art.equals(Kanal.FARBE)) continue;
                 JSONObject y = new JSONObject().put("d", x.dp).put("a", x.art);
                 if (!x.name.isEmpty()) y.put("n", x.name);
                 if (x.art.equals(Kanal.SCHALTER)) y.put("v", g.an(x)); else if (g.prozent(x) != null) y.put("v", g.prozent(x)); else continue;
                 k.put(y);
             }
-            a.put(new JSONObject().put("i", tarnung(g.id)).put("n", kurz(g.name)).put("r", kurz(g.raum)).put("l", g.lampe)
+            JSONObject d = new JSONObject();
+            // Eigenes Feld statt eines Kanals: Familie bis 1.47 kennt keine Farben und überliest es
+            Farbe f = g.farbe();
+            if (f != null) d.put("c", new JSONObject().put("h", f.ton).put("s", f.satt).put("m", g.farbig()));
+            a.put(d.put("i", tarnung(g.id)).put("n", kurz(g.name)).put("r", kurz(g.raum)).put("l", g.lampe)
                     .put("e", g.zustand == Geraet.Zustand.BEREIT).put("k", k));
         }
         return a;

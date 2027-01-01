@@ -5,13 +5,18 @@ const SMARTM = (() => {
   /** Kennung für die eigenen Angaben zu einem Schalter in der gemeinsamen Tabelle */
   const key = (i, d) => "sm" + i + "-" + d, sw = d => d.k.filter(x => x.a === "schalter");
   /** Ein Eintrag je Schalter. own: { Kennung: { n: eigener Name, h: auf Heute, x: ausgeblendet } }. Regler hängen am ersten Schalter des Geräts. */
-  const rows = (dev, own) => (dev || []).flatMap(d => sw(d).map((s, i) => { const k = key(d.i, s.d), o = (own || {})[k] || {}, n = sw(d).length > 1 ? d.n + ", " + (s.n || "Schalter " + (i + 1)) : d.n; return { k, id: d.i, dp: s.d, v: !!s.v, on: !!d.e, kind: d.l ? "lampe" : "dose", raum: d.r || "", reg: i ? [] : d.k.filter(x => x.a !== "schalter"), n: o.n || n, n0: n, h: !!o.h, x: !!o.x }; })).sort((a, b) => a.n.localeCompare(b.n, "de"));
+  const rows = (dev, own) => (dev || []).flatMap(d => sw(d).map((s, i) => { const k = key(d.i, s.d), o = (own || {})[k] || {}, n = sw(d).length > 1 ? d.n + ", " + (s.n || "Schalter " + (i + 1)) : d.n; return { k, id: d.i, dp: s.d, v: !!s.v, on: !!d.e, kind: d.l ? "lampe" : "dose", raum: d.r || "", c: !i && d.c || null, reg: i ? [] : d.k.filter(x => x.a !== "schalter"), n: o.n || n, n0: n, h: !!o.h, x: !!o.x }; })).sort((a, b) => a.n.localeCompare(b.n, "de"));
   const find = (dev, id, dp) => { const d = (dev || []).find(x => x.i === id); return d && d.k.find(x => x.d === dp); };
   /** Wert im gemerkten Stand ändern; liefert false, wenn es ihn nicht gibt */
   const set = (dev, id, dp, v) => { const x = find(dev, id, dp); if (x) x.v = v; return !!x; };
+  /** Farbe im gemerkten Stand ändern; h leer: weißes Licht. Beides schaltet die Lampe an. */
+  const tint = (dev, id, h, s) => { const d = (dev || []).find(x => x.i === id); if (!d || !d.c) return false; d.c = h == null ? Object.assign({}, d.c, { m: false }) : { h, s, m: true }; sw(d).forEach(x => { x.v = true; }); return true; };
+  /** Feste Farben: Name und Farbton. Weiß hat keinen. */
+  const FARBEN = [["Weiß", null], ["Rot", 0], ["Orange", 25], ["Gelb", 50], ["Grün", 120], ["Türkis", 175], ["Blau", 235], ["Lila", 275], ["Rosa", 325]];
+  const sel = (c, h) => h == null ? !c.m : !!c.m && Math.abs(c.h - h) < 8;
   /** Nach Raum gruppiert, Geräte ohne Raum zuletzt */
   const rooms = R => [...new Set(R.map(r => r.raum))].sort((a, b) => !a - !b || a.localeCompare(b, "de")).map(raum => ({ raum, rows: R.filter(r => r.raum === raum) }));
-  return { key, rows, set, rooms };
+  return { key, rows, set, rooms, tint, FARBEN, sel };
 })();
 if (typeof module === "object" && module.exports) module.exports = SMARTM;
 
@@ -20,17 +25,21 @@ if (typeof document !== "undefined") window.SMART = (() => {
   const KEY = "familie-haus", FRESH = 54e4, wait = {}; let P = null, L1 = null, run = null, err = "", asked = 0; try { P = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* noch nicht gekoppelt */ }
   const keep = () => { try { P ? localStorage.setItem(KEY, JSON.stringify(P)) : localStorage.removeItem(KEY); } catch (e) { toast("Der Speicher des Browsers ist voll"); } };
   const T = () => DEMO ? S.haus || (S.haus = FAKE()) : P || {}, own = () => Object.fromEntries(all("cfg").filter(x => x.sm).map(x => [x.id, x])), list = () => SMARTM.rows(T().dev, own());
-  const FAKE = () => ({ at: Date.now(), dev: [{ i: "demo1", n: "Fernseher", r: "Wohnzimmer", l: false, e: true, k: [{ d: 1, a: "schalter", v: false }] }, { i: "demo2", n: "Stehlampe", r: "Wohnzimmer", l: true, e: true, k: [{ d: 20, a: "schalter", v: true }, { d: 22, a: "helligkeit", v: 70 }, { d: 23, a: "waerme", v: 30 }] }, { i: "demo3", n: "Lichterkette", r: "Balkon", l: false, e: false, k: [{ d: 1, a: "schalter", v: false }] }] });
+  const FAKE = () => ({ at: Date.now(), dev: [{ i: "demo1", n: "Fernseher", r: "Wohnzimmer", l: false, e: true, k: [{ d: 1, a: "schalter", v: false }] }, { i: "demo2", n: "Stehlampe", r: "Wohnzimmer", l: true, e: true, k: [{ d: 20, a: "schalter", v: true }, { d: 22, a: "helligkeit", v: 70 }, { d: 23, a: "waerme", v: 30 }], c: { h: 235, s: 100, m: false } }, { i: "demo3", n: "Lichterkette", r: "Balkon", l: false, e: false, k: [{ d: 1, a: "schalter", v: false }] }] });
   const REG = { helligkeit: "Helligkeit", waerme: "Warm bis kalt" }, state = r => wait[r.k] ? "Wird geschaltet …" : !r.on ? "Nicht erreichbar" : r.v ? "An" : "Aus";
+  const tints = r => `<div class="smf" role="group" aria-label="Farbe von ${esc(r.n)}">${SMARTM.FARBEN.map(([n, h]) => `<button type="button" aria-label="${n}" title="${n}" aria-pressed="${SMARTM.sel(r.c, h)}" data-smc="${esc(r.id)}|${h == null ? "" : h}" style="--c:${h == null ? "#fff" : `hsl(${h} 85% 52%)`}"${r.on ? "" : " disabled"}></button>`).join("")}</div><label>Farbton<input class="hue" type="range" min="0" max="359" value="${r.c.h % 360}" data-smh="${esc(r.id)}"${r.on ? "" : " disabled"}></label>`;
   const row = (r, reg) => `<li class="smr"><button class="body" data-sme="${esc(r.k)}">${badge(r.kind === "lampe" ? "lampe" : "smart")}<span><b>${esc(r.n)}</b><small data-smt="${esc(r.k)}">${state(r)}</small></span></button><button class="tog" role="switch" aria-checked="${r.v}" aria-label="${esc(r.n)}" data-smk="${esc(r.k)}"${wait[r.k] ? " disabled" : ""}><i></i></button></li>` +
-    (reg && r.reg.length ? `<li class="smg">${r.reg.map(x => `<label>${REG[x.a] || esc(x.a)}<input type="range" min="0" max="100" value="${x.v}" data-smv="${esc(r.id + "|" + x.d + "|" + x.a)}"${r.on ? "" : " disabled"}></label>`).join("")}</li>` : "");
+    (reg && (r.reg.length || r.c) ? `<li class="smg">${r.reg.map(x => `<label>${REG[x.a] || esc(x.a)}<input type="range" min="0" max="100" value="${x.v}" data-smv="${esc(r.id + "|" + x.d + "|" + x.a)}"${r.on ? "" : " disabled"}></label>`).join("")}${r.c ? tints(r) : ""}</li>` : "");
   /** Nur die Schalter auffrischen, ohne die Seite neu zu bauen */
   function paint() {
     const X = list(), by = Object.fromEntries(X.map(r => [r.k, r])), rg = Object.fromEntries(X.flatMap(r => r.reg.map(x => [r.id + "|" + x.d + "|" + x.a, [x, r]])));
     document.querySelectorAll("[data-smk]").forEach(b => { const r = by[b.dataset.smk]; if (r) { b.setAttribute("aria-checked", r.v); b.disabled = !!wait[r.k]; } }); document.querySelectorAll("[data-smt]").forEach(x => { const r = by[x.dataset.smt]; if (r) x.textContent = state(r); });
     document.querySelectorAll("[data-smv]").forEach(x => { const y = rg[x.dataset.smv]; if (y) { x.disabled = !y[1].on; if (!x.matches(":active")) x.value = y[0].v; } });
+    const co = Object.fromEntries(X.filter(r => r.c).map(r => [r.id, r]));
+    document.querySelectorAll("[data-smc]").forEach(x => { const [id, h] = x.dataset.smc.split("|"), r = co[id]; if (r) { x.disabled = !r.on; x.setAttribute("aria-pressed", SMARTM.sel(r.c, h === "" ? null : +h)); } });
+    document.querySelectorAll("[data-smh]").forEach(x => { const r = co[x.dataset.smh]; if (r) { x.disabled = !r.on; if (!x.matches(":active")) x.value = r.c.h % 360; } });
   }
-  const shape = () => JSON.stringify([err, !P, list().map(r => [r.k, r.n, r.raum, r.reg.length])]), after = was => shape() !== was ? quiet(render) : paint();
+  const shape = () => JSON.stringify([err, !P, list().map(r => [r.k, r.n, r.raum, r.reg.length, !!r.c])]), after = was => shape() !== was ? quiet(render) : paint();
   function line() {
     return L1 = L1 || FERN.link(P.key, { off: P.off, clock: o => { P.off = o; keep(); }, on: dev => {
       if (!P) return; const was = shape(), held = list().filter(r => wait[r.k]); P.dev = dev; P.at = Date.now(); held.forEach(r => SMARTM.set(P.dev, r.id, r.dp, r.v)); err = ""; keep(); after(was);
@@ -48,7 +57,11 @@ if (typeof document !== "undefined") window.SMART = (() => {
     try { await send({ b: "schalte", g: r.id, dp: r.dp, an: v }); SMARTM.set(T().dev, r.id, r.dp, v); asked = Date.now(); if (!DEMO) keep(); return true; } catch (e) { toast(r.n + ": " + e.message, 6000); return false; } finally { delete wait[k]; paint(); }
   }
   async function level(x) { const [g, dp, art] = x.dataset.smv.split("|"), p = +x.value; SMARTM.set(T().dev, g, +dp, p); try { await send({ b: "stelle", g, art, p }); } catch (e) { toast(e.message, 6000); look(true); } }
+  /** Farbe einstellen, h leer: weißes Licht */
+  async function tint(id, h) { if (!SMARTM.tint(T().dev, id, h, 100)) return; paint(); try { await send(h == null ? { b: "weiss", g: id } : { b: "farbe", g: id, h, s: 100 }); asked = Date.now(); if (!DEMO) keep(); } catch (e) { toast(e.message, 6000); look(true); } }
   function bind(v) {
+    v.querySelectorAll("[data-smc]").forEach(b => { b.onclick = () => { const [id, h] = b.dataset.smc.split("|"); tint(id, h === "" ? null : +h); }; });
+    v.querySelectorAll("[data-smh]").forEach(x => { x.onchange = () => tint(x.dataset.smh, +x.value); });
     v.querySelectorAll("[data-smk]").forEach(b => { b.onclick = () => put1(b.dataset.smk, b.getAttribute("aria-checked") !== "true"); });
     v.querySelectorAll("[data-sme]").forEach(b => { b.onclick = () => edit(b.dataset.sme); });
     v.querySelectorAll("[data-smv]").forEach(x => { x.onchange = () => level(x); });

@@ -2,7 +2,7 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.2.** Das Schalten zu Hause läuft auf einem echten alten Handy mit echten Geräten. Neu ist das Schalten aus der Familie-App, auch von unterwegs. Es ist mit nachgebauten Geräten, einem simulierten Handy mit Android 9 und dem echten Vermittler ntfy.sh getestet, noch nicht mit echten Lampen.
+**Stand: Version 0.3.** Schalten zu Hause und aus der Familie-App, auch von unterwegs, läuft mit echten Geräten. Neu sind Farben. Sie sind mit nachgebauten Lampen getestet, noch nicht mit echten.
 
 Aktualisieren: Installiere die neue `Schaltzentrale.apk` einfach über die alte. Deine Geräte bleiben erhalten. Lösch die alte vorher nicht.
 
@@ -27,14 +27,15 @@ Nach einem Neustart startet die App von selbst. Hat das alte Handy eine Bildschi
 ## Bedienen
 
 - Schalter: an und aus. Bei Mehrfachsteckdosen gibt es einen Schalter für alle und einen für jede Dose.
-- Regler: Helligkeit und Lichtfarbe von warm bis kalt, wenn die Lampe das kann. Bunte Farben gibt es noch nicht.
+- Regler: Helligkeit und Lichtfarbe von warm bis kalt, wenn die Lampe das kann.
+- Farben: Farblampen haben Farbfelder und einen Regler für den Farbton. Eine Farbe schaltet die Lampe auch an, das weiße Feld stellt sie zurück auf weißes Licht. Die Felder erscheinen von selbst, neu holen musst du die Lampen nicht.
 - Auf den Namen tippen: umbenennen, Raum ändern, entfernen.
 - **Alles aus** schaltet alle Lampen und Steckdosen aus.
 
 ## Aus der Familie-App schalten
 
 1. Tippe in der Schaltzentrale unten auf **Familie-App koppeln** und dann auf **Handy koppeln**. Es erscheint ein QR-Code.
-2. Öffne auf deinem Handy die Familie-App ab Version 1.46, **Mehr**, **Lampen und Steckdosen**, und tippe auf **Code scannen**. Halte die Kamera vor das alte Handy oder tippe die 20 Zeichen ab.
+2. Öffne auf deinem Handy die Android-App Familie ab Version 1.47, **Mehr**, **Lampen und Steckdosen**, und tippe auf **Code scannen**. Halte die Kamera vor das alte Handy oder tippe die 20 Zeichen ab.
 3. Fertig. Schalte zum Ausprobieren am Handy das WLAN aus und versuch es über das Mobilfunknetz.
 
 Jedes Handy koppelst du einzeln, mit einem neuen Code. Unter **Familie-App** siehst du alle gekoppelten Handys, wann sie zuletzt geschaltet haben, und kannst sie entfernen. Ein entferntes Handy kann sofort nicht mehr schalten.

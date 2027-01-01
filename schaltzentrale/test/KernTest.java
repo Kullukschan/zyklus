@@ -32,6 +32,14 @@ public class KernTest {
                         break;
                     case "schalte": aus = tue(z, a[1].equals("alle") ? Befehl.allesAus() : Befehl.schalte(a[1], Integer.parseInt(a[2]), a[3].equals("an"))); break;
                     case "stelle": aus = tue(z, Befehl.stelle(a[1], Befehl.Tat.valueOf(a[2]), Integer.parseInt(a[3]))); break;
+                    case "farbe": aus = tue(z, Befehl.farbe(a[1], Integer.parseInt(a[2]), Integer.parseInt(a[3]))); break;
+                    case "weiss": aus = tue(z, Befehl.weiss(a[1])); break;
+                    case "farben": {
+                        StringBuilder s = new StringBuilder();
+                        for (Geraet g : z.geraete()) if (g.farbe() != null) s.append(g.id).append(g.farbig() ? "=" : "~").append(g.farbe().ton).append('/').append(g.farbe().satt).append('/').append(g.farbe().hell).append(' ');
+                        aus = s.toString().trim();
+                        break;
+                    }
                     case "zeige": {
                         StringBuilder s = new StringBuilder();
                         for (Geraet g : z.geraete()) {

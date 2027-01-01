@@ -57,8 +57,37 @@ public final class Geraet {
 
     /** null, solange das Gerät den Wert noch nicht gemeldet hat. */
     public Integer prozent(Kanal k) {
+        if (k.art.equals(Kanal.FARBE)) return null;
         synchronized (werte) {
+            // Im Farbmodus steckt die Helligkeit in der Farbe
+            Kanal f = k.art.equals(Kanal.HELLIGKEIT) && farbig() ? farbkanal() : null;
+            if (f != null) return farbe().hell;
             return werte.has("" + k.dp) ? k.prozent(werte.optInt("" + k.dp)) : null;
+        }
+    }
+
+    public Kanal farbkanal() {
+        List<Kanal> k = kanaele(Kanal.FARBE);
+        return k.isEmpty() ? null : k.get(0);
+    }
+
+    /** Eingestellte Farbe, auch wenn die Lampe gerade weiß leuchtet. null: kann keine Farbe. */
+    public Farbe farbe() {
+        Kanal k = farbkanal();
+        if (k == null) return null;
+        Farbe f = Farbe.aus(wert(k.dp));
+        return f == null ? new Farbe(0, 100, 100) : f;
+    }
+
+    /** Leuchtet gerade im Farbmodus */
+    public boolean farbig() {
+        Kanal k = farbkanal();
+        return k != null && "colour".equals(wert(Farbe.modus(k.dp)));
+    }
+
+    Object wert(int dp) {
+        synchronized (werte) {
+            return werte.opt("" + dp);
         }
     }
 
