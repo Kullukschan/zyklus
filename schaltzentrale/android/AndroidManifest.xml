@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Nur für das Mithören. Android fragt erst, wenn es eingeschaltet wird. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -15,6 +19,7 @@
         android:label="Schaltzentrale"
         android:icon="@mipmap/icon"
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:theme="@style/App">
         <activity
             android:name=".app.MainActivity"
@@ -30,7 +35,7 @@
         <service
             android:name=".app.Dienst"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="connectedDevice|microphone" />
         <receiver
             android:name=".app.Autostart"
             android:exported="true">

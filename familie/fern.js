@@ -35,7 +35,7 @@ const FERN = (() => {
 
   /** Leitung zu einem Schlüssel. on(Geräte): neuer Stand; gone(): Dieses Gerät wurde zu Hause entfernt. */
   function link(secret, o = {}) {
-    const server = o.server || SERVER, wait = {}, sets = {}; let K = null, off = o.off || 0, last = 0, ctl = null, up = null, idle = null;
+    const server = o.server || SERVER, wait = {}, sets = {}, plans = {}; let K = null, off = o.off || 0, last = 0, ctl = null, up = null, idle = null;
     async function take(line) {
       let m; try { m = JSON.parse(line); } catch (e) { return; } if (m.event !== "message") return;
       let a; try { a = await unseal(K, m.message); } catch (e) { return; } // nicht von zu Hause
@@ -46,6 +46,8 @@ const FERN = (() => {
         // Ein alter Stand darf einen neuen nicht überschreiben. Antworten auf eigene Fragen sind immer neu.
         if (w || a.s > last) { last = a.s; if (o.on) o.on([].concat(...s)); }
       }
+      // Timer und Uhrzeiten kommen als Text in Stücken
+      if (typeof a.p === "string") { const s = plans[a.s] = plans[a.s] || []; s[a.teil] = a.p; if (s.filter(x => x != null).length < a.von) return; delete plans[a.s]; a.plan = JSON.parse(s.join("")); }
       if (w) w(a);
     }
     /** Leitung öffnen; fertig, sobald der Vermittler bereit ist. Bricht sie ab, kommt sie von selbst wieder. */

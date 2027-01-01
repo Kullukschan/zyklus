@@ -687,6 +687,12 @@ test("Schaltzentrale: Farben", () => {
   A.deepEqual(M.FARBEN.filter(x => M.sel(dev[0].c, x[1])).map(x => x[0]), ["Blau"]); M.tint(dev, "a", null); A.deepEqual(M.FARBEN.filter(x => M.sel(dev[0].c, x[1])).map(x => x[0]), ["Weiß"]); A.equal(dev[0].c.h, 235);
   A.equal(M.tint(dev, "b", 0, 100), false); A.equal(M.tint(null, "a", 0, 100), false);
 });
+test("Schaltzentrale: Timer, Uhrzeiten und Zufallsmodus", () => {
+  const M = require("../smart.js"), now = 1e12, dev = [{ i: "a", n: "Lampe", r: "Flur", l: true, e: true, k: [{ d: 20, a: "schalter", v: true }], t: { um: now + 31.2 * 6e4, an: false } }, { i: "b", n: "Leiste", r: "", l: false, e: true, k: [{ d: 1, a: "schalter", n: "Dose 1", v: false }, { d: 2, a: "schalter", n: "Dose 2", v: false }] }], R = M.rows(dev, {});
+  A.deepEqual(R.map(r => r.z), ["a", "b#1", "b#2"]); A.equal(M.rest(R[0].t, now), "in 32 Min. aus"); A.equal(M.rest({ um: now + 90 * 6e4, an: true }, now), "in 1 Std. 30 Min. an"); A.equal(M.rest({ um: now - 5, an: false }, now), "in 1 Min. aus");
+  A.deepEqual([["a"], ["b"], ["b#2", "a"], ["weg"]].map(g => M.names(R, g)), ["Lampe", "Leiste, Dose 1, Leiste, Dose 2", "Lampe, Leiste, Dose 2", "Kein Gerät mehr vorhanden"]);
+  A.deepEqual([0, 127, 31, 96, 5, 64].map(M.tage), ["einmal", "täglich", "Montag bis Freitag", "am Wochenende", "Mo, Mi", "So"]); A.deepEqual([M.uhr(365), M.hm(365), M.min("06:05"), M.min("23:59"), M.min("")], ["6:05", "06:05", 365, 1439, null]); A.deepEqual([45, 60, 90].map(M.dur), ["45 Min.", "1 Std.", "1 Std. 30 Min."]);
+});
 test("Schaltzentrale: Code und Päckchen", async () => {
   // Der ganze Weg bis zur Lampe wird in schaltzentrale/test/test_fern.py geprüft
   const F = require("../fern.js"), c = "ABCDEFGHJKLMNPQRSTUV"; A.equal(F.code("SCHALTZENTRALE1|" + c), c); A.equal(F.code(" abcd efgh-jklm npqr stuv "), c); ["", null, "4001234567890", c + "A", c.replace("A", "0"), "FAMILIE1|" + c].forEach(t => A.equal(F.code(t), null));

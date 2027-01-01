@@ -8,6 +8,6 @@ import android.content.Intent;
 public final class Autostart extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
-        Dienst.start(c);
+        Dienst.start(c, false);
     }
 }

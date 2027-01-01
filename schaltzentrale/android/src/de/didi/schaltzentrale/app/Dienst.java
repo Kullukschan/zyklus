@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -18,6 +19,7 @@ import android.os.PowerManager;
 import android.util.Log;
 import de.didi.schaltzentrale.R;
 import de.didi.schaltzentrale.kern.Fernzugriff;
+import de.didi.schaltzentrale.kern.Plan;
 import de.didi.schaltzentrale.kern.Zentrale;
 import java.io.IOException;
 import javax.net.SocketFactory;
@@ -28,13 +30,16 @@ public final class Dienst extends Service {
     static volatile boolean wlan;
     private Zentrale zentrale;
     private Fernzugriff fern;
+    private Ohr ohr;
+    private Plan plan;
     private PowerManager.WakeLock wach;
     private WifiManager.WifiLock funk;
     private WifiManager.MulticastLock rundruf;
     private ConnectivityManager.NetworkCallback netz;
 
-    static void start(Context c) {
-        Intent i = new Intent(c, Dienst.class);
+    /** sichtbar: Die App ist gerade offen. Nur dann erlaubt Android ab Version 11 das Mikrofon. */
+    static void start(Context c, boolean sichtbar) {
+        Intent i = new Intent(c, Dienst.class).putExtra("sichtbar", sichtbar);
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (IllegalStateException e) {
@@ -46,9 +51,11 @@ public final class Dienst extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        startForeground(1, meldung());
+        vordergrund(false);
         try {
             zentrale = Haus.zentrale(this);
+            plan = Haus.plan(this);
+            ohr = Haus.ohr(this);
         } catch (IOException e) {
             Log.e("Schaltzentrale", "Geräteliste", e);
             stopSelf();
@@ -63,6 +70,7 @@ public final class Dienst extends Service {
         rundruf = w.createMulticastLock("schaltzentrale");
         rundruf.acquire();
         zentrale.start();
+        plan.start();
         try {
             fern = Haus.fern(this);
             fern.start();
@@ -89,7 +97,22 @@ public final class Dienst extends Service {
                         .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), netz);
     }
 
-    private Notification meldung() {
+    private void vordergrund(boolean mikrofon) {
+        Notification m = meldung(mikrofon);
+        if (Build.VERSION.SDK_INT < 30) {
+            startForeground(1, m);
+            return;
+        }
+        int art = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE;
+        try {
+            startForeground(1, m, mikrofon ? art | ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : art);
+        } catch (SecurityException e) {
+            Log.w("Schaltzentrale", "Mikrofon im Hintergrund", e);
+            startForeground(1, m, art);
+        }
+    }
+
+    private Notification meldung(boolean mikrofon) {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel k = new NotificationChannel(KANAL, "Zentrale läuft", NotificationManager.IMPORTANCE_LOW);
@@ -99,20 +122,32 @@ public final class Dienst extends Service {
         } else {
             b = new Notification.Builder(this).setPriority(Notification.PRIORITY_LOW);
         }
-        return b.setSmallIcon(R.drawable.meldung).setContentTitle("Schaltzentrale läuft").setContentText("Hält die Verbindung zu Lampen und Steckdosen")
+        String text = "Hält die Verbindung zu Lampen und Steckdosen";
+        if (mikrofon && ohr.modellDa()) text = "Hört mit und schaltet Lampen und Steckdosen";
+        else if (ohr != null && ohr.an() && ohr.stand() == Ohr.Stand.OEFFNEN) text = "Tippe hier, damit das Mithören wieder startet";
+        return b.setSmallIcon(R.drawable.meldung).setContentTitle("Schaltzentrale läuft").setContentText(text)
                 .setOngoing(true).setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build();
     }
 
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
+        if (ohr == null) return START_STICKY;
+        boolean darf = Build.VERSION.SDK_INT < 30 || i != null && i.getBooleanExtra("sichtbar", false);
+        // Ein laufendes Mithören nicht herabstufen, wenn der Dienst nebenbei noch einmal angestoßen wird
+        if (darf) vordergrund(ohr.an() && ohr.erlaubt());
+        ohr.anpassen(darf);
+        // Nur über startForeground: Ein notify() daneben kann Android vor der älteren Meldung zustellen
+        if (!darf && ohr.stand() == Ohr.Stand.OEFFNEN) vordergrund(false);
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         if (netz != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netz);
+        if (ohr != null) ohr.stopp();
         if (fern != null) fern.stopp();
+        if (plan != null) plan.stopp();
         if (zentrale != null) zentrale.stopp();
         if (rundruf != null) rundruf.release();
         if (funk != null) funk.release();

@@ -12,16 +12,24 @@ public class KernTest {
     static String gespeichert;
 
     public static void main(String[] x) throws Exception {
+        System.setOut(new java.io.PrintStream(System.out, true, "UTF-8"));
         Zentrale.Speicher sp = new Zentrale.Speicher() {
             public String lesen() { return gespeichert; }
             public void schreiben(String s) { gespeichert = s; }
         };
         Zentrale z = new Zentrale(sp);
         z.start();
+        String[] planText = {null};
+        Zentrale.Speicher ps = new Zentrale.Speicher() {
+            public String lesen() { return planText[0]; }
+            public void schreiben(String s) { planText[0] = s; }
+        };
+        Plan plan = new Plan(z, ps, new java.util.Random(1));
         Tuya t = null;
         Fernzugriff f = null;
         String[] handys = {null};
-        BufferedReader r = new BufferedReader(new InputStreamReader(System.in));
+        Sprache sprache = new Sprache();
+        BufferedReader r = new BufferedReader(new InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
         for (String zeile; (zeile = r.readLine()) != null; ) {
             String[] a = zeile.split(" ");
             String aus = "ok";
@@ -32,6 +40,46 @@ public class KernTest {
                         break;
                     case "schalte": aus = tue(z, a[1].equals("alle") ? Befehl.allesAus() : Befehl.schalte(a[1], Integer.parseInt(a[2]), a[3].equals("an"))); break;
                     case "stelle": aus = tue(z, Befehl.stelle(a[1], Befehl.Tat.valueOf(a[2]), Integer.parseInt(a[3]))); break;
+                    case "raum": z.umbenennen(a[1], a[2].replace('_', ' '), a.length > 3 ? a[3].replace('_', ' ') : ""); break;
+                    case "klatsch": sprache.geklatscht(Long.parseLong(a[1])); break;
+                    case "sag": { // sag zeit wort wort:sicherheit ...
+                        java.util.Map<String, String> ruf = new java.util.HashMap<>();
+                        ruf.put("WC", "Toilette");
+                        sprache.stelle(z.geraete(), ruf, new java.util.HashSet<>(), new java.util.HashSet<>());
+                        java.util.List<Gehoer.Wort> w = new java.util.ArrayList<>();
+                        for (int i = 2; i < a.length; i++) { String[] p = a[i].split(":"); w.add(new Gehoer.Wort(p[0], p.length > 1 ? Double.parseDouble(p[1]) : 1)); }
+                        Sprache.Ergebnis e = sprache.satz(w, Long.parseLong(a[1]));
+                        if (e == null) { aus = "nichts"; break; }
+                        if (e.timer != 0) {
+                            if (e.timer > 0) plan.timer(e.timerZiele, e.timer, e.timerAn, e.timerAnlassen); else plan.timerWeg(e.timerZiele);
+                            aus = e.text + " " + e.timerZiele.size();
+                            break;
+                        }
+                        if (e.wartet) { aus = "wartet"; break; }
+                        for (Befehl b : e.befehle) tue(z, b);
+                        aus = e.text + " " + e.befehle.size();
+                        break;
+                    }
+                    case "timer": plan.timer(java.util.Arrays.asList(a[2].split(",")), Integer.parseInt(a[1]), a[3].equals("an"), true); break; // timer minuten ziele an|aus
+                    case "zeit": { // zeit minuten-ab-jetzt tage-ab-heute|einmal|täglich ziele an|aus
+                        java.util.Calendar c = java.util.Calendar.getInstance();
+                        c.add(java.util.Calendar.MINUTE, Integer.parseInt(a[1]));
+                        int heute = (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;
+                        plan.zeit(null, java.util.Arrays.asList(a[3].split(",")), c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), a[2].equals("einmal") ? 0 : a[2].equals("immer") ? 127 : 1 << (heute + Integer.parseInt(a[2])) % 7, a[4].equals("an"), true);
+                        break;
+                    }
+                    case "zeitweg": plan.zeitWeg(plan.zeiten().get(0).id); break;
+                    case "schritt": plan.schritt(System.currentTimeMillis() + Math.round(Double.parseDouble(a[1]) * 60000)); break; // so tun, als wäre es so viele Minuten später
+                    case "planneu": plan = new Plan(z, ps, new java.util.Random(2)); break;
+                    case "vonhand": plan.vonHand(a[1]); break;
+                    case "planzeige": {
+                        StringBuilder s = new StringBuilder();
+                        for (Plan.Timer t1 : plan.timer()) s.append("T").append(Math.round((t1.um - System.currentTimeMillis()) / 60000.0)).append(t1.an ? "an" : "aus").append(t1.ziele).append(' ');
+                        for (Plan.Zeit t1 : plan.zeiten()) s.append("Z").append(t1.aktiv ? "+" : "-").append(t1.an ? "an" : "aus").append(t1.ziele).append(' ');
+                        aus = s.toString().trim();
+                        break;
+                    }
+                    case "zufall": aus = zufall(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4])); break;
                     case "farbe": aus = tue(z, Befehl.farbe(a[1], Integer.parseInt(a[2]), Integer.parseInt(a[3]))); break;
                     case "weiss": aus = tue(z, Befehl.weiss(a[1])); break;
                     case "farben": {
@@ -57,7 +105,7 @@ public class KernTest {
                     case "holen": { Tuya.Ergebnis e = t.geraete(); t.abmelden(); z.uebernehmen(e.geraete); aus = e.geraete.size() + " " + e.ausgelassen; break; }
                     case "fern": // fern adresse des vermittlers
                         if (f != null) f.stopp();
-                        f = new Fernzugriff(z, new Zentrale.Speicher() {
+                        f = new Fernzugriff(z, plan, new Zentrale.Speicher() {
                             public String lesen() { return handys[0]; }
                             public void schreiben(String s) { handys[0] = s; }
                         }, a[1], u -> (java.net.HttpURLConnection) u.openConnection());
@@ -81,6 +129,34 @@ public class KernTest {
             System.out.println(aus);
             System.out.flush();
         }
+    }
+
+    /** Viele Tage im Zeitraffer, ohne echte Geräte. Liefert Kennzahlen. */
+    static String zufall(int lampen, int von, int bis, int tage) throws Exception {
+        String[] t = {null, null};
+        Zentrale z = new Zentrale(new Zentrale.Speicher() { public String lesen() { return null; } public void schreiben(String s) { } });
+        List<String> ids = new java.util.ArrayList<>();
+        for (int i = 0; i < lampen; i++) { ids.add("l" + i); z.uebernehmen(Collections.singletonList(new Geraet("l" + i, "L" + i, "", true, "0123456789abcdef", "127.0.0.1", "3.3", Collections.singletonList(new Kanal(20, Kanal.SCHALTER, "", 0, 0))))); }
+        Plan p = new Plan(z, new Zentrale.Speicher() { public String lesen() { return null; } public void schreiben(String s) { } }, new java.util.Random(7));
+        p.zufall(new Plan.Zufall(true, von, bis, ids));
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.add(java.util.Calendar.DAY_OF_MONTH, 1); c.set(java.util.Calendar.HOUR_OF_DAY, 12); c.set(java.util.Calendar.MINUTE, 0);
+        long start = c.getTimeInMillis();
+        int lang = (bis - von + 1440) % 1440, aussen = 0, innen = 0, hell = 0, wechsel = 0;
+        java.util.Set<String> vorher = new java.util.HashSet<>(), anfang = new java.util.HashSet<>(), benutzt = new java.util.HashSet<>();
+        boolean heute = false;
+        for (int m = 0; m < tage * 1440; m++) {
+            long jetzt = start + m * 60000L;
+            p.schritt(jetzt);
+            c.setTimeInMillis(jetzt);
+            int seit = (c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE) - von + 1440) % 1440;
+            boolean drin = seit < lang;
+            if (!drin) { if (!p.leuchtet.isEmpty()) aussen++; heute = false; }
+            else { innen++; if (!p.leuchtet.isEmpty()) { hell++; if (!heute) { heute = true; anfang.add("" + seit); } } }
+            if (!p.leuchtet.equals(vorher)) { wechsel++; vorher = new java.util.HashSet<>(p.leuchtet); }
+            benutzt.addAll(p.leuchtet);
+        }
+        return aussen + " " + hell * 100 / innen + " " + wechsel / tage + " " + anfang.size() + " " + benutzt.size();
     }
 
     static String tue(Zentrale z, Befehl b) throws Exception {
