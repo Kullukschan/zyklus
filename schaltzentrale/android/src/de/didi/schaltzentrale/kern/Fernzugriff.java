@@ -124,6 +124,7 @@ public final class Fernzugriff {
 
     private final Zentrale zentrale;
     private final Zentrale.Speicher speicher;
+    private final Plan plan;
     private final String vermittler;
     private final Netz netz;
     private final List<Eintrag> handys = new ArrayList<>();
@@ -144,8 +145,9 @@ public final class Fernzugriff {
     private volatile boolean voll;
     private volatile Zentrale.Beobachter beobachter;
 
-    public Fernzugriff(Zentrale zentrale, Zentrale.Speicher speicher, String vermittler, Netz netz) throws IOException {
+    public Fernzugriff(Zentrale zentrale, Plan plan, Zentrale.Speicher speicher, String vermittler, Netz netz) throws IOException {
         this.zentrale = zentrale;
+        this.plan = plan;
         this.speicher = speicher;
         this.vermittler = vermittler;
         this.netz = netz;
@@ -495,12 +497,73 @@ public final class Fernzugriff {
             case "allesaus":
                 b = Befehl.allesAus();
                 break;
+            case "plan":
+            case "timer":
+            case "timerweg":
+            case "zeit":
+            case "zeitweg":
+            case "zufall":
+                planen(e, id, o);
+                return;
             default:
                 sende(e.k, new JSONObject().put("zu", id).put("ok", false).put("f", "Diesen Befehl kennt die Schaltzentrale noch nicht. Bitte dort die neue Version installieren."));
                 return;
         }
+        plan.vonHand(b.geraet);
         // Kurz warten: Das Gerät meldet seinen neuen Stand gleich nach der Bestätigung
         zentrale.ausfuehren(b, fehler -> arbeit.schedule(() -> antworte(e, id, fehler), 250, TimeUnit.MILLISECONDS));
+    }
+
+    // ---------------------------------------------------------------- Timer, Uhrzeiten und Zufallsmodus
+
+    private void planen(Eintrag e, String id, JSONObject o) throws JSONException {
+        String fehler = null;
+        try {
+            switch (o.getString("b")) {
+                case "timer": plan.timer(echteZiele(o), o.getInt("m"), o.optBoolean("an"), true); break;
+                case "timerweg": plan.timerWeg(o.getString("i")); break;
+                case "zeit": plan.zeit(o.has("i") ? o.getString("i") : null, echteZiele(o), o.getInt("m"), o.getInt("w"), o.getBoolean("an"), o.optBoolean("ak", true)); break;
+                case "zeitweg": plan.zeitWeg(o.getString("i")); break;
+                case "zufall": plan.zufall(new Plan.Zufall(o.getBoolean("an"), o.getInt("von"), o.getInt("bis"), echteZiele(o))); break;
+                default:
+            }
+        } catch (IllegalArgumentException x) {
+            fehler = x.getMessage();
+        } catch (IOException x) {
+            fehler = "Die Schaltzentrale konnte das nicht speichern.";
+        }
+        // Der Plan geht als Text in Stücken, weil ein Päckchen nicht beliebig groß sein darf
+        String s = planText();
+        int stueck = TEIL_BYTES / 2, von = (s.length() + stueck - 1) / stueck;
+        long nummer = System.currentTimeMillis();
+        for (int i = 0; i < von; i++) {
+            JSONObject a = new JSONObject().put("zu", id).put("ok", fehler == null).put("s", nummer).put("teil", i).put("von", von).put("p", s.substring(i * stueck, Math.min(s.length(), (i + 1) * stueck)));
+            if (fehler != null) a.put("f", fehler);
+            if (!sende(e.k, a)) return;
+        }
+    }
+
+    private List<String> echteZiele(JSONObject o) throws JSONException {
+        List<String> r = new ArrayList<>();
+        for (String z : Plan.liste(o.getJSONArray("g"))) {
+            String g = echt(Plan.geraet(z));
+            if (!g.isEmpty()) r.add(Plan.dose(z) == 0 ? g : g + "#" + Plan.dose(z));
+        }
+        return r;
+    }
+
+    private JSONArray getarnt(List<String> ziele) {
+        JSONArray a = new JSONArray();
+        for (String z : ziele) a.put(tarnung(Plan.geraet(z)) + z.substring(Plan.geraet(z).length()));
+        return a;
+    }
+
+    private String planText() throws JSONException {
+        JSONArray t = new JSONArray(), u = new JSONArray();
+        for (Plan.Timer x : plan.timer()) t.put(new JSONObject().put("i", x.id).put("g", getarnt(x.ziele)).put("um", x.um).put("an", x.an));
+        for (Plan.Zeit x : plan.zeiten()) u.put(new JSONObject().put("i", x.id).put("g", getarnt(x.ziele)).put("m", x.minute).put("w", x.tage).put("an", x.an).put("ak", x.aktiv));
+        Plan.Zufall z = plan.zufall();
+        return new JSONObject().put("t", t).put("u", u).put("z", new JSONObject().put("an", z.an).put("von", z.von).put("bis", z.bis).put("g", getarnt(z.ziele))).toString();
     }
 
     /** Nach außen gehen nicht die Tuya-Kennungen, sondern daraus errechnete. Leer heißt unbekannt, niemals „alle“. */
@@ -531,6 +594,8 @@ public final class Fernzugriff {
             JSONObject d = new JSONObject();
             // Eigenes Feld statt eines Kanals: Familie bis 1.47 kennt keine Farben und überliest es
             Farbe f = g.farbe();
+            Plan.Timer t = plan.timer(g.id);
+            if (t != null) d.put("t", new JSONObject().put("um", t.um).put("an", t.an));
             if (f != null) d.put("c", new JSONObject().put("h", f.ton).put("s", f.satt).put("m", g.farbig()));
             a.put(d.put("i", tarnung(g.id)).put("n", kurz(g.name)).put("r", kurz(g.raum)).put("l", g.lampe)
                     .put("e", g.zustand == Geraet.Zustand.BEREIT).put("k", k));

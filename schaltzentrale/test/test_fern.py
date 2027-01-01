@@ -9,7 +9,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)) + "/..")
 jar, ziel, PORT = os.environ["JSON_JAR"], tempfile.mkdtemp(), 8096
 WEB = f"http://127.0.0.1:{PORT}"
 open(ziel + "/leer.yml", "w").close()
-def vermittler(tag=250):
+def vermittler(tag=3000):
     p = subprocess.Popen([os.environ["NTFY"], "serve", "--config", ziel + "/leer.yml", "--listen-http", f"127.0.0.1:{PORT}", "--base-url", WEB, "--visitor-message-daily-limit", str(tag), "--visitor-request-limit-burst", "2000", "--keepalive-interval", "45s", "--cache-file", ziel + "/cache.db", "--cache-duration", "12h"], stdout=open(ziel + "/ntfy.log", "a"), stderr=subprocess.STDOUT)
     for _ in range(100):
         try: urllib.request.urlopen(WEB + "/v1/health", timeout=1); return p
@@ -79,6 +79,22 @@ lampe.dps["20"] = False; lampe.melde({"20": False}); pruefe("Am Taster geschalte
 vorher = (dict(lampe.dps), dict(leiste.dps))
 pruefe("Unbekanntes Gerät schaltet nichts", (app("frage", n="a", b={"b": "schalte", "g": "", "dp": 0, "an": True}), app("frage", n="a", b={"b": "schalte", "g": "geheimekennung1", "dp": 20, "an": True})), ("!nein", "!nein"))
 pruefe("Unbekannter Befehl", app("frage", n="a", b={"b": "oeffne", "g": L}), "!nein"); pruefe("... und nichts hat geschaltet", (lampe.dps, leiste.dps), vorher)
+
+# 2b. Timer, Uhrzeiten und Zufallsmodus
+def plan(**b): r = app("plan", n="a", b=b); return r["plan"] if isinstance(r, dict) else r
+pruefe("Leerer Plan", plan(b="plan"), {"t": [], "u": [], "z": {"an": False, "von": 1080, "bis": 1380, "g": []}})
+lampe.dps["20"] = False; lampe.melde({"20": False}); time.sleep(.3); p = plan(b="timer", g=[L, D + "#2"], m=40); time.sleep(.6)
+pruefe("Timer aus der Familie-App", ([x["g"] for x in p["t"]], abs(p["t"][0]["um"] / 1000 - time.time() - 2400) < 5, sag("planzeige")), ([[L, D + "#2"]], True, "T40aus[geheimekennung1, geheimekennung2#2]"))
+pruefe("Der Timer steht beim Gerät", warte(lambda: [bool(d.get("t")) for d in app("dev", n="a")] == [True, True], 4)); pruefe("Timer löschen", plan(b="timerweg", i=p["t"][0]["i"])["t"], [])
+p = plan(b="zeit", g=[L], m=360, w=31, an=True); pruefe("Uhrzeit anlegen", [(x["g"], x["m"], x["w"], x["an"], x["ak"]) for x in p["u"]], [([L], 360, 31, True, True)]); i = p["u"][0]["i"]
+pruefe("... ändern", [(x["i"], x["m"], x["ak"]) for x in plan(b="zeit", i=i, g=[L], m=365, w=0, an=False, ak=False)["u"]], [(i, 365, False)]); pruefe("... löschen", plan(b="zeitweg", i=i)["u"], [])
+pruefe("Zufallsmodus", plan(b="zufall", an=True, von=1080, bis=1410, g=[L])["z"], {"an": True, "von": 1080, "bis": 1410, "g": [L]}); plan(b="zufall", an=False, von=1080, bis=1410, g=[L])
+pruefe("Ohne Gerät, mit fremdem Gerät, unmögliche Zeit", [plan(b="timer", g=[], m=5), plan(b="timer", g=["geheimekennung1"], m=5), plan(b="zeit", g=[L], m=1440, w=0, an=True), plan(b="timer", g=[L], m=0)], ["!nein"] * 4); pruefe("... ändert nichts", sag("planzeige"), "")
+for m in range(40): plan(b="zeit", g=[L, D, D + "#1", D + "#2", D + "#3"], m=m, w=127, an=True)
+p = plan(b="plan"); pruefe("40 Uhrzeiten kommen vollständig an", [x["m"] for x in p["u"]], list(range(40))); pruefe("Mehr gehen nicht", plan(b="zeit", g=[L], m=99, w=127, an=True), "!nein")
+pruefe("Tuya-Kennungen stehen nicht im Plan", "geheim" in json.dumps(p), False)
+for x in p["u"]: plan(b="zeitweg", i=x["i"])
+app("frage", n="a", b={"b": "schalte", "g": L, "dp": 20, "an": True})
 
 # 3. Zweites Handy
 c2 = sag("code"); kb = app("koppeln", n="b", code=c2, name="Partner"); pruefe("Zweites Handy hat einen eigenen Schlüssel", kb != ka and len(kb) == 44)

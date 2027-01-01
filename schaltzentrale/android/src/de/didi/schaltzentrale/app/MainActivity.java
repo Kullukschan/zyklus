@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
@@ -40,6 +41,7 @@ import de.didi.schaltzentrale.kern.Befehl;
 import de.didi.schaltzentrale.kern.Fernzugriff;
 import de.didi.schaltzentrale.kern.Geraet;
 import de.didi.schaltzentrale.kern.Kanal;
+import de.didi.schaltzentrale.kern.Plan;
 import de.didi.schaltzentrale.kern.Tuya;
 import de.didi.schaltzentrale.kern.Zentrale;
 import io.nayuki.qrcodegen.QrCode;
@@ -61,6 +63,7 @@ public final class MainActivity extends Activity {
     /** null, wenn die Liste der Handys nicht zu lesen ist. */
     private Fernzugriff fern;
     private Ohr ohr;
+    private Plan plan;
     private LinearLayout inhalt;
     private ScrollView rolle;
     private String seite = "";
@@ -95,6 +98,7 @@ public final class MainActivity extends Activity {
             fern = null;
         }
         try {
+            plan = Haus.plan(this);
             ohr = Haus.ohr(this);
         } catch (IOException e) {
             defekt();
@@ -117,11 +121,22 @@ public final class MainActivity extends Activity {
         if (fern != null) fern.beobachte(b);
         ohr.beobachte(() -> haupt.post(this::ohrGeaendert));
         Dienst.start(this, true);
-        auffrischen();
+        takt.run();
     }
+
+    /** Restzeiten der Timer laufen auch weiter, wenn sonst nichts geschieht. */
+    private final Runnable takt = new Runnable() {
+        @Override
+        public void run() {
+            haupt.removeCallbacks(this);
+            auffrischen();
+            haupt.postDelayed(this, 10000);
+        }
+    };
 
     @Override
     protected void onStop() {
+        haupt.removeCallbacks(takt);
         if (zentrale != null) zentrale.beobachte(null);
         if (fern != null) fern.beobachte(null);
         if (ohr != null) ohr.beobachte(null);
@@ -138,7 +153,7 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fern != null) fern.koppelnBeenden();
-        if (uebersicht || zentrale == null) super.onBackPressed(); else zeigeUebersicht();
+        if (uebersicht || zentrale == null) super.onBackPressed(); else if (zeitOffen) zeigePlan(); else zeigeUebersicht();
     }
 
     private void defekt() {
@@ -149,6 +164,8 @@ public final class MainActivity extends Activity {
     // Übersicht
 
     private void zeigeUebersicht() {
+        planOffen = false;
+        zeitOffen = false;
         hoerStand = null;
         vorgang++;
         uebersicht = true;
@@ -160,6 +177,10 @@ public final class MainActivity extends Activity {
 
     /** Baut nur neu auf, wenn sich an den Geräten selbst etwas ändert. Sonst springt ein Regler unter dem Finger weg. */
     private void auffrischen() {
+        if (planOffen) {
+            String neu = planStand();
+            if (!neu.equals(planGezeigt)) zeigePlan(); else for (Runnable r : frisch) r.run();
+        }
         if (!uebersicht) return;
         List<Geraet> alle = zentrale.geraete();
         StringBuilder neu = new StringBuilder("x");
@@ -191,7 +212,19 @@ public final class MainActivity extends Activity {
                 TextView r = text(raum.isEmpty() ? "Ohne Raum" : raum, 15, R.color.leise);
                 r.setTypeface(Typeface.DEFAULT_BOLD);
                 r.setPadding(dp(4), dp(22), 0, 0);
-                inhalt.addView(r);
+                List<String> hier = new ArrayList<>();
+                for (Geraet x : alle) if (x.raum.equals(raum) && ohr.hoert(x)) hier.add(x.id);
+                if (raum.isEmpty() || hier.size() < 2) {
+                    inhalt.addView(r);
+                } else {
+                    String name = raum;
+                    LinearLayout z = zeile();
+                    z.addView(r, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                    TextView t = link("Timer für den Raum", v -> timerWaehlen(name, hier));
+                    t.setPadding(dp(12), dp(22), dp(4), 0);
+                    z.addView(t);
+                    inhalt.addView(z);
+                }
             }
             inhalt.addView(geraet(g));
         }
@@ -206,6 +239,7 @@ public final class MainActivity extends Activity {
         if (!alle.isEmpty()) {
             TextView hoeren = knopf("", false, v -> zeigeMithoeren());
             inhalt.addView(abstand(hoeren, 10));
+            inhalt.addView(abstand(knopf("Uhrzeiten und Zufallsmodus", false, v -> zeigePlan()), 10));
             frisch.add(() -> hoeren.setText("Mithören: " + (ohr.stand() == Ohr.Stand.HOERT ? "an" : ohr.an() ? "eingeschaltet, hört gerade nicht" : "aus")));
         }
         View akku = abstand(knopf("Dauerbetrieb erlauben", false, v -> akku()), 10);
@@ -237,10 +271,12 @@ public final class MainActivity extends Activity {
         links.setMinimumHeight(dp(48));
         links.setGravity(Gravity.CENTER_VERTICAL);
         kopf.addView(links, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!schalter.isEmpty()) kopf.addView(link("Timer", v -> timerWaehlen(g.name, Collections.singletonList(g.id))));
         if (!schalter.isEmpty()) kopf.addView(schalter(g, 0, g.name, () -> g.an()));
         k.addView(kopf);
         frisch.add(() -> {
-            zustand.setText(zustand(g));
+            Plan.Timer t = plan.timer(g.id);
+            zustand.setText(zustand(g) + (t == null ? "" : ", geht " + rest(t)));
             boolean warnen = g.zustand == Geraet.Zustand.SCHLUESSEL_FALSCH || g.zustand == Geraet.Zustand.NICHT_ERREICHBAR;
             zustand.setTextColor(getColor(warnen ? R.color.warnung : R.color.leise));
         });
@@ -385,6 +421,7 @@ public final class MainActivity extends Activity {
     }
 
     private void sende(Befehl b) {
+        plan.vonHand(b.geraet);
         zentrale.ausfuehren(b, fehler -> haupt.post(() -> {
             if (!fehler.isEmpty()) hinweis("Hat nicht reagiert: " + android.text.TextUtils.join(", ", fehler));
             auffrischen();
@@ -433,6 +470,272 @@ public final class MainActivity extends Activity {
         startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
     }
 
+    // Timer, Uhrzeiten und Zufallsmodus
+
+    private boolean planOffen, zeitOffen;
+    private String planGezeigt = "";
+
+    /** „in 32 Min. aus“ */
+    private static String rest(Plan.Timer t) {
+        long m = (t.um - System.currentTimeMillis() + 59999) / 60000;
+        return "in " + dauer((int) Math.max(1, m)) + (t.an ? " an" : " aus");
+    }
+
+    private static String dauer(int m) {
+        return m < 60 ? m + " Min." : m / 60 + " Std." + (m % 60 == 0 ? "" : " " + m % 60 + " Min.");
+    }
+
+    private static String uhr(int minute) {
+        return String.format(Locale.GERMANY, "%d:%02d", minute / 60, minute % 60);
+    }
+
+    private static final String[] TAGE = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
+
+    private static String tage(int t) {
+        if (t == 0) return "einmal";
+        if (t == 127) return "täglich";
+        if (t == 31) return "Montag bis Freitag";
+        if (t == 96) return "am Wochenende";
+        List<String> r = new ArrayList<>();
+        for (int i = 0; i < 7; i++) if ((t & 1 << i) != 0) r.add(TAGE[i]);
+        return android.text.TextUtils.join(", ", r);
+    }
+
+    /** Namen der Geräte zu den Kennungen. Inzwischen entfernte fehlen. */
+    private String namen(List<String> ziele) {
+        List<String> r = new ArrayList<>();
+        for (Geraet g : zentrale.geraete()) for (String z : ziele) {
+            if (z.equals(g.id)) r.add(g.name);
+            else if (z.startsWith(g.id + "#")) for (Kanal k : g.kanaele(Kanal.SCHALTER)) if (z.equals(g.id + "#" + k.dp)) r.add(g.name + " " + k.name);
+        }
+        return r.isEmpty() ? "Kein Gerät mehr vorhanden" : android.text.TextUtils.join(", ", r);
+    }
+
+    private void timerWaehlen(String name, List<String> ziele) {
+        int[] m = {15, 30, 45, 60, 90, 120, 0};
+        List<String> wahl = new ArrayList<>();
+        for (int x : m) wahl.add(x == 0 ? "Andere Dauer …" : "Nach " + dauer(x) + " aus");
+        boolean laeuft = false;
+        for (String z : ziele) laeuft |= plan.timer(z) != null;
+        if (laeuft) wahl.add("Timer löschen");
+        new AlertDialog.Builder(this).setTitle("Timer: " + name).setItems(wahl.toArray(new String[0]), (d, i) -> {
+            if (i == m.length) sicher(() -> plan.timerWeg(ziele));
+            else if (m[i] > 0) timerStellen(ziele, m[i]);
+            else {
+                LinearLayout f = formular();
+                EditText e = feld(f, "Minuten, höchstens " + Plan.MAX_MINUTEN, "", InputType.TYPE_CLASS_NUMBER);
+                new AlertDialog.Builder(this).setTitle("Timer: " + name).setView(f).setPositiveButton("Starten", (d2, w) -> {
+                    int n;
+                    try {
+                        n = Integer.parseInt(e.getText().toString().trim());
+                    } catch (NumberFormatException x) {
+                        n = 0;
+                    }
+                    timerStellen(ziele, n);
+                }).setNegativeButton("Abbrechen", null).show();
+            }
+        }).setNegativeButton("Abbrechen", null).show();
+    }
+
+    private void timerStellen(List<String> ziele, int minuten) {
+        sicher(() -> plan.timer(ziele, minuten, false, true));
+    }
+
+    /** Ändert sich, sobald die Seite neu gebaut werden muss */
+    private String planStand() {
+        StringBuilder s = new StringBuilder();
+        for (Plan.Timer t : plan.timer()) s.append(t.id).append(t.ziele);
+        for (Plan.Zeit z : plan.zeiten()) s.append(z.id).append(z.ziele).append(z.minute).append('/').append(z.tage).append(z.an).append(z.aktiv);
+        Plan.Zufall z = plan.zufall();
+        return s.append(z.an).append(z.von).append('/').append(z.bis).append(z.ziele).toString();
+    }
+
+    private void zeigePlan() {
+        uebersicht = false;
+        vorgang++;
+        planOffen = true;
+        zeitOffen = false;
+        planGezeigt = planStand();
+        leer("Uhrzeiten und Zufallsmodus");
+        inhalt.addView(text("Dieses Handy schaltet von selbst, auch ohne Internet und wenn niemand da ist. Es muss nur an und im WLAN sein.", 16, R.color.leise));
+        List<Plan.Timer> laufend = plan.timer();
+        if (!laufend.isEmpty()) ueberschrift("Laufende Timer");
+        for (Plan.Timer t : laufend) {
+            LinearLayout k = karte(), z = zeile(), links = spalte();
+            links.addView(text(namen(t.ziele), 18, R.color.text));
+            TextView r = text("", 14, R.color.leise);
+            links.addView(r);
+            frisch.add(() -> r.setText("Geht " + rest(t)));
+            r.setText("Geht " + rest(t));
+            z.addView(links, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            z.addView(link("Löschen", v -> sicher(() -> plan.timerWeg(t.id))));
+            k.addView(z);
+            inhalt.addView(k);
+        }
+        ueberschrift("Uhrzeiten");
+        List<Plan.Zeit> zeiten = plan.zeiten();
+        if (zeiten.isEmpty()) inhalt.addView(text("Zum Beispiel jeden Morgen um 6 Uhr das Licht im Schlafzimmer an.", 15, R.color.leise));
+        for (Plan.Zeit t : zeiten) {
+            LinearLayout k = karte(), z = zeile(), links = spalte();
+            links.addView(text(uhr(t.minute) + " Uhr " + (t.an ? "an" : "aus"), 20, R.color.text));
+            links.addView(text(tage(t.tage) + (t.tage == 0 && !t.aktiv ? ", erledigt" : "") + "\n" + namen(t.ziele), 14, R.color.leise));
+            links.setOnClickListener(v -> zeitBearbeiten(t));
+            links.setContentDescription(uhr(t.minute) + " Uhr bearbeiten");
+            z.addView(links, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            View s = wahl("", t.aktiv, an -> sicher(() -> plan.zeit(t.id, t.ziele, t.minute, t.tage, t.an, an)));
+            s.setContentDescription(uhr(t.minute) + " Uhr aktiv");
+            z.addView(s);
+            k.addView(z);
+            inhalt.addView(k);
+        }
+        inhalt.addView(abstand(knopf("Uhrzeit hinzufügen", zeiten.isEmpty(), v -> zeitBearbeiten(null)), 12));
+
+        ueberschrift("Zufallsmodus");
+        Plan.Zufall f = plan.zufall();
+        LinearLayout k = karte();
+        k.addView(wahl("Wohnung bewohnt aussehen lassen", f.an, an -> {
+            if (an && f.ziele.isEmpty()) {
+                lichterWaehlen(f, true);
+            } else if (!sicher(() -> plan.zufall(new Plan.Zufall(an, f.von, f.bis, f.ziele)))) {
+                zeigePlan();
+            }
+        }));
+        k.addView(text("Schaltet abends die ausgewählten Lichter in wechselnder Folge an und aus. Anfang und Ende fallen jeden Tag bis zu 20 Minuten anders aus. Schalte ihn aus, wenn du wieder da bist.", 14, R.color.leise));
+        LinearLayout z = zeile();
+        z.addView(link("Von " + uhr(f.von) + " Uhr", v -> zeitpunkt(f.von, m -> sicher(() -> plan.zufall(new Plan.Zufall(f.an, m, f.bis, f.ziele))))));
+        z.addView(link("Bis " + uhr(f.bis) + " Uhr", v -> zeitpunkt(f.bis, m -> sicher(() -> plan.zufall(new Plan.Zufall(f.an, f.von, m, f.ziele))))));
+        k.addView(z);
+        k.addView(text("Lichter: " + (f.ziele.isEmpty() ? "noch keine ausgewählt" : namen(f.ziele)), 15, R.color.text));
+        k.addView(link("Lichter auswählen", v -> lichterWaehlen(f, f.an)));
+        inhalt.addView(k);
+        inhalt.addView(abstand(knopf("Zurück", false, x -> zeigeUebersicht()), 24));
+    }
+
+    private interface Minute {
+        void gewaehlt(int m);
+    }
+
+    private void zeitpunkt(int start, Minute m) {
+        new TimePickerDialog(this, (v, h, min) -> m.gewaehlt(h * 60 + min), start / 60, start % 60, true).show();
+    }
+
+    /** Lampen sind vorausgewählt. Steckdosen stehen als solche da, falls eine Stehlampe daran hängt. */
+    private void lichterWaehlen(Plan.Zufall f, boolean an) {
+        List<Geraet> alle = new ArrayList<>(), dosen = new ArrayList<>();
+        for (Geraet g : zentrale.geraete()) (istLicht(g) ? alle : dosen).add(g);
+        alle.addAll(dosen);
+        String[] namen = new String[alle.size()];
+        boolean[] da = new boolean[alle.size()];
+        for (int i = 0; i < namen.length; i++) {
+            Geraet g = alle.get(i);
+            namen[i] = g.name + (g.raum.isEmpty() ? "" : ", " + g.raum) + (istLicht(g) ? "" : " (Steckdose, nur mit Lampe)");
+            da[i] = f.ziele.isEmpty() ? istLicht(g) : f.ziele.contains(g.id);
+        }
+        new AlertDialog.Builder(this).setTitle("Lichter für den Zufallsmodus").setMultiChoiceItems(namen, da, (d, i, x) -> da[i] = x)
+                .setPositiveButton("Speichern", (d, w) -> {
+                    List<String> ziele = new ArrayList<>();
+                    for (int i = 0; i < da.length; i++) if (da[i]) ziele.add(alle.get(i).id);
+                    sicher(() -> plan.zufall(new Plan.Zufall(an, f.von, f.bis, ziele)));
+                    zeigePlan();
+                }).setNegativeButton("Abbrechen", (d, w) -> zeigePlan()).setOnCancelListener(d -> zeigePlan()).show();
+    }
+
+    private static boolean istLicht(Geraet g) {
+        return g.lampe || !g.kanaele(Kanal.HELLIGKEIT).isEmpty();
+    }
+
+    private void zeitBearbeiten(Plan.Zeit alt) {
+        planOffen = false;
+        zeitOffen = true;
+        leer(alt == null ? "Neue Uhrzeit" : "Uhrzeit ändern");
+        int[] minute = {alt == null ? 360 : alt.minute}, tage = {alt == null ? 0 : alt.tage};
+        boolean[] an = {alt == null || alt.an};
+        LinearLayout k = karte();
+        TextView u = knopf(uhr(minute[0]) + " Uhr", false, null);
+        u.setTextSize(28);
+        u.setContentDescription("Uhrzeit wählen, jetzt " + uhr(minute[0]));
+        u.setOnClickListener(v -> zeitpunkt(minute[0], m -> {
+            minute[0] = m;
+            u.setText(uhr(m) + " Uhr");
+            u.setContentDescription("Uhrzeit wählen, jetzt " + uhr(m));
+        }));
+        k.addView(u);
+        android.widget.RadioGroup r = new android.widget.RadioGroup(this);
+        for (int i = 0; i < 2; i++) {
+            android.widget.RadioButton b = new android.widget.RadioButton(this);
+            boolean ein = i == 0;
+            b.setId(i + 1);
+            b.setText(ein ? "Anschalten" : "Ausschalten");
+            b.setTextSize(16);
+            b.setTextColor(getColor(R.color.text));
+            b.setMinHeight(dp(48));
+            b.setOnClickListener(v -> an[0] = ein);
+            r.addView(b);
+        }
+        r.check(an[0] ? 1 : 2);
+        k.addView(r);
+        inhalt.addView(k);
+        ueberschrift("An welchen Tagen?");
+        LinearLayout t = karte();
+        t.addView(text("Ohne Auswahl schaltet es nur einmal, beim nächsten Mal um diese Uhrzeit.", 14, R.color.leise));
+        String[] voll = {"Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"};
+        for (int i = 0; i < 7; i++) {
+            int bit = 1 << i;
+            t.addView(haken(voll[i], (tage[0] & bit) != 0, x -> tage[0] = x ? tage[0] | bit : tage[0] & ~bit));
+        }
+        inhalt.addView(t);
+        ueberschrift("Welche Geräte?");
+        LinearLayout w = karte();
+        java.util.LinkedHashSet<String> ziele = new java.util.LinkedHashSet<>();
+        if (alt != null) ziele.addAll(alt.ziele);
+        for (Geraet g : zentrale.geraete()) {
+            w.addView(haken(g.name + (g.raum.isEmpty() ? "" : ", " + g.raum), ziele.contains(g.id), x -> {
+                if (x) ziele.add(g.id); else ziele.remove(g.id);
+            }));
+            List<Kanal> dosen = g.kanaele(Kanal.SCHALTER);
+            if (dosen.size() > 1) for (Kanal d : dosen) w.addView(haken("      nur " + d.name, ziele.contains(g.id + "#" + d.dp), x -> {
+                if (x) ziele.add(g.id + "#" + d.dp); else ziele.remove(g.id + "#" + d.dp);
+            }));
+        }
+        inhalt.addView(w);
+        inhalt.addView(abstand(knopf("Speichern", true, v -> {
+            if (sicher(() -> plan.zeit(alt == null ? null : alt.id, ziele, minute[0], tage[0], an[0], true))) zeigePlan();
+        }), 16));
+        if (alt != null) inhalt.addView(abstand(knopf("Löschen", false, v -> {
+            if (sicher(() -> plan.zeitWeg(alt.id))) zeigePlan();
+        }), 10));
+        inhalt.addView(abstand(knopf("Abbrechen", false, v -> zeigePlan()), 10));
+    }
+
+    private View haken(String name, boolean an, Wahl w) {
+        android.widget.CheckBox c = new android.widget.CheckBox(this);
+        c.setText(name);
+        c.setTextSize(16);
+        c.setTextColor(getColor(R.color.text));
+        c.setMinHeight(dp(48));
+        c.setChecked(an);
+        c.setOnCheckedChangeListener((b, x) -> w.geaendert(x));
+        return c;
+    }
+
+    private LinearLayout spalte() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setMinimumHeight(dp(48));
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private TextView link(String s, View.OnClickListener l) {
+        TextView t = text(s, 16, R.color.akzent);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinHeight(dp(48));
+        t.setPadding(0, 0, dp(16), 0);
+        t.setOnClickListener(l);
+        t.setFocusable(true);
+        return t;
+    }
+
     // Mithören
 
     /** Nicht null, solange die Seite „Mithören“ offen ist */
@@ -468,7 +771,7 @@ public final class MainActivity extends Activity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         leer("Mithören");
         gezeigt = ohr.stand();
-        inhalt.addView(text("Klatsche zweimal oder sag „Licht“. Nach dem Ton hast du sieben Sekunden für den Raum, zum Beispiel „Schlafzimmer“. Ist dort Licht an, geht es aus, sonst an. Es geht auch in einem Satz: „Licht Küche aus“.", 16, R.color.text));
+        inhalt.addView(text("Klatsche zweimal oder sag „Licht“. Nach dem Ton hast du sieben Sekunden für den Raum, zum Beispiel „Schlafzimmer“. Ist dort Licht an, geht es aus, sonst an. Es geht auch in einem Satz: „Licht Küche aus“. Ein Timer geht so: „Schlafzimmer Timer vierzig Minuten“.", 16, R.color.text));
         LinearLayout k = karte();
         k.addView(wahl("Mithören", ohr.an(), an -> {
             ohr.an(an);
@@ -772,12 +1075,16 @@ public final class MainActivity extends Activity {
         return i;
     }
 
-    private void sicher(Arbeit a) {
+    private boolean sicher(Arbeit a) {
         try {
             a.tue();
+            return true;
+        } catch (IllegalArgumentException e) {
+            hinweis(e.getMessage());
         } catch (IOException e) {
             hinweis("Speichern hat nicht geklappt.");
         }
+        return false;
     }
 
     private void hinweis(String s) {

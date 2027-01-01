@@ -192,7 +192,7 @@ public final class Zentrale {
         }
     }
 
-    private void melde() {
+    void melde() {
         Beobachter b = beobachter;
         if (b != null) b.geaendert();
         for (Beobachter h : horcher) h.geaendert();

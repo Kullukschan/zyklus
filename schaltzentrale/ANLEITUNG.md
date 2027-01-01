@@ -2,7 +2,7 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.4.1.** Schalten zu Hause und aus der Familie-App, auch von unterwegs, läuft mit echten Geräten. Farben (seit 0.3) und Mithören (neu) sind mit nachgebauten Lampen und Tonaufnahmen getestet, noch nicht in einer echten Wohnung.
+**Stand: Version 0.5.** Schalten zu Hause und aus der Familie-App, Sprache und Klatschen laufen mit echten Geräten. Timer, Uhrzeiten und Zufallsmodus (neu) sind mit nachgebauten Geräten getestet.
 
 Aktualisieren: Installiere die neue `Schaltzentrale.apk` einfach über die alte. Deine Geräte bleiben erhalten. Lösch die alte vorher nicht.
 
@@ -45,6 +45,8 @@ Es geht auch in einem Satz:
 - „Licht Wohnzimmer dunkler“ oder „heller“
 - „Licht Stehlampe“ für ein einzelnes Gerät mit seinem Namen
 - „Licht alles aus“ für alle Lampen
+- „Schlafzimmer Timer vierzig Minuten“, „Licht Küche Timer eine halbe Stunde“, „Licht Flur in zehn Minuten aus“
+- „Licht Schlafzimmer Timer aus“ löscht den Timer
 
 **Gut zu wissen:**
 
@@ -55,6 +57,16 @@ Es geht auch in einem Satz:
 - Ab Android 11 darf eine App das Mikrofon nach einem Neustart erst wieder benutzen, wenn du sie einmal öffnest. Die Meldung oben am Bildschirm erinnert dich daran.
 
 **Was mit dem Ton passiert:** Er wird nur auf dem alten Handy ausgewertet und sofort verworfen. Nichts wird gespeichert, nichts verschickt, es gibt kein Protokoll. Schaltest du **Mithören** aus, ist auch das Mikrofon aus.
+
+## Timer, Uhrzeiten und Zufallsmodus
+
+Das alles schaltet das alte Handy selbst, auch ohne Internet und wenn dein eigenes Handy aus ist. Es muss nur an und im WLAN sein. Einstellen kannst du es hier und in der Familie-App ab Version 1.49.
+
+- **Timer:** Tippe beim Gerät auf **Timer** und wähle, nach wie langer Zeit es ausgeht. **Timer für den Raum** gilt für alle Lampen dort. Ist gerade alles aus, geht es für diese Zeit an. Ein neuer Timer ersetzt den alten.
+- **Uhrzeiten:** Unten auf **Uhrzeiten und Zufallsmodus**, dann **Uhrzeit hinzufügen**. Ohne Wochentag schaltet es nur einmal.
+- **Zufallsmodus:** Schaltet abends nur die Lichter, die du auswählst, in wechselnder Folge an und aus. Steckdosen sind nicht dabei, außer du wählst sie aus, weil eine Lampe daran hängt. Ausschalten musst du ihn selbst, wenn du wieder da bist. Die Lichter bleiben dann, wie sie gerade sind.
+- Ist ein Gerät gerade nicht erreichbar, versucht es die App alle halbe Minute erneut: beim Einschalten zehn Minuten lang, beim Ausschalten zwei Stunden lang.
+- Zahlen für die Sprache: 1 bis 12, dann 15, 20, 25 und so weiter bis 60, außerdem 90.
 
 ## Aus der Familie-App schalten
 
@@ -116,6 +128,6 @@ Wenn das Abholen per QR-Code scheitert, schick mir die Fehlermeldung. Zur Not l�
 - `android/src/de/didi/schaltzentrale/kern`: Protokoll, Suche, Abholen, Befehle. Reines Java, läuft auch ohne Android.
 - `android/src/de/didi/schaltzentrale/app`: Dienst, verschlüsselter Speicher, Oberfläche.
 - Alles, was schaltet, geht als `Befehl` durch `Zentrale.ausfuehren`. Der Fernzugriff (`kern/Fernzugriff.java`, Gegenstück `familie/fern.js`) und die Sprache (`kern/Gehoer.java`, `kern/Sprache.java`, `app/Ohr.java`) nehmen denselben Weg.
-- Bauen: `android/build.sh`. Testen: `test/test.py` (Geräte) und `test/test_fern.py` (Familie-App über einen echten ntfy-Server). `test/test_sprache.py` prüft, was aus Wörtern wird, `test/SprachTest.java` die Erkennung an Tonaufnahmen. Alle erklären oben, was sie brauchen.
+- Bauen: `android/build.sh`. Testen: `test/test.py` (Geräte) und `test/test_fern.py` (Familie-App über einen echten ntfy-Server). `test/test_plan.py` prüft Timer, Uhrzeiten und Zufallsmodus mit vorgestellter Uhr. `test/test_sprache.py` prüft, was aus Wörtern wird, `test/SprachTest.java` die Erkennung an Tonaufnahmen. Alle erklären oben, was sie brauchen.
 - Spracherkennung: [Vosk](https://alphacephei.com/vosk/) mit dem Modell `vosk-model-small-de-0.15` (Apache 2.0) und JNA (Apache 2.0). Beim Bauen und beim Laden wird die Prüfsumme verglichen.
 - Protokoll nach [TinyTuya](https://github.com/jasonacox/tinytuya) (MIT), Abholen nach [tuya-device-sharing-sdk](https://github.com/tuya/tuya-device-sharing-sdk) (MIT), QR-Code von [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) (MIT).

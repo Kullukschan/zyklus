@@ -34,7 +34,7 @@ public final class Gehoer {
         void geklatscht();
     }
 
-    private static final int VORLAUF = 40, PAUSE = 55, LAENGSTENS = 500, WENIGSTENS = 15;
+    private static final int VORLAUF = 40, PAUSE = 55, LAENGSTENS = 750, WENIGSTENS = 15;
     private static final double LAUTER = 9, LEISER = 6, BODEN_MIN = 18;
     private final Erkenner erkenner;
     private final Horcher horcher;

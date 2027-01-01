@@ -1,6 +1,6 @@
 """Prüft, was aus gesprochenen Wörtern wird. Braucht dasselbe wie test.py. Die Erkennung selbst prüft SprachTest.java mit Tonaufnahmen und dem Sprachmodell.
 Aufruf: JSON_JAR=pfad/json.jar python3 test/test_sprache.py"""
-import glob, os, subprocess, sys, tempfile, time
+import glob, os, re, subprocess, sys, tempfile, time
 from nachbau import *
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)) + "/..")
@@ -48,5 +48,21 @@ pruefe("Lampe ohne Farbe", sag("sag 0 licht toilette blau"), "WC blau 0")
 sag("schalte g3 0 an"); time.sleep(.3); pruefe("Dunkler", (sag("sag 0 licht toilette dunkler"), G[3].dps["22"]), ("WC dunkler 1", 703))
 pruefe("Alles aus lässt Steckdosen an", (sag("sag 0 licht alles aus"), an()), ("Alles aus 3", [False, False, True, False, True]))
 pruefe("Alles ohne an oder aus", sag("sag 0 licht alles"), "nichts")
+
+# Timer
+pz = lambda: re.sub(r"\[(.*?)\]", lambda m: "[" + ",".join(sorted(m[1].split(", "))) + "]", sag("planzeige"))
+def frisch():
+    for g in ("g0", "g1", "g2", "g3", "g4"): sag(f"sag 0 licht {dict(g0='stehlampe', g1='lichterkette', g2='router', g3='spiegel', g4='leiste')[g]} timer aus")
+sag("schalte alle 0 aus"); time.sleep(.3)
+pruefe("Timer für den Raum, auch ohne „Licht“", (sag("sag 1000000 wohnzimmer timer vierzig minuten"), pz()), ("Wohnzimmer Timer 40 Min. 2", "T40aus[g0,g1]")); time.sleep(.5)
+pruefe("... alles war aus, also geht es an", an()[:3], [True, True, False])
+pruefe("Neuer Timer ersetzt den alten nur für dieses Gerät", (sag("sag 0 licht stehlampe timer eine halbe stunde"), pz()), ("Stehlampe Timer 30 Min. 1", "T30aus[g0] T40aus[g1]"))
+pruefe("Timer löschen", (sag("sag 0 licht wohnzimmer timer aus"), pz(), an()[:2]), ("Wohnzimmer Timer gelöscht 2", "", [True, True]))
+for satz, soll in (("in zehn minuten aus", "T10aus"), ("timer eine stunde", "T60aus"), ("timer zwei stunden", "T120aus"), ("timer eine stunde dreißig minuten", "T90aus"), ("timer ein:0.4 halbe stunde", "T30aus"), ("ein:0.4 zehn minuten aus", "T10aus"), ("timer anderthalb stunden", "T90aus"), ("timer fünfundvierzig", "T45aus"), ("in einer stunde an", "T60an"), ("timer auf zwanzig minuten".replace("auf ", ""), "T20aus")):
+    sag("sag 0 licht toilette " + satz); pruefe("„" + satz + "“", pz(), soll + "[g3]")
+frisch(); pruefe("Alle Timer weg", pz(), "")
+sag("schalte g3 0 aus"); time.sleep(.3); sag("sag 0 licht toilette in zehn minuten aus"); time.sleep(.3); pruefe("„In zehn Minuten aus“ schaltet nichts an", an()[3], False)
+pruefe("Nachgeschoben gilt der letzte Raum", (sag("sag 2000000 licht toilette"), sag("sag 2003000 timer fünf minuten"), pz()), ("WC an 1", "WC Timer 5 Min. 1", "T5aus[g3]")); pruefe("... aber nur kurz danach", sag("sag 2012000 timer fünf minuten"), "nichts"); frisch()
+for satz in ("wohnzimmer vierzig minuten", "licht timer vierzig minuten", "licht wohnzimmer timer", "licht wohnzimmer timer minuten", "licht wohnzimmer blau timer zehn minuten", "timer zehn minuten", "licht wohnzimmer vierzig", "wohnzimmer timer vierzig:0.4 minuten", "licht wohnzimmer timer zwölf stunden neunzig stunden"): pruefe("Kein Timer: „" + satz + "“", (sag("sag 3000000 " + satz), pz()), ("nichts", ""))
 java.stdin.close()
 print(f"{n - fehler} von {n} bestanden"); sys.exit(fehler > 0)

@@ -19,6 +19,7 @@ import android.os.PowerManager;
 import android.util.Log;
 import de.didi.schaltzentrale.R;
 import de.didi.schaltzentrale.kern.Fernzugriff;
+import de.didi.schaltzentrale.kern.Plan;
 import de.didi.schaltzentrale.kern.Zentrale;
 import java.io.IOException;
 import javax.net.SocketFactory;
@@ -30,6 +31,7 @@ public final class Dienst extends Service {
     private Zentrale zentrale;
     private Fernzugriff fern;
     private Ohr ohr;
+    private Plan plan;
     private PowerManager.WakeLock wach;
     private WifiManager.WifiLock funk;
     private WifiManager.MulticastLock rundruf;
@@ -52,6 +54,7 @@ public final class Dienst extends Service {
         vordergrund(false);
         try {
             zentrale = Haus.zentrale(this);
+            plan = Haus.plan(this);
             ohr = Haus.ohr(this);
         } catch (IOException e) {
             Log.e("Schaltzentrale", "Geräteliste", e);
@@ -67,6 +70,7 @@ public final class Dienst extends Service {
         rundruf = w.createMulticastLock("schaltzentrale");
         rundruf.acquire();
         zentrale.start();
+        plan.start();
         try {
             fern = Haus.fern(this);
             fern.start();
@@ -143,6 +147,7 @@ public final class Dienst extends Service {
         if (netz != null) ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netz);
         if (ohr != null) ohr.stopp();
         if (fern != null) fern.stopp();
+        if (plan != null) plan.stopp();
         if (zentrale != null) zentrale.stopp();
         if (rundruf != null) rundruf.release();
         if (funk != null) funk.release();

@@ -6,6 +6,7 @@ const T = {
   koppeln: async a => { const key = await F.pair(F.code(a.code), a.name, process.argv[2]); auf(a.n, key); return key; },
   auf: async a => { if (L[a.n]) L[a.n].close(); auf(a.n, a.key, a.off); },
   frage: async a => { await L[a.n].ask(a.b, a.ms); return dev[a.n]; },
+  plan: async a => L[a.n].ask(a.b, a.ms),
   dev: async a => dev[a.n] || null, weg: async a => !!weg[a.n], zu: async a => L[a.n].close(),
   faecher: async a => { const k = await F.keys(Uint8Array.from(atob(a.key), c => c.charCodeAt(0))); return [k.hin, k.her]; },
   packen: async a => F.seal(await F.keys(Uint8Array.from(atob(a.key), c => c.charCodeAt(0))), a.o, a.weg), code: async a => F.code(a.t),

@@ -11,6 +11,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import de.didi.schaltzentrale.kern.Befehl;
 import de.didi.schaltzentrale.kern.Gehoer;
+import de.didi.schaltzentrale.kern.Plan;
 import de.didi.schaltzentrale.kern.Sprache;
 import de.didi.schaltzentrale.kern.Zentrale;
 import de.didi.schaltzentrale.sprache.Worterkenner;
@@ -45,6 +46,7 @@ final class Ohr {
 
     private final Context c;
     private final Zentrale zentrale;
+    private final Plan plan;
     private final SharedPreferences p;
     private final Sprache sprache = new Sprache();
     private volatile Stand stand = Stand.AUS;
@@ -57,8 +59,9 @@ final class Ohr {
     private ToneGenerator toene;
     private volatile Runnable beobachter;
 
-    Ohr(Context c, Zentrale z) {
+    Ohr(Context c, Zentrale z, Plan plan) {
         this.c = c;
+        this.plan = plan;
         zentrale = z;
         p = c.getSharedPreferences("mithoeren", Context.MODE_PRIVATE);
     }
@@ -366,11 +369,24 @@ final class Ohr {
         zuletzt = r.text;
         zuletztUm = System.currentTimeMillis();
         melde();
+        if (r.timer != 0) {
+            boolean gut = !r.timerZiele.isEmpty();
+            try {
+                if (r.timer == Sprache.TIMER_WEG) plan.timerWeg(r.timerZiele);
+                else if (gut) plan.timer(r.timerZiele, r.timer, r.timerAn, r.timerAnlassen);
+            } catch (IOException | IllegalArgumentException x) {
+                Log.w("Schaltzentrale", "Timer", x);
+                gut = false;
+            }
+            ton(gut ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_NACK, 300, g);
+            return;
+        }
         if (r.befehle.isEmpty()) {
             ton(ToneGenerator.TONE_PROP_NACK, 300, g);
             return;
         }
         int[] offen = {r.befehle.size(), 0};
+        for (Befehl b : r.befehle) plan.vonHand(b.geraet);
         for (Befehl b : r.befehle) zentrale.ausfuehren(b, schief -> {
             synchronized (offen) {
                 if (schief.isEmpty()) offen[1]++;
