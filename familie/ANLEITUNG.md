@@ -262,11 +262,21 @@ Jeder Computer wird einzeln eingerichtet. Am Handy, am Tablet und im Browser geh
 Unter **Mehr**, **Geld und Budget**. So fangt ihr an:
 
 1. **Feste Posten:** Gehalt, Miete, Strom, Versicherungen und Abos einmal eintragen. Die App erinnert dich an sie, zählt sie aber erst, wenn du die Zahlung bestätigst (siehe „Zahlungen prüfen“).
-2. **Budgets festlegen:** zum Beispiel 600 Euro für Lebensmittel. Leere Felder heißen ohne Budget.
+2. **Monatsbeträge festlegen:** zum Beispiel 600 Euro gemeinsam und einen Betrag für jede Person (siehe unten). Wer mag, setzt zusätzlich **Budgets für Kategorien**, etwa für Lebensmittel.
 3. **Ausgaben:** Bon aufnehmen, **Ohne Kassenbon** antippen oder „12,50 Rewe“ eintippen. Kennt die App das Geschäft nicht, fragt sie nach der Kategorie. Tippe auf eine Buchung, um sie zu ändern.
 4. **Sparziele:** Ziel und Datum eintragen, die App rechnet aus, wie viel im Monat nötig ist.
 
 Die App warnt, wenn ein Budget zu 90 Prozent verbraucht ist, wenn die Einnahmen nicht reichen und wenn eine seltene Rechnung in den nächsten drei Wochen fällig wird. Mit eurem Bankkonto ist sie nicht verbunden, Ausgaben tragt ihr selbst ein.
+
+### Monatsbeträge: Was ist noch übrig?
+
+Unter **Geld und Budget** legst du mit **Beträge festlegen** fest, wie viel im Monat da ist: für **Gemeinsam**, für jede Person und für alles, was du selbst benennst, zum Beispiel „Urlaubskasse“. Darunter siehst du jederzeit „noch 505,75 €“ oder „20,00 € im Minus“.
+
+- **Was wird wo abgezogen?** Gemeinsame Ausgaben bei Gemeinsam, deine bei dir. Gibt es selbst benannte Beträge, wählst du beim Eintragen unter **Vom Monatsbetrag abziehen**, ob die Ausgabe dort zählt. Jede Ausgabe zählt nur an einer Stelle.
+- **Nachträglich ändern:** Blättere oben zum Monat und ändere den Betrag. **Ab** diesem Monat gilt er auch danach, **nur in** diesem Monat bleibt der Rest, wie er war. Frühere Monate ändern sich nie mit.
+- **Vergangene Monate** zeigen, ob es gereicht hat: „übrig geblieben“ oder „im Minus“. Der Rest wandert nicht in den nächsten Monat.
+- **Miete, Abos und Sparbeträge** werden nicht abgezogen, sonst wären 600 Euro sofort weg. Tippe auf einen Betrag, um das umzuschalten. Dort steht auch, welche Ausgaben abgezogen wurden.
+- Ab 90 Prozent erinnert dich die App auf **Heute**. Den Betrag der anderen Person meldet sie dir nicht, in „Geld und Budget“ seht ihr beide alles.
 
 ### Alle Ausgaben in einer Liste
 
@@ -311,7 +321,7 @@ Das Mitlesen übernimmt ein kleiner Zusatz, **Familie-ING.apk**. Er ist getrennt
 3. Ist der Schalter gesperrt, tippe im Zusatz auf **App-Info öffnen**, dann oben rechts auf die drei Punkte und auf **Eingeschränkte Einstellungen zulassen**. Danach noch einmal Schritt 2.
 4. Tippe im Zusatz auch auf **Akku: keine Einschränkungen** und **Autostart einschalten**, sonst beendet Xiaomi das Mitlesen.
 
-**Übernehmen:** Neue Buchungen stehen als Hinweis auf **Heute** und unter **Geld und Budget**. Sie zählen erst, wenn du auf **Übernehmen** tippst. Kennt die App das Geschäft noch nicht, wählst du einmal die Kategorie. Steht ein gleicher Betrag schon in der Liste, etwa vom Kassenbon, fragt die App nach, statt ihn doppelt einzutragen. Liest du den Kassenbon erst danach ein, ordnet sie ihn der übernommenen Buchung zu. Passt eine Buchung zu einem festen Posten wie der Miete, bestätigst du damit den Posten.
+**Übernehmen:** Neue Buchungen stehen als Hinweis auf **Heute** und unter **Geld und Budget**. Kategorie, Monatsbetrag und beliebig viele Tags wählst du direkt auf der Karte, auch **Steuer** und eigene. Mit **Übernehmen** ist die Buchung fertig eingetragen, vorher zählt sie nicht. Die Kategorie merkt sich die App für das nächste Mal. **Ändern** brauchst du nur noch für Name, Tag oder Betrag. Steht ein gleicher Betrag schon in der Liste, etwa vom Kassenbon, fragt die App nach, statt ihn doppelt einzutragen. Liest du den Kassenbon erst danach ein, ordnet sie ihn der übernommenen Buchung zu. Passt eine Buchung zu einem festen Posten wie der Miete, bestätigst du damit den Posten.
 
 **Grenzen:** Es kommt nur an, was die ING-App meldet, und erst ab dem Einschalten. Die ING veröffentlicht nicht, wie ihre Meldungen genau lauten. Versteht die App eine nicht, zeigt sie dir den Text. Du trägst die Ausgabe dann von Hand ein und kannst den Wortlaut kopieren, damit wir die Erkennung verbessern.
 

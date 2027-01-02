@@ -955,3 +955,14 @@ test("Plan: altes Format geht weiter, Formatbeschreibung ist gültig", () => {
   const p = L.parsePlan(planGuide()); A.deepEqual(p.bad, []); A.equal(p.meals.length, 5); A.equal(p.recipes.length, 2); A.equal(p.cooks.length, 1); A.equal(p.newer, false); const G = kitchen(), r = G.plan(planGuide()); A.deepEqual(r.warn, []); A.equal(r.list.length, 5); A.deepEqual(r.ask.map(z => z.n), ["Zimt"]);
   A.equal(require("fs").readFileSync(require("path").join(__dirname, "../FORMAT-ESSENSPLAN.md"), "utf8"), planGuide());
 });
+test("Monatsbeträge: gelten ab einem Monat, rückwirkend änderbar, Rest und Minus", () => {
+  const T = require("../toepfe.js"); let g = { id: "pt-g", pt: 1, who: null }; A.equal(T.amount(g, "2027-01"), null);
+  g = T.set(g, "2027-01", 60000, false); A.deepEqual(["2026-12", "2027-01", "2027-05"].map(m => T.amount(g, m)), [null, 60000, 60000]);
+  g = T.set(g, "2027-02", 70000, true); A.deepEqual(["2027-01", "2027-02", "2027-03"].map(m => T.amount(g, m)), [60000, 70000, 60000]); // nur im Februar
+  g = T.set(g, "2027-01", 65000, true); A.equal(T.amount(g, "2027-01"), 65000); A.equal(T.amount(g, "2027-03"), 60000); // rückwirkend, ohne spätere Monate zu ändern
+  g = T.set(g, "2027-04", null, false); A.equal(T.amount(g, "2027-05"), null); A.equal(T.amount(g, "2027-03"), 60000); // ab April ohne Betrag
+  const P = [g, { id: "pt-p1", pt: 1, who: "p1", s: { "2027-01": 20000 } }, { id: "pt-p2", pt: 1, who: "p2" }, { id: "u", pt: 1, own: 1, n: "Urlaub", s: { "2027-01": 10000 } }];
+  const M = [{ c: 40000, who: null }, { c: 30000, who: "kind" }, { c: -1000, who: null }, { c: 128000, who: null, bi: "miete" }, { c: 5000, who: "p1" }, { c: 2500, who: "p1", pt: "u" }, { c: 1000, who: "p2", pt: "gibt-es-nicht" }, { c: 99900, who: "p1", in: true }, { c: 3000, who: "p1", goal: "g1" }];
+  const R = T.month(M, P, "2027-01"); A.deepEqual(R.map(r => [r.p.id, r.c, r.used, r.left, r.fixed]), [["pt-g", 65000, 69000, -4000, 128000], ["pt-p1", 20000, 5000, 15000, 3000], ["pt-p2", null, 1000, null, 0], ["u", 10000, 2500, 7500, 0]]);
+  A.equal(T.month(M, [Object.assign({}, g, { fix: 1 })].concat(P.slice(1)), "2027-01")[0].used, 197000); A.equal(T.month([{ c: 900, who: null, bi: "x", pt: "u" }], P, "2027-01")[3].used, 900);
+});

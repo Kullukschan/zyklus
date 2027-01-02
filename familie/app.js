@@ -251,7 +251,7 @@ function evRow(e, k) {
 }
 function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = () => { const e = calEvents().find(x => x.id === b.dataset.ev && x.cal === b.dataset.cal); if (e) eventSheet(e); }; }); }
 function vToday(v) {
-  const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints(), KEEP.hints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
+  const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints(), POTS.hints(), KEEP.hints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
   head(L.WDL[L.wday(t)] + ", " + d.getDate() + ". " + MON[d.getMonth()]);
   const meals = L.orderDay(all("meal").filter(m => m.date === t));
   const todo = all("todo").filter(x => !x.done && x.due && x.due <= t && (!x.who || x.who === S.me));
