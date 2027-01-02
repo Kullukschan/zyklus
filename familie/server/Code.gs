@@ -2,8 +2,7 @@
    - liest und schreibt den Google Kalender,
    - speichert die gemeinsamen Listen in einer eigenen Google-Tabelle,
    - schickt auf Wunsch morgens eine Übersicht per E-Mail,
-   - bietet Claude einen Zugang (MCP),
-   - schaltet auf Wunsch Lampen und Steckdosen über Tuya.
+   - bietet Claude einen Zugang (MCP).
    Diese Datei wird aus backend.gs und logic.js zusammengesetzt (server/build.sh). */
 
 var TYPES = ['person', 'cfg', 'shop', 'todo', 'chore', 'meal', 'recipe', 'friend', 'share', 'money', 'bill', 'budget', 'goal', 'stock', 'use', 'dish', 'alias', 'work', 'inv'];
@@ -68,7 +67,6 @@ function doPost(e) {
   try {
     if (body.a === 'sync') return json_(sync_(body));
     if (body.a === 'hist') return json_({ ok: true, hist: hist_(cals_(body.cals)) });
-    if (body.a === 'tuya') return json_(tuya_(body));
     if (body.a === 'claude') return json_({ ok: true, claude: P.getProperty('claude') });
     return json_({ ok: false, code: 'format', msg: 'Unbekannte Anfrage' });
   } catch (x) { return json_({ ok: false, code: 'server', msg: String(x && x.message || x) }); }
@@ -276,7 +274,7 @@ function morgens() {
     ev.forEach(function (e) { L.push('• ' + (e.ad ? 'ganztägig' : hm(e.s) + '–' + hm(e.e)) + '  ' + e.t + (e.loc ? ' (' + e.loc + ')' : '')); });
     if (!ev.length) L.push('• keine Termine');
     var me = by.meal.filter(function (m) { return m.date === c.today; });
-    if (me.length) { L.push('', 'Essen'); me.forEach(function (m) { L.push('• ' + m.slot + ': ' + m.title); }); }
+    if (me.length) { L.push('', 'Essen'); FL.orderDay(me).forEach(function (m) { if (!m.cook) L.push('• ' + FL.field(m) + ': ' + m.title); else if (FL.potUsed(m, by.meal)) L.push('• Heute kochen: ' + (m.rt || m.title)); }); }
     var td = by.todo.filter(function (x) { return !x.done && x.due && x.due <= c.today && (!x.who || x.who === p.id); });
     if (td.length) { L.push('', 'To-dos'); td.forEach(function (x) { L.push('• ' + x.title); }); }
     var ch = by.chore.filter(function (x) { var d = FL.choreDue(x), w = FL.choreWho(x); return d && d <= c.today && (!w || w === p.id); });
@@ -298,102 +296,19 @@ function aufraeumen_() {
   } finally { lock.releaseLock(); }
 }
 
-// ------------------------------------------------------------------ Lampen und Steckdosen über Tuya
-/* Access ID und Access Secret liegen nur in den Skripteigenschaften TUYA_ID und TUYA_SECRET. Die App bekommt sie nie, ebenso wenig die Geräteschlüssel, die Tuya mitschickt.
-   Geschaltet werden nur Lampen und Steckdosen, nur an und aus. Schlösser, Tore, Kameras und Alarmanlagen lehnt dieser Teil ab. Claude hat hier keinen Zugang. */
-var TUYA_HOST_ = { 'eu': 'https://openapi.tuyaeu.com', 'eu-w': 'https://openapi-weaz.tuyaeu.com', 'us': 'https://openapi.tuyaus.com', 'us-e': 'https://openapi-ueaz.tuyaus.com', 'in': 'https://openapi.tuyain.com' };
-var TUYA_LAMP_ = /^(dj|dd|dc|xdd|fwd|tyndj|gyd|dsd|tgq|tgkg|tdq|fsd)$/, TUYA_DOSE_ = /^(cz|pc|kg|wkcz)$/;
-var TUYA_CODE_ = { lampe: /^(switch|switch_led|led_switch|light|switch_led_[1-4]|switch_[1-4])$/, dose: /^(switch|switch_[1-8]|switch_usb[1-6])$/ };
-
-/** Von Hand starten (▶), nachdem TUYA_ID und TUYA_SECRET eingetragen sind. Zeigt im Protokoll, welche Geräte die App schalten kann. */
-function tuyaPruefen() {
-  CacheService.getScriptCache().removeAll(['tuyaTok', 'tuyaDev']);
-  try {
-    var r = tuyaListe_();
-    if (!r.set) throw new Error('Unter Projekteinstellungen, Skripteigenschaften fehlt TUYA_ID oder TUYA_SECRET.');
-    Logger.log(r.dev.length ? 'Tuya ist verbunden. Schaltbar sind:\n\n' + r.dev.map(function (d) { return '• ' + d.n + (d.on ? '' : ' (gerade nicht erreichbar)'); }).join('\n') + (r.other ? '\n\nNicht dabei, weil weder Lampe noch Steckdose: ' + r.other : '')
-      : 'Tuya antwortet, meldet aber keine Lampe oder Steckdose. Ist dein App-Konto im Tuya-Projekt unter „Devices“ verknüpft, und stimmt das Rechenzentrum?');
-  } catch (x) { Logger.log('Es klappt noch nicht: ' + String(x && x.message || x)); }
-}
-
-function tuya_(b) {
-  if (b.f === 'list') return tuyaListe_();
-  if (b.f === 'put') return tuyaSchalten_(String(b.id || ''), String(b.c || ''), b.v);
-  return { ok: false, code: 'format', msg: 'Unbekannte Anfrage' };
-}
-/** SHA-256 eines leeren Texts */
-var LEER_ = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-function hex_(B) { return B.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join(''); }
-function tuyaRuf_(method, path, q, body, tok) {
-  var P = PropertiesService.getScriptProperties(), id = String(P.getProperty('TUYA_ID') || '').trim(), sec = String(P.getProperty('TUYA_SECRET') || '').trim(), host = TUYA_HOST_[String(P.getProperty('TUYA_REGION') || 'eu').trim().toLowerCase()];
-  if (!host) throw new Error('TUYA_REGION muss eu, eu-w, us, us-e oder in sein.');
-  // Unterschrift nach Tuyas Vorgabe: Parameter alphabetisch, noch nicht für die Adresse umgeschrieben
-  var k = Object.keys(q || {}).sort(), text = body ? JSON.stringify(body) : '', t = String(Date.now()), U = Utilities.Charset.UTF_8;
-  var plain = path + (k.length ? '?' + k.map(function (x) { return x + '=' + q[x]; }).join('&') : ''), url = path + (k.length ? '?' + k.map(function (x) { return x + '=' + encodeURIComponent(q[x]); }).join('&') : '');
-  var sign = id + (tok || '') + t + method + '\n' + (text ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, U)) : LEER_) + '\n\n' + plain;
-  var h = { client_id: id, sign: hex_(Utilities.computeHmacSha256Signature(sign, sec, U)).toUpperCase(), t: t, sign_method: 'HMAC-SHA256' }; if (tok) h.access_token = tok;
-  var o = { method: method.toLowerCase(), headers: h, muteHttpExceptions: true, followRedirects: false }; if (body) { o.contentType = 'application/json'; o.payload = text; }
-  var r, j; try { r = UrlFetchApp.fetch(host + url, o); } catch (x) { if (/permission|authoriz|berechtig|autoris/i.test(String(x && x.message || x))) throw new Error('Google fehlt noch die Erlaubnis. Starte im Google-Teil einmal tuyaPruefen.'); throw new Error('Tuya ist gerade nicht erreichbar.'); }
-  try { j = JSON.parse(r.getContentText()); } catch (x) { throw new Error('Tuya antwortet unverständlich (' + r.getResponseCode() + ').'); }
-  return j;
-}
-function tuyaMsg_(j) {
-  var c = +j.code, m = String(j.msg || '');
-  if (c === 1004 || c === 1005 || c === 2009) return 'Tuya lehnt die Zugangsdaten ab. Prüf TUYA_ID und TUYA_SECRET.';
-  if (c === 2001) return 'Das Gerät ist gerade nicht erreichbar. Hat es Strom und WLAN?';
-  if (c === 2007) return 'Tuya lässt Anfragen aus dieser Region nicht zu (Fehler 2007).';
-  if (/expired/i.test(m) && c !== 1010) return 'Der kostenlose Tuya-Zugang ist abgelaufen. Verlängere ihn auf iot.tuya.com unter Cloud, My Services, IoT Core.';
-  if (c === 28841004 || /quota/i.test(m)) return 'Das kostenlose Kontingent bei Tuya ist aufgebraucht. Tuya meldet: ' + m.slice(0, 150);
-  if (c === 28841105) return 'Im Tuya-Projekt fehlt der Dienst „IoT Core“, oder er ist abgelaufen.';
-  if (c === 1106) return 'Tuya erlaubt das für dieses Gerät nicht. Ist dein App-Konto im Tuya-Projekt verknüpft?';
-  return 'Tuya meldet: ' + (m || 'Fehler').slice(0, 200) + ' (' + (j.code || '?') + ')';
-}
-/** Mit Zugangsmarke rufen. Sie gilt rund zwei Stunden und wird gemerkt, weil das kostenlose Kontingent begrenzt ist. */
-function tuyaApi_(method, path, q, body) {
-  var C = CacheService.getScriptCache(), id = String(PropertiesService.getScriptProperties().getProperty('TUYA_ID')).trim(), j;
-  for (var n = 0; n < 2; n++) {
-    var c = n ? null : JSON.parse(C.get('tuyaTok') || 'null'), tok = c && c.id === id ? c.tok : null;
-    if (!tok) {
-      j = tuyaRuf_('GET', '/v1.0/token', { grant_type: '1' }); if (!j.success) throw new Error(tuyaMsg_(j));
-      tok = j.result.access_token; var s = Math.min(21600, (+j.result.expire_time || 0) - 120); if (s > 0) C.put('tuyaTok', JSON.stringify({ id: id, tok: tok }), s);
-    }
-    j = tuyaRuf_(method, path, q, body, tok);
-    if (j.success) return j.result;
-    if (+j.code !== 1010 && +j.code !== 1011) break; // nur bei abgelaufener Marke noch einmal
-  }
-  throw new Error(tuyaMsg_(j));
-}
-/** Schaltbare Geräte: { id, n: Name, k: lampe|dose, on: erreichbar, sw: [{ c: Schalter, v: an }] }. Sonst verlässt nichts von Tuya diesen Teil. */
-function tuyaListe_() {
-  var P = PropertiesService.getScriptProperties(); if (!P.getProperty('TUYA_ID') || !P.getProperty('TUYA_SECRET')) return { ok: true, set: false, dev: [], other: 0 };
-  var all = [], q = { size: '50' }, r;
-  for (var i = 0; i < 4; i++) { r = tuyaApi_('GET', '/v1.0/iot-01/associated-users/devices', q); all = all.concat(r.devices || []); if (!r.has_more || !r.last_row_key) break; q = { size: '50', last_row_key: r.last_row_key }; }
-  var other = 0, dev = [], may = {};
-  all.forEach(function (d) {
-    var kind = TUYA_LAMP_.test(d.category) ? 'lampe' : TUYA_DOSE_.test(d.category) ? 'dose' : null;
-    var sw = !kind ? [] : (d.status || []).filter(function (s) { return typeof s.value === 'boolean' && TUYA_CODE_[kind].test(s.code); }).map(function (s) { return { c: s.code, v: s.value }; });
-    if (!sw.length) { other++; return; }
-    may[d.id] = sw.map(function (s) { return s.c; }); dev.push({ id: String(d.id), n: String(d.name || 'Ohne Namen').slice(0, 80), k: kind, on: !!d.online, sw: sw });
-  });
-  dev.sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.id < b.id ? -1 : 1; });
-  CacheService.getScriptCache().put('tuyaDev', JSON.stringify(may), 21600);
-  return { ok: true, set: true, dev: dev, other: other };
-}
-function tuyaSchalten_(id, c, v) {
-  if (!/^[A-Za-z0-9]{8,40}$/.test(id) || typeof v !== 'boolean') return { ok: false, code: 'format', msg: 'Ungültiger Schaltbefehl' };
-  var ok = function (m) { return !!m && Object.prototype.hasOwnProperty.call(m, id) && m[id].indexOf(c) >= 0; }, may = JSON.parse(CacheService.getScriptCache().get('tuyaDev') || 'null');
-  if (!ok(may)) { if (!tuyaListe_().set) throw new Error('Tuya ist noch nicht eingerichtet.'); may = JSON.parse(CacheService.getScriptCache().get('tuyaDev') || 'null'); }
-  if (!ok(may)) return { ok: false, code: 'tuya', msg: 'Dieses Gerät lässt sich hier nicht schalten.' };
-  if (tuyaApi_('POST', '/v1.0/iot-03/devices/' + id + '/commands', null, { commands: [{ code: c, value: v }] }) === false) throw new Error('Tuya hat den Befehl nicht angenommen.');
-  return { ok: true };
-}
-
 // ------------------------------------------------------------------ Zugang für Claude (MCP über HTTP)
-var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() } }, required: ['name'] };
+var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() }, hinweis: { type: 'string', description: 'Worauf beim Kauf zu achten ist, zum Beispiel kein Roggen' } }, required: ['name'] },
+  DISH_ = { titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, rezept: { type: 'string', description: 'Titel eines Rezepts aus rezepte oder aus der App, dann zutaten weglassen' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } };
 function FL_DEPTS_() { return ['Obst & Gemüse', 'Kräuter', 'Kühlregal', 'Fleisch & Wurst', 'Tiefkühl', 'Trockenes & Konserven', 'Backen', 'Öl, Essig & Gewürze', 'Getränke', 'Drogerie & Haushalt', 'Sonstiges']; }
 var TOOLS_ = [
   { name: 'uebersicht', description: 'Zeigt Termine, Essensplan, Speisekammer, Einkaufsliste, offene To-dos, Haushaltsaufgaben, Freunde und Verwandte (zuletzt gesehen oder gesprochen) und Hinweise der Familie. Zuerst aufrufen, bevor du etwas planst.', inputSchema: { type: 'object', properties: { tage: { type: 'integer', minimum: 1, maximum: 60, description: 'Tage ab heute, Standard 14' } } }, annotations: { readOnlyHint: true } },
-  { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein. Eine vorhandene Mahlzeit am selben Tag und zur selben Tageszeit wird ersetzt. Mengen gelten für die ganze Familie.', inputSchema: { type: 'object', properties: { mahlzeiten: { type: 'array', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', enum: ['Frühstück', 'Mittag', 'Snack', 'Abend'] }, titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } }, required: ['datum', 'mahlzeit', 'titel'] } }, zutaten_auf_einkaufsliste: { type: 'boolean' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
+  { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein, auf Wunsch mit Rezepten, Kochtagen, Einkauf und Vorrat in einem Aufruf. Der Name der Mahlzeit ist frei, mehrere Einträge im selben Feld sind erlaubt. Ein Plan mit derselben id ersetzt seine frühere Fassung. Von Hand Eingetragenes bleibt stehen, außer vorhandene_ersetzen ist gesetzt. Mengen gelten für alle zusammen, die Speisekammer zieht die App selbst ab.', inputSchema: { type: 'object', properties: {
+    id: { type: 'string', description: 'Kennung des Plans, bei Änderungen gleich lassen' }, personen: { type: 'number' },
+    mahlzeiten: { type: 'array', items: { type: 'object', properties: Object.assign({ datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', description: 'Frühstück, Mittag, Obst, Süßes, Snack, Abend oder ein eigener Name' }, variante: { type: 'string', description: 'Name dieser Fassung, wenn es alternativen gibt' }, alternativen: { type: 'array', items: { type: 'object', properties: Object.assign({ name: S_ }, DISH_), required: ['name'] } }, hinweis: S_ }, DISH_), required: ['datum', 'mahlzeit'] } },
+    rezepte: { type: 'array', items: { type: 'object', properties: { titel: S_, portionen: { type: 'number' }, minuten: { type: 'number' }, kcal: { type: 'number', description: 'pro Portion' }, tags: { type: 'array', items: S_ }, quelle: S_, notiz: S_, zutaten: { type: 'array', items: ING_ }, schritte: { type: 'array', items: { type: 'object', properties: { abschnitt: S_, text: S_ }, required: ['text'] } } }, required: ['titel', 'zutaten'] } },
+    kochen: { type: 'array', description: 'Nur wenn einmal für mehrere Mahlzeiten gekocht wird', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, rezept: S_, portionen: { type: 'number' }, hinweis: S_ }, required: ['datum', 'rezept'] } },
+    einkauf: { type: 'array', items: ING_, description: 'Gesamtbedarf, ohne die Speisekammer abzuziehen' }, vorrat: { type: 'array', items: ING_, description: 'Was vermutlich zu Hause ist' },
+    zutaten_auf_einkaufsliste: { type: 'boolean' }, vorhandene_ersetzen: { type: 'boolean', description: 'Ersetzt auch von Hand Eingetragenes zur selben Zeit. Nur, wenn die Familie das möchte' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
   { name: 'einkauf_hinzufuegen', description: 'Setzt Sachen auf die Einkaufsliste. Gleiche Sachen mit gleicher Einheit werden zusammengezählt.', inputSchema: { type: 'object', properties: { sachen: { type: 'array', items: ING_ } }, required: ['sachen'] }, annotations: { destructiveHint: false } },
   { name: 'todo_hinzufuegen', description: 'Legt ein To-do an.', inputSchema: { type: 'object', properties: { titel: S_, faellig: { type: 'string', description: 'JJJJ-MM-TT' }, person: S_ }, required: ['titel'] }, annotations: { destructiveHint: false } },
   { name: 'abhaken', description: 'Hakt einen Eintrag der Einkaufsliste oder ein To-do ab. Die Kennung steht in der Übersicht.', inputSchema: { type: 'object', properties: { id: S_ }, required: ['id'] }, annotations: { destructiveHint: false } },
@@ -432,8 +347,8 @@ function tool_(name, a) {
     calList_().forEach(function (k) { names[k.id] = k.name; });
     return JSON.stringify({ heute: t, wochentag: FL.WDL[FL.wday(t)], familie: by.person.map(function (p) { return p.name; }),
       termine: c.events.filter(function (e) { return FL.evTo(e) >= t && FL.evFrom(e) <= to; }).map(function (e) { return { titel: e.t, von: e.s, bis: e.e, ganztaegig: e.ad || undefined, ort: e.loc, kalender: names[e.cal], beruflich: FL.isWork(e, c.cfg) || undefined }; }),
-      essen: by.meal.filter(function (m) { return m.date >= FL.addDays(t, -7) && m.date <= to; }).map(function (m) { return { datum: m.date, mahlzeit: m.slot, titel: m.title, kcal: m.kcal || undefined }; }),
-      einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, abteilung: x.d }; }),
+      essen: by.meal.filter(function (m) { return m.date >= FL.addDays(t, -7) && m.date <= to; }).map(function (m) { return m.cook ? { datum: m.date, kochen: m.rt || m.title } : { datum: m.date, mahlzeit: FL.field(m), titel: m.title, kcal: m.kcal || undefined, varianten: m.vars ? m.vars.map(function (v) { return v.n; }) : undefined }; }),
+      einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, hinweis: x.note || undefined, abteilung: x.d }; }),
       todos: by.todo.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, titel: x.title, faellig: x.due || undefined, person: nm(x.who) || undefined }; }),
       haushalt: by.chore.map(function (x) { return { aufgabe: x.title, faellig: FL.choreDue(x), dran: nm(FL.choreWho(x)) || undefined }; }),
       freunde: by.friend.map(function (f) { var s = FL.seen(f, c.hist.concat(c.events), t); var k = FL.contact(f, c.hist.concat(c.events), t); return { name: f.name, familie: f.kind === 'fam' || undefined, zuletzt_gesprochen: k.last || undefined, wunschabstand_gespraech_tage: +f.talk || undefined, zuletzt: s.last, naechstes_treffen: s.next || undefined, wunschabstand_tage: +f.every || undefined }; }),
@@ -441,14 +356,14 @@ function tool_(name, a) {
       hinweise: FL.hints(c).map(function (h) { return h.title + '. ' + h.text + (h.slots ? ' ' + h.slots.map(function (s) { return s.day + ' ' + s.from; }).join(', ') : ''); }) });
   }
   if (name === 'essen_planen') {
-    var p = FL.parsePlan({ mahlzeiten: a.mahlzeiten }), ops = [], ings = [];
-    p.meals.forEach(function (m) {
-      by.meal.filter(function (o) { return o.date === m.date && o.slot === m.slot; }).forEach(function (o) { ops.push({ id: o.id, del: true }); });
-      ops.push({ id: neu_(), type: 'meal', data: m }); ings = ings.concat(m.ing);
-    });
-    if (a.zutaten_auf_einkaufsliste) ops = ops.concat(shopAdd_(by, ings));
-    write_(ops);
-    return p.meals.length + ' Mahlzeiten eingetragen' + (a.zutaten_auf_einkaufsliste ? ', Zutaten stehen auf der Einkaufsliste' : '') + (p.bad.length ? '. Nicht lesbar: ' + p.bad.join(', ') : '') + '.';
+    var src = {}; ['id', 'titel', 'personen', 'mahlzeiten', 'rezepte', 'kochen', 'einkauf', 'vorrat'].forEach(function (k) { if (a[k] != null) src[k] = a[k]; });
+    var p = FL.parsePlan(src), shop = a.zutaten_auf_einkaufsliste != null ? !!a.zutaten_auf_einkaufsliste : !!(a.einkauf && a.einkauf.length);
+    var r = FL.planImport({ today: t, now: Date.now(), meals: by.meal, recipes: by.recipe, shop: by.shop, stock: by.stock, persons: by.person.length || null }, p, { all: !!a.vorhandene_ersetzen, list: shop }, neu_);
+    write_(r.ops); var stay = r.clash.filter(function (c) { return !c.on; });
+    return r.meals.filter(function (m) { return !m.cook; }).length + ' Mahlzeiten eingetragen' + (r.recipes.some(function (x) { return x.take; }) ? ', dazu Rezepte' : '') + (shop ? ', ' + r.list.length + ' Sachen stehen auf der Einkaufsliste, die Speisekammer ist abgezogen' : '') + '.'
+      + (shop && r.ask.length ? ' Bitte fragen, ob das noch da ist: ' + r.ask.map(function (x) { return x.n; }).join(', ') + '.' : '')
+      + (stay.length ? ' Zur selben Zeit von Hand eingetragen und stehen geblieben: ' + stay.map(function (c) { return c.o.date + ' ' + FL.field(c.o) + ': ' + c.o.title; }).join('; ') + '. Ersetzen nur auf Wunsch mit vorhandene_ersetzen.' : '')
+      + (r.warn.length ? ' ' + r.warn.join(' ') : '') + (p.bad.length ? ' Nicht lesbar: ' + p.bad.join(', ') + '.' : '');
   }
   if (name === 'einkauf_hinzufuegen') { var o2 = shopAdd_(by, (a.sachen || []).slice(0, 200).map(FL.ing)); write_(o2); return o2.length + ' Einträge auf der Einkaufsliste ergänzt.'; }
   if (name === 'todo_hinzufuegen') {
@@ -649,7 +564,7 @@ function tool_(name, a) {
   }
   /** Gericht, das es öfter gab und lange nicht mehr */
   function suggestMeal(ctx, day) {
-    const M = ctx.meals || [], used = M.filter(m => m.date === day).map(m => m.slot), slot = ["Abend", "Mittag", "Frühstück", "Snack"].find(s => !used.includes(s)) || "Abend", D = {};
+    const M = (ctx.meals || []).filter(m => !m.cook), used = M.filter(m => m.date === day).map(m => m.slot), slot = ["Abend", "Mittag", "Frühstück", "Snack"].find(s => !used.includes(s)) || "Abend", D = {};
     M.filter(m => m.slot === slot).forEach(m => { const k = norm(m.title), g = Math.abs(diff(m.date, day)), o = D[k] = D[k] || { m, n: 0, near: 1e9, last: "" }; o.n++; o.near = Math.min(o.near, g); if (m.date > o.last) { o.last = m.date; o.m = m; } });
     const c = Object.keys(D).map(k => D[k]).filter(o => o.near >= 10).sort((a, b) => b.n - a.n || b.near - a.near)[0];
     return { slot, meal: c ? c.m : null, why: c ? "Vorschlag: " + c.m.title + " gab es zuletzt vor " + ago(Math.max(1, diff(c.last, day))) + "." : "" };
@@ -754,7 +669,7 @@ function tool_(name, a) {
   /** passender Vorrat zu einer Zutat: erst gleicher Name, dann enthaltene Wörter; zuerst, was bald abläuft */
   const GENERIC = ["milch", "kaese", "nudeln", "reis", "tomate", "tomaten", "brot", "saft", "wasser", "salat", "oel", "nuesse"]; // "Käse" auf der Liste passt zu Gouda im Vorrat, umgekehrt nicht
   function findStock(stock, n) {
-    const x = fold(n); if (!x) return null; const S = (stock || []).filter(s => s.q > 0).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : 1), stem = w => w.replace(/(en|n|e|s)$/, "");
+    const x = fold(n), C = ware(n).crit.join(); if (!x) return null; const S = (stock || []).filter(s => s.q > 0 && ware(s.n, s.note).crit.join() === C).sort((a, b) => (a.exp || "9") < (b.exp || "9") ? -1 : 1), stem = w => w.replace(/(en|n|e|s)$/, "");
     return S.find(s => fold(s.n) === x) || S.find(s => fold(s.n).split(" ").map(stem).join(" ") === x.split(" ").map(stem).join(" ")) || S.find(s => { const y = fold(s.n).split(" ").map(stem), z = x.split(" ").map(stem); return z.every(w => w.length > 2 && y.includes(w)) || y.every(w => w.length > 2 && z.includes(w)); }) || (GENERIC.includes(x) && S.find(s => { const f = food(s.n), g = f && FOODK.find(e => e.w === f.word); return g && g.f[0].split(",").some(w => fold(w) === x); })) || null;
   }
   /** Menge einer Zutat in die Einheit des Vorrats umrechnen, höchstens so viel wie da ist */
@@ -863,7 +778,7 @@ function tool_(name, a) {
     if (old.length) H.push({ k: "chore", pr: 3, title: "Im Haushalt ist etwas liegen geblieben", text: old.slice(0, 4).map(c => c.title + " (" + (nm(choreWho(c)) || "alle") + ")").join(", ") });
 
     if ((ctx.meals || []).some(m => m.date >= addDays(t, -21))) {
-      const miss = [0, 1, 2].map(i => addDays(t, i)).filter(k => !(ctx.meals || []).some(m => m.date === k && m.slot === "Abend"));
+      const miss = [0, 1, 2].map(i => addDays(t, i)).filter(k => !(ctx.meals || []).some(m => m.date === k && m.slot === "Abend" && !m.cook));
       if (miss.length) H.push({ k: "meal", pr: 2, title: "Noch kein Abendessen geplant", text: miss.map(wdm).join(", ") });
     }
     if (ctx.sleep && ctx.sleep.length >= 3) {
@@ -887,46 +802,341 @@ function tool_(name, a) {
   const fmtQ = (n, u) => (n == null ? "" : String(Math.round(n * 100) / 100).replace(".", ",")) + (u ? (n == null ? "" : " ") + u : "");
   const dept = d => { const x = norm(d); return DEPTS.find(y => norm(y) === x) || DEPTS.find(y => x && norm(y).indexOf(x) >= 0) || "Sonstiges"; };
 
-  /** Zutaten in die Einkaufsliste einrechnen: gleiche Sache und Einheit wird addiert. Ergebnis: [{id|null, data}] */
-  function mergeShop(shop, ings) {
-    const out = [], pool = shop.filter(x => !x.done).map(x => ({ id: x.id, data: x }));
-    ings.forEach(z => {
-      const n = str(z.n, 80); if (!n) return;
-      const q = num(z.q), u = str(z.u, 20);
-      const hit = pool.find(x => norm(x.data.n) === norm(n) && norm(x.data.u) === norm(u) && (x.data.q == null) === (q == null));
-      if (hit) {
-        const d = Object.assign({}, hit.data); delete d.id; if (q != null) d.q = Math.round(((num(d.q) || 0) + q) * 100) / 100;
-        hit.data = d; if (out.indexOf(hit) < 0) out.push(hit);
-      } else { const x = { id: null, data: { n, q, u, d: dept(z.d), done: false } }; pool.push(x); out.push(x); }
-    });
-    return out;
+  // ---------------------------------------------------------------- Waren vergleichen
+  /* Zwei Namen meinen dieselbe Ware, auch wenn einer Zusätze trägt („Biol Apfel rot“ und „Äpfel“). Zusätze wie „glutenfrei“ müssen auf beiden Seiten stehen. */
+  const CRIT = [["glutenfrei", /gluten ?frei|ohne gluten|\bgf\b/], ["laktosefrei", /la[ck]tose ?frei|ohne la[ck]tose/], ["vegan", /vegan/], ["zuckerfrei", /zucker ?frei|ohne zucker|ungesuess/], ["alkoholfrei", /alkohol ?frei|ohne alkohol/], ["koffeinfrei", /koffein ?frei|entkoffein/],
+    ["nussfrei", /nuss ?frei|ohne nuesse/], ["eifrei", /\bei ?frei|ohne ei\b/], ["milchfrei", /milch ?frei|ohne milch/], ["weizenfrei", /weizen ?frei|ohne weizen/], ["sojafrei", /soja ?frei|ohne soja/]];
+  const CRITW = /^(?:gluten|la[ck]tose|zucker|alkohol|koffein|nuss|ei|milch|weizen|soja)?frei(?:e[rsnm]?)?$|^vegan(?:e[rsnm]?)?$|^gf$|^ungesuesst|^entkoffein/;
+  const NOISE = /^(?:bio|biol|biologisch\w*|oeko|demeter|bioland|frisch\w*|gross\w*|klein\w*|mittel\w*|reif\w*|lose\w*|deutsch\w*|regional\w*|festkochend\w*|mehligkochend\w*|vorwiegend|kochend\w*|weich\w*|natur|fein\w*|grob\w*|zart\w*|haltbar\w*|type?|klasse|kl|gr|hkl|ca|zum|zur|zu|fuer|in|im|der|die|das|den|dem|aus|von|vom|mit|je|und|oder|scheiben?|stuecke?|geschnitten\w*|glatt\w*|lecker\w*|etwas|nach|belieben|kopf|bund|st|stk|pck|packung|kg|ml|cl|el|tl|ganz\w*|neutral\w*|nativ\w*|extra)$/;
+  const COLOR = /^(rot|gruen|gelb|weiss|braun|schwarz|hell|dunkel|dunkl|lila|violett)(?:e[rsnm]?|es)?$/, FROZEN = /^(?:tk|tiefkuehl\w*|tiefgekuehlt\w*|gefroren\w*)$/;
+  /** Wörter, die aus einer Ware eine andere machen: Apfel und Apfel-Mus, Tomaten und passierte Tomaten */
+  const OTHER = /^(?:passiert|gehackt|getrocknet|gemahlen|gerieben|geraeuchert|eingelegt|geroestet|kandiert|stueckig|dose|konserve|glas|saft|mus|mark|pulver|paste|oel|essig|sirup|chips|kuchen|eis|tee|aroma|extrakt|suppe|sosse|sauce|salat|kompott|konfituere|marmelade|likoer|schorle|creme|staerke|flocken|mehl|brot|broesel|gewuerz|edelsuess|rosenscharf|joghurt|riegel|ketchup|drink|aufstrich|pesto|kondensiert)/;
+  const SAMEW = { karott: "mohr", mohrrub: "mohr", apfelsin: "orang", porre: "lauch", semmel: "brotch", rahm: "sahn", clementin: "mandarin", broccoli: "brokkoli", jogurt: "joghurt", blattspinat: "spinat", sprudel: "mineralwass", hirtenka: "feta", haferdrink: "hafermilch", lorbeerblatt: "lorb", paradeis: "tomat", speisestark: "maisstark", eisbergsalat: "eisberg", topf: "quark" };
+  const PRE = /^(?:voll|frisch|bio|weide|land|alpen|speise|salat|snack|mini|baby|rispen|strauch|tafel|blatt|weizen|meer|jod|natur|kristall)(?=.{4})/;
+  /** Wortstamm ohne Umlaut und Mehrzahl: Apfel und Äpfel, Nuss und Nüsse */
+  function stemW(w) {
+    const x = fold(w).replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").replace(/ /g, ""); if (/^ei(?:er|ern)?$/.test(x)) return "ei";
+    const cut = (s, r) => { const y = s.replace(r, ""); return y.length >= 4 ? y : s; }, y = cut(cut(cut(x, /s+$/), /(?:ern|en|er|n|e)$/), /s+$/); return SAMEW[y] || SAMEW[x] || y;
   }
-  function ing(z) {
-    if (typeof z === "string") return { n: str(z, 80), q: null, u: "", d: "Sonstiges" };
-    const raw = z.menge != null ? z.menge : z.q, q = num(raw);
-    let u = str(z.einheit != null ? z.einheit : z.u, 20);
-    if (q == null && raw) u = str(raw, 20);
-    else if (!u && typeof raw === "string") u = str(raw.replace(/^[\s\d.,]+/, ""), 20);
-    return { n: str(z.name != null ? z.name : z.n, 80), q, u, d: dept(z.abteilung != null ? z.abteilung : z.d) };
+  const foodE = w => { const f = food(w); return f ? FOODK.find(e => e.w === f.word).f : null; };
+  const WARE = new Map();
+  /** Name und Hinweis einer Ware zerlegen: { alt: [[Teil, …], …], crit, ex }. alt: „Feta oder Hirtenkäse“, mehrere Teile: „Salz, Pfeffer“ */
+  function ware(n, note) {
+    n = String(n || ""); const id = n + "|" + (note || ""); if (WARE.has(id)) return WARE.get(id); if (WARE.size > 4000) WARE.clear();
+    const X = fold(n + " " + (note || "")).replace(/nicht (?:unbedingt |zwingend )?gluten ?frei/g, ""), crit = CRIT.filter(c => c[1].test(X)).map(c => c[0]), ex = [...X.matchAll(/\b(?:keine?n?|ohne|nicht)\s+([a-z]{3,})/g)].map(m => m[1]).filter(w => !/^(?:gluten|la[ck]tose|zucker|alkohol|unbedingt|zu|mehr|noetig)/.test(w));
+    const par = [...n.matchAll(/\(([^)]*)\)/g)].map(m => m[1]).join(" "), one = s => {
+      const p = { w: [], col: [], tk: false }; fold(s).split(" ").forEach(w => {
+        if (!w || /\d/.test(w) || w.length < 2 || CRITW.test(w) || w === "gluten") return; if (FROZEN.test(w)) { p.tk = true; return; } const c = COLOR.exec(w); if (c) { p.col.push(c[1].slice(0, 4)); return; }
+        if (!NOISE.test(w)) p.w.push({ f: w, s: stemW(w) });
+      }); return p;
+    };
+    const alt = n.replace(/\([^)]*\)/g, " ").split(/\s+(?:oder|bzw\.?)\s+|\s*\/\s*(?=[A-Za-zÄÖÜäöü])/).filter(s => !/-\s*$/.test(s)).map(s => {
+      const P = []; s.split(/,\s+|\s+und\s+|\s+&\s+/).forEach((t, i) => { t = t.trim(); if (!t) return; if (i && P.length && /^[a-zäöü]/.test(t)) { const o = one(t), l = P[P.length - 1]; l.w.push(...o.w.filter(w => OTHER.test(w.f))); l.col.push(...o.col); l.tk = l.tk || o.tk; } else P.push(one(t)); });
+      fold(par).split(" ").filter(w => OTHER.test(w)).forEach(w => { if (P.length) P[P.length - 1].w.push({ f: w, s: stemW(w), par: 1 }); }); return P.filter(p => p.w.length);
+    }).filter(P => P.length);
+    const r = { alt, crit, ex, x: X }; WARE.set(id, r); return r;
   }
-  /** Essensplan aus Claude (eingefügter Text mit JSON oder fertiges Objekt) prüfen und in Einträge umwandeln */
-  function parsePlan(src) {
-    let o = src;
-    if (typeof src === "string") {
-      const m = src.match(/```(?:json)?\s*([\s\S]*?)```/), s = m ? m[1] : src.slice(src.indexOf("{"), src.lastIndexOf("}") + 1);
-      try { o = JSON.parse(s); } catch (e) { throw new Error("Im Text steckt kein lesbarer Essensplan. Kopiere bitte die ganze Antwort von Claude."); }
+  /** Schlüssel einer Ware: gleich für „Zwiebel“ und „Zwiebeln“, verschieden für Brot mit und ohne Gluten */
+  function wkey(z) {
+    const a = ware(z.n, z.note), p = a.alt.map(P => P.map(x => x.w.map(w => w.s).sort().join("+") + (x.col.length ? "/" + x.col.slice().sort().join("+") : "") + (x.tk ? "/tk" : "")).join(",")).join("|");
+    return (p || fold(z.n) || norm(z.n)) + (a.crit.length ? "!" + a.crit.join("!") : "") + (a.ex.length ? "-" + a.ex.slice().sort().join("-") : "");
+  }
+  /** Passt b (Vorrat) für a (Bedarf)? 2 sicher, 1 unklar, 0 nein */
+  function fitP(a, b, loose) {
+    if (loose) { const off = p => p.w.some(x => x.par) ? Object.assign({}, p, { w: p.w.filter(x => !x.par) }) : p; a = off(a); b = off(b); }
+    const eq = (x, y) => x.s === y.s || x.s.replace(PRE, "") === y.s.replace(PRE, ""), miss = a.w.filter(x => !b.w.some(y => eq(x, y))), more = b.w.filter(y => !a.w.some(x => eq(x, y))); let r = 2;
+    if (a.col.length && b.col.length && !a.col.some(c => b.col.includes(c))) return 0;
+    if (miss.length === a.w.length) {
+      if (a.w.length !== 1) return 0; const x = a.w[0], g = GENERIC.some(k => stemW(k) === x.s);
+      const hit = b.w.map(y => { const e = foodE(y.f); if (g && e && e[0].split(",").some(w => stemW(w) === x.s)) return e[0].split(",").some(w => fold(w) === y.f) ? 2 : 1; return y.s !== x.s && (Math.min(x.s.length, y.s.length) >= 4 || x.s === "ol" || y.s === "ol") && (y.s.endsWith(x.s) || x.s.endsWith(y.s)) && foodE(x.f) === e ? 1 : 0; }), m = Math.max(0, ...hit);
+      if (!m || b.w.some((y, i) => !hit[i] && OTHER.test(y.f))) return 0; r = m;
+    } else {
+      const core = foodE(a.w.find(x => !miss.includes(x)).f), foreign = w => !(core && core[5] === 7 && /^gemahlen/.test(w.f)) && OTHER.test(w.f) || (e => e && e !== core)(foodE(w.f)); if (miss.some(foreign) || more.some(foreign)) return 0; if (miss.length) r = 1;
     }
-    if (!o || typeof o !== "object") throw new Error("Kein Essensplan gefunden.");
-    const meals = [], bad = [];
-    (Array.isArray(o.mahlzeiten) ? o.mahlzeiten : []).slice(0, 200).forEach(m => {
-      if (!m || !isDay(m.datum) || !str(m.titel, 1)) { bad.push(m && m.titel || "?"); return; }
-      const sl = SLOTS.find(s => norm(s) === norm(m.mahlzeit)) || (/früh/i.test(m.mahlzeit) ? "Frühstück" : /mittag/i.test(m.mahlzeit) ? "Mittag" : /snack|dessert|kaffee/i.test(m.mahlzeit) ? "Snack" : "Abend");
-      meals.push({ date: m.datum, slot: sl, title: str(m.titel, 160), kcal: num(m.kcal), por: num(m.portionen) || null,
-        ing: (Array.isArray(m.zutaten) ? m.zutaten : []).slice(0, 60).map(ing).filter(z => z.n), steps: (Array.isArray(m.zubereitung) ? m.zubereitung : m.zubereitung ? [m.zubereitung] : []).slice(0, 30).map(s => str(s, 600)) });
+    if (a.col.length && !b.col.length) r = 1; if (a.tk !== b.tk) r = Math.min(r, 1); return r;
+  }
+  const GRAIN = /^(?:roggen|dinkel|weizen|gerste|gruenkern|emmer|einkorn)/;
+  /** Vergleich ganzer Namen mit Hinweisen. loose: Der Plan meint mit „Brot“ im Rezept das glutenfreie Brot aus seiner eigenen Einkaufsliste */
+  function fitW(a, b, loose) {
+    if (loose ? a.crit.some(c => !b.crit.includes(c)) : a.crit.length !== b.crit.length || a.crit.some(c => !b.crit.includes(c))) return 0;
+    let r = 0; a.alt.forEach(P => b.alt.forEach(Q => { r = Math.max(r, P.length === 1 && Q.length === 1 ? fitP(P[0], Q[0], loose) : P.length === Q.length || loose && P.length < Q.length ? Math.min(...P.map(p => Math.max(...Q.map(q => fitP(p, q, loose))))) : 0); }));
+    if (r && !loose && a.ex.length) { const open = a.ex.filter(w => !(GRAIN.test(w) && b.crit.includes("glutenfrei")) && !b.ex.includes(w)); if (open.some(w => b.x.includes(w.replace(/(?:en|e|n)$/, "")))) return 0; if (open.length) r = 1; } return r;
+  }
+  // ---- Einheiten
+  const UNITW = [["Stück", "", "st", "stk", "stck", "stueck", "stuecke", "x"], ["Packung", "pck", "pckg", "pkg", "pkt", "pack", "packung", "packungen", "paket", "pakete", "paeckchen"], ["Dose", "dose", "dosen"], ["Glas", "glas", "glaeser"], ["Flasche", "flasche", "flaschen", "fl"], ["Becher", "becher"], ["Bund", "bund", "bunde"], ["Scheibe", "scheibe", "scheiben"], ["Zehe", "zehe", "zehen"], ["Kopf", "kopf", "koepfe", "kleiner kopf", "grosser kopf"], ["Laib", "laib", "laibe"], ["Prise", "prise", "prisen"], ["Beutel", "beutel"], ["Tüte", "tuete", "tueten"], ["Netz", "netz", "netze"], ["Stange", "stange", "stangen"], ["Knolle", "knolle", "knollen"], ["Tafel", "tafel", "tafeln"], ["Portion", "portion", "portionen"]];
+  const SPOON = /^(?:el|tl)$/;
+  /** Name der Einheit, "g" für alles, was sich wiegen oder messen lässt */
+  const unitN = u => { const x = norm(u); if (SPOON.test(x)) return x; if (GRAM[x] !== undefined) return "g"; const f = fold(u), h = UNITW.find(w => w.indexOf(f, 1) > 0); return h ? h[0] : f; };
+  const TINY = /vanillezucker|vanillinzucker|backpulver|puddingpulver|natron|gelatine|sahnesteif|trockenhefe/;
+  /** Menge in Gramm oder Milliliter: { g, est }; est heißt geschätzt. null, wenn es sich nicht sagen lässt */
+  function gramsOf(q, u, n, own) {
+    if (q == null) return null; const x = norm(u); if (GRAM[x] !== undefined) return { g: q * GRAM[x], est: SPOON.test(x) };
+    const c = /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|dl|l)\b/i.exec(u || ""); if (c) return { g: q * num(c[1]) * GRAM[c[2].toLowerCase()], est: /ca\.?|etwa/i.test(u) };
+    const t = unitN(u), f = food(n) || {}, tiny = TINY.test(fold(n)); let w = own || 0;
+    if (!w && !tiny) w = t === "Stück" || t === "Kopf" || t === "Stange" || t === "Knolle" ? f.piece : t === "Scheibe" ? /toast|kaese|gouda/.test(fold(n)) ? 25 : f.d === DEPTS[6] ? 50 : 0 : t === "Zehe" ? 4 : t === "Bund" ? f.piece || f.pack : t === "Laib" ? f.pack || 750 : ["Packung", "Dose", "Glas", "Flasche", "Becher", "Beutel", "Tüte", "Netz", "Tafel"].includes(t) ? f.pack : 0;
+    return w ? { g: q * w, est: true } : null;
+  }
+  /** Wie viele Einheiten von b sind eine Einheit von a? { r, est } oder null */
+  function ratio(a, b) {
+    const x = unitN(a.u), y = unitN(b.u); if (x === "g" && y === "g") return { r: GRAM[norm(a.u)] / GRAM[norm(b.u)], est: false }; if (SPOON.test(x) && SPOON.test(y)) return { r: GRAM[x] / GRAM[y], est: false };
+    if (x === y && norm(a.u).replace(/\D/g, "") === norm(b.u).replace(/\D/g, "")) return { r: 1, est: false };
+    const g = gramsOf(1, a.u, a.n, a.g), h = gramsOf(1, b.u, b.n, b.g); return g && h && h.g ? { r: g.g / h.g, est: g.est || h.est } : null;
+  }
+  const measured = u => unitN(u) === "g" || SPOON.test(unitN(u));
+  /** Berechnete Menge so, wie man sie kauft: Stück und Packungen ganz, geschätzte Gewichte glatt */
+  const buyQ = (q, u, ca) => { if (q == null) return null; if (!measured(u)) return Math.ceil(q - 0.02); if (SPOON.test(unitN(u))) return Math.ceil(q * 2 - 0.02) / 2; const g = GRAM[norm(u)]; return ca && q * g >= 50 ? r2(Math.ceil(q * g / 10 - 0.02) * 10 / g) : r2(q); };
+  /** Zutaten zusammenzählen: gleiche Ware nur einmal, mit Schlüssel k */
+  function addUp(I) {
+    const out = []; (I || []).forEach(z => {
+      if (!z || !z.n) return; const k0 = wkey(z), q = num(z.q), E = out.filter(e => e.k0 === k0); let r = null;
+      const e = E.find(e => e.q == null || q == null || (r = ratio(z, e))); if (!e) { out.push(Object.assign({}, z, { k0, k: E.length ? k0 + "#" + unitN(z.u) : k0, q })); return; }
+      if (!z.hv) delete e.hv; if (z.note && !e.note) e.note = z.note; if (q == null) return; if (e.q == null) { e.q = q; e.u = z.u; return; }
+      if (r.est && unitN(z.u) === "g") { const b = ratio(e, z); e.q = r2(e.q * b.r + q); e.u = z.u; e.ca = 1; } else { e.q = r2(e.q + q * r.r); if (r.est) e.ca = 1; }
+    }); return out;
+  }
+
+  // ---------------------------------------------------------------- Mahlzeiten: Felder, Reihenfolge, Varianten
+  /* slot bleibt eines der vier alten Felder, damit Geräte mit einer älteren Version nichts umdeuten. Der eigene Name steht in fn und gilt, solange slot noch so ist wie beim Speichern (fs). */
+  const FIELDS = ["Frühstück", "Mittag", "Obst", "Süßes", "Snack", "Abend"];
+  function slotOf(name) { const x = fold(name); return !x || /abend|dinner|nachtmahl|nachtessen/.test(x) ? "Abend" : /nachmittag|vormittag|kaffee|vesper/.test(x) ? "Snack" : /frueh|morgen|breakfast/.test(x) ? "Frühstück" : /mittag|lunch|brunch/.test(x) ? "Mittag" : "Snack"; }
+  const field = m => m.fn && m.fs === m.slot ? m.fn : m.slot;
+  function setField(m, name) { name = str(name, 40); const s = SLOTS.find(x => x === name) || slotOf(name), o = Object.assign({}, m, { slot: s }); delete o.fn; delete o.fs; if (name && name !== s) { o.fn = name; o.fs = s; } return o; }
+  const rankOf = m => { const f = fold(field(m)), i = FIELDS.findIndex(x => fold(x) === f); return i >= 0 ? i : /suess|dessert|nachtisch/.test(f) ? 3 : /obst/.test(f) ? 2 : FIELDS.indexOf(m.slot); };
+  /** Mahlzeiten eines Tages: die Reihenfolge des Plans bleibt, von Hand Eingetragenes reiht sich ein, Kochhinweise stehen am Ende */
+  function orderDay(ms) {
+    const C = ms.filter(m => m.cook), E = ms.filter(m => !m.cook), n = {}; E.forEach(m => { if (m.po != null) n[m.pid] = (n[m.pid] || 0) + 1; }); const main = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    const out = E.filter(m => m.po != null && String(m.pid) === main).sort((a, b) => a.po - b.po), rest = E.filter(m => !out.includes(m)).sort((a, b) => rankOf(a) - rankOf(b) || (a.po || 0) - (b.po || 0));
+    rest.forEach(m => { const r = rankOf(m); let i = out.length; while (i && rankOf(out[i - 1]) > r) i--; out.splice(i, 0, m); }); return out.concat(C);
+  }
+  const VK = ["title", "kcal", "por", "ing", "steps", "rid", "from"];
+  /** Auf die Variante i umschalten. Die gewählte steht immer vorn im Eintrag, damit auch ältere Versionen sie zeigen. */
+  function pickVar(m, i) {
+    if (!m.vars || !m.vars[i] || i === (m.vi || 0)) return m; const a = m.vi || 0, V = m.vars.slice(), o = Object.assign({}, m), old = { n: V[a].n }; VK.forEach(k => { if (m[k] !== undefined) old[k] = m[k]; }); V[a] = old;
+    VK.forEach(k => { if (V[i][k] === undefined) delete o[k]; else o[k] = V[i][k]; }); o.vars = V; o.vi = i; return o;
+  }
+  /** Wird auf Vorrat Gekochtes gerade gebraucht? Nicht, wenn alle Mahlzeiten daraus auf eine andere Variante umgestellt sind. */
+  const potUsed = (c, M) => M.some(m => m.from === c.id) || !M.some(m => (m.vars || []).some(v => v.from === c.id));
+  const demand = (m, M) => m.cook && !potUsed(m, M) ? [] : addUp(m.ing);
+
+  // ---------------------------------------------------------------- Einkauf: was fehlt wirklich?
+  /* Auf der Einkaufsliste steht in fr, für welche Mahlzeit welche Menge gedacht ist: [Mahlzeit, Ware, Menge in der Einheit der Liste, Bedarf]. Was darüber hinausgeht, ist von Hand.
+     Die Mahlzeit merkt sich in buy, was für sie schon auf der Liste stand oder gekauft ist: { Ware: [Menge, Einheit] }. Das bleibt auch, wenn Abgehaktes entfernt wird. */
+  const sub = (buy, k, b) => { if (!buy || !buy[k]) return buy; const o = Object.assign({}, buy), x = o[k]; if (b == null || x[0] == null || x[0] - b <= 0.01) delete o[k]; else o[k] = [r2(x[0] - b), x[1]]; return o; };
+  const plus = (buy, k, b, u) => { const o = Object.assign({}, buy), x = o[k]; o[k] = b == null ? [null, u] : x && x[0] != null && unitN(x[1]) === unitN(u) ? [r2(x[0] * (ratio({ u: x[1] }, { u }) || { r: 1 }).r + b), u] : [b, u]; return o; };
+  /** Bedarf der Mahlzeiten ids nach Abzug von Speisekammer und schon Besorgtem. Der Vorrat wird der Reihe nach auf alle kommenden Mahlzeiten verteilt, jede Menge nur einmal. */
+  function need(ctx, ids) {
+    const t = ctx.today, M = ctx.meals || [], sel = new Set(ids), pool = (ctx.stock || []).filter(s => s.q > 0).map(s => ({ s, w: ware(s.n, s.note), q: s.q })).sort((a, b) => (a.s.exp || "9") < (b.s.exp || "9") ? -1 : 1), out = [];
+    M.filter(m => sel.has(m.id) || m.date >= t && !m.ck).map((m, i) => ({ m, i })).sort((a, b) => (a.m.last ? 1 : 0) - (b.m.last ? 1 : 0) || (a.m.date < b.m.date ? -1 : a.m.date > b.m.date ? 1 : rankOf(a.m) - rankOf(b.m) || a.i - b.i)).forEach(({ m }) => demand(m, M).forEach(z => {
+      const w = ware(z.n, z.note), day = m.date > t ? m.date : t, P = pool.filter(p => p.q > 0.001 && !(p.s.exp && p.s.exp < day)), unsure = []; let left = z.q, est = false, used = [];
+      const multi = w.alt.length === 1 && w.alt[0].length > 1;
+      if (multi) { const all = w.alt[0].map(x => P.find(p => p.w.crit.length === w.crit.length && p.w.alt.some(Q => Q.length === 1 && fitP(x, Q[0]) === 2))); if (all.every(Boolean)) { left = 0; used = all.map(p => p.s); } }
+      else {
+        const F = P.map(p => ({ p, f: fitW(w, p.w) })).filter(x => x.f); F.filter(x => x.f === 1).forEach(x => unsure.push(x.p.s)); const S = F.filter(x => x.f === 2);
+        if (z.q == null) { if (S.length) { left = 0; used = [S[0].p.s]; } }
+        else S.forEach(({ p }) => { if (left <= 0) return; const r = ratio(z, p.s); if (!r) { unsure.push(p.s); return; } const n = Math.min(left, p.q / r.r); p.q -= n * r.r; left -= n; if (r.est) est = true; used.push(p.s); });
+        if (left != null && used.length && left <= z.q * (est ? 0.1 : 0.05)) left = 0;
+      }
+      if (!sel.has(m.id)) return; const b = (m.buy || {})[z.k]; let got = false;
+      if (b && left !== 0) { if (b[0] == null || left == null) { left = 0; got = true; } else { const r = ratio({ n: z.n, u: b[1] }, z); if (r) { const l0 = left; left = Math.max(0, left - b[0] * r.r); if (left <= z.q * 0.02) left = 0; got = l0 > left; } } }
+      out.push({ m: m.id, z, left: left == null ? null : left === 0 ? 0 : left, got, est: est || !!z.ca, used, unsure });
+    })); return out;
+  }
+  const deptOf = z => z.d && z.d !== "Sonstiges" ? z.d : (food(z.n) || {}).d || "Sonstiges";
+  const share = (e, W) => { const sum = W.reduce((a, w) => a + w, 0); e.parts.forEach((p, i) => { p.q = e.q == null ? null : sum ? e.q * W[i] / sum : e.q / W.length; }); return e; };
+  /** Fehlendes zu Zeilen für die Einkaufsliste zusammenfassen */
+  function gather(rows) {
+    const G = []; rows.forEach(r => {
+      const z = r.z, k0 = z.k0; let f = null; const e = G.find(e => e.k0 === k0 && (e.q == null || r.left == null || (f = ratio(z, e))));
+      if (!e) { G.push({ k: z.k, k0, n: z.n, q: r.left, u: r.left == null ? z.u : z.u, d: deptOf(z), note: z.note, ca: r.est && r.left !== z.q ? 1 : z.ca, hv: z.hv, unsure: r.unsure.slice(), parts: [{ m: r.m, k: z.k, b: r.left, u: z.u }], W: [r.left || 0] }); return; }
+      if (r.left != null) { if (e.q == null) { e.q = r.left; e.u = z.u; e.W = e.W.map(() => 0); e.W.push(r.left); } else { e.q += r.left * f.r; e.W.push(r.left * f.r); if (f.est) e.ca = 1; } if (r.est && r.left !== z.q) e.ca = 1; } else e.W.push(0);
+      e.parts.push({ m: r.m, k: z.k, b: r.left, u: z.u }); if (!z.hv) e.hv = undefined; if (z.note && !e.note) e.note = z.note; r.unsure.forEach(s => { if (!e.unsure.includes(s)) e.unsure.push(s); });
+    }); return G.map(e => { e.q = buyQ(e.q, e.u, e.ca); return share(e, e.W); });
+  }
+  /** Anteile von Mahlzeiten von der offenen Liste nehmen. hit(Mahlzeit, Ware) sagt, welche. Abgehaktes und von Hand Eingetragenes bleibt. */
+  function release(shop, hit) {
+    const cut = [], out = shop.map(x => {
+      if (x.done || !x.fr) return x; const off = x.fr.filter(f => hit(f[0], f[1])); if (!off.length) return x; const rest = x.fr.filter(f => !off.includes(f)), o = Object.assign({}, x, { fr: rest, chg: 1 }); off.forEach(f => cut.push(f)); if (!rest.length) delete o.fr;
+      if (x.q == null) { if (!rest.length && !x.own) o.zero = 1; return o; }
+      const sum = a => a.reduce((s, f) => s + (f[2] || 0), 0), man = x.q - sum(x.fr), hand = man > 0.01 ? man : 0; let q = sum(rest) + man; if (q <= 0.01 || !rest.length && !hand) { o.zero = 1; return o; }
+      q = measured(x.u) ? r2(q) : Math.ceil(q - 0.02); const s0 = sum(rest); o.q = q; if (rest.length) o.fr = rest.map(f => [f[0], f[1], s0 ? f[2] * (q - hand) / s0 : f[2], f[3]]); return o;
+    }); return { shop: out, cut };
+  }
+  /** Zutaten in die Einkaufsliste einrechnen: gleiche Sache wird addiert, auch g und kg. Ergebnis: [{id|null, data}]. parts: für welche Mahlzeiten */
+  function mergeShop(shop, ings) {
+    const out = [], pool = shop.filter(x => !x.done).map(x => ({ id: x.id, data: x, k: wkey(x) }));
+    ings.forEach(z => {
+      const n = str(z.n, 120); if (!n) return;
+      const q = num(z.q), u = str(z.u, 30), k = wkey({ n, note: z.note }), fr = (z.parts || []).map(p => [p.m, p.k, p.q == null ? null : r2(p.q * 100) / 100, p.b == null ? null : p.b]);
+      const fresh = () => { const d = { n, q, u, d: deptOf0(z), done: false }; if (z.note) d.note = str(z.note, 300); if (z.ca) d.ca = 1; if (fr.length) d.fr = fr; return d; };
+      let f = null; const hit = pool.find(x => x.k === k && (x.data.zero || (x.data.q == null) === (q == null) && (q == null ? norm(x.data.u) === norm(u) : (f = ratio({ n, u }, x.data)) && !f.est)));
+      if (hit) {
+        if (hit.data.zero) hit.data = fresh();
+        else {
+          const d = Object.assign({}, hit.data); delete d.id; if (q != null) d.q = r2((num(d.q) || 0) + q * f.r); else if (!fr.length && d.fr) d.own = 1; else if (fr.length && !d.fr) d.own = 1;
+          if (fr.length) d.fr = (d.fr || []).concat(fr.map(x => [x[0], x[1], x[2] == null || !f ? x[2] : x[2] * f.r, x[3]])); if (z.ca) d.ca = 1; if (z.note && norm(d.note).indexOf(norm(z.note)) < 0) d.note = str((d.note ? d.note + "; " : "") + z.note, 300); hit.data = d;
+        }
+        if (out.indexOf(hit) < 0) out.push(hit);
+      } else { const x = { id: null, data: fresh(), k }; pool.push(x); out.push(x); }
     });
-    const shop = (Array.isArray(o.einkauf) ? o.einkauf : []).slice(0, 200).map(ing).filter(z => z.n);
-    if (!meals.length && !shop.length) throw new Error("Im Text stehen keine Mahlzeiten und keine Einkäufe.");
-    return { meals, shop, bad };
+    return out.map(x => ({ id: x.id, data: x.data }));
+  }
+  const deptOf0 = z => dept(z.d);
+  const bare = x => { const o = Object.assign({}, x); delete o.id; delete o.chg; delete o.zero; return o; };
+  /** Freigegebene Liste und neue Zeilen zu Speicherbefehlen machen */
+  function shopOps(shop, rows, uid) {
+    const A = mergeShop(shop, rows), seen = new Set(A.map(x => x.id).filter(Boolean)), ops = A.map(x => ({ id: x.id || uid(), type: "shop", data: bare(x.data) }));
+    shop.forEach(x => { if (seen.has(x.id) || !x.chg) return; ops.push(x.zero ? { id: x.id, del: true } : { id: x.id, type: "shop", data: bare(x) }); }); return ops;
+  }
+  /** Die Anzeige „Was fehlt zu Hause?“: alle Zutaten mit Vorschlag, ob sie auf die Liste sollen */
+  function missing(ctx, ids) {
+    const N = need(ctx, ids), open = new Set((ctx.shop || []).filter(x => !x.done).flatMap(x => (x.fr || []).map(f => f[0] + "|" + f[1]))), have = s => "da: " + fmtQ(s.q, s.u) + " " + s.n;
+    const A = gather(N.filter(r => r.left !== 0)).map(e => Object.assign(e, { on: !e.hv, why: e.hv ? "nimmt der Plan als vorhanden an" : e.unsure.length ? e.unsure.slice(0, 2).map(have).join(", ") + ", passt das?" : "" }));
+    const C = N.filter(r => r.left === 0), why = r => r.got ? open.has(r.m + "|" + r.z.k) ? "steht schon auf der Liste" : "schon besorgt" : r.used.slice(0, 2).map(have).join(", ");
+    const B = gather(C.map(r => Object.assign({}, r, { left: r.z.q }))).map(e => Object.assign(e, { on: false, ok: true, why: [...new Set(C.filter(r => r.z.k0 === e.k0).map(why))].join("; ") }));
+    return A.concat(B).sort((a, b) => (a.ok ? 1 : 0) - (b.ok ? 1 : 0) || DEPTS.indexOf(a.d) - DEPTS.indexOf(b.d));
+  }
+  /** Zeilen auf die Liste setzen und bei den Mahlzeiten merken. touch: Mahlzeiten, die ab jetzt mit der Liste verbunden sind */
+  function buyRows(ctx, rows, touch, uid) {
+    const B = {}; (ctx.meals || []).forEach(m => { if ((touch || []).includes(m.id) && !m.sh) B[m.id] = Object.assign({}, m, { sh: 1 }); });
+    rows.forEach(r => r.parts.forEach(p => { const m = B[p.m] || (ctx.meals || []).find(x => x.id === p.m); if (m && !m.ps) B[p.m] = Object.assign({}, m, { sh: 1, buy: plus(m.buy, p.k, p.b, p.u) }); }));
+    return Object.keys(B).map(id => ({ id, type: "meal", data: bare(B[id]) })).concat(shopOps(ctx.shop || [], rows, uid));
+  }
+  /** Ein Eintrag der Liste wird von Hand gelöscht: Die Mahlzeiten wissen dann, dass es wieder fehlt. */
+  function unlist(ctx, x) { const B = {}; if (!x.done) (x.fr || []).forEach(f => { const m = B[f[0]] || (ctx.meals || []).find(y => y.id === f[0]); if (m && m.buy) B[f[0]] = Object.assign({}, m, { buy: sub(m.buy, f[1], f[3]) }); }); return Object.keys(B).map(id => ({ id, type: "meal", data: bare(B[id]) })); }
+  /** Mahlzeiten ändern (ch: { Kennung: neue Daten oder null }) und die offene Liste anpassen. Ergebnis: { ops, add, off } */
+  function changeMeals(ctx, ch, uid) {
+    const M0 = ctx.meals || [], M1 = M0.filter(m => !(m.id in ch)).concat(Object.keys(ch).filter(id => ch[id]).map(id => Object.assign({ id }, ch[id]))), gone = [];
+    // Gekochtes auf Vorrat, aus dem nichts mehr gegessen wird, geht mit
+    M0.filter(c => c.cook && !(c.id in ch) && M0.some(m => m.from === c.id || (m.vars || []).some(v => v.from === c.id)) && !M1.some(m => m.from === c.id || (m.vars || []).some(v => v.from === c.id))).forEach(c => { gone.push(c); M1.splice(M1.findIndex(m => m.id === c.id), 1); });
+    const ids = new Set(Object.keys(ch).concat(gone.map(c => c.id))); M0.concat(M1).forEach(m => { if (m.id in ch && m.from) ids.add(m.from); });
+    const D = {}; ids.forEach(id => { const f = (M) => { const m = M.find(x => x.id === id), o = {}; if (m) demand(m, M).forEach(z => { o[z.k] = z; }); return o; }, a = f(M0), b = f(M1); D[id] = new Set(Object.keys(a).concat(Object.keys(b)).filter(k => !a[k] || !b[k] || a[k].q !== b[k].q || norm(a[k].u) !== norm(b[k].u))); });
+    const R = release(ctx.shop || [], (m, k) => D[m] && (D[m].has(k) || !M1.some(x => x.id === m))); R.cut.forEach(f => { const i = M1.findIndex(m => m.id === f[0]); if (i >= 0) M1[i] = Object.assign({}, M1[i], { buy: sub(M1[i].buy, f[1], f[3]) }); });
+    const c1 = Object.assign({}, ctx, { meals: M1, shop: R.shop }), sel = [...ids].filter(id => M1.some(m => m.id === id && m.sh && m.date >= ctx.today && !m.ck));
+    const rows = gather(need(c1, sel).filter(r => r.left !== 0 && D[r.m].has(r.z.k) && !r.z.hv)), ops = {}; M1.forEach(m => { if (m.id in ch || M0.find(x => x.id === m.id) !== m) ops[m.id] = { id: m.id, type: "meal", data: bare(m) }; });
+    const B = buyRows(c1, rows, [], uid); B.filter(o => o.type === "meal").forEach(o => { ops[o.id] = o; }); Object.keys(ch).filter(id => !ch[id]).concat(gone.map(c => c.id)).forEach(id => { ops[id] = { id, del: true }; });
+    return { ops: Object.values(ops).concat(B.filter(o => o.type !== "meal")), add: rows.length, off: new Set(R.cut.map(f => f[1])).size, gone };
+  }
+  /** Anteile von Mahlzeiten, die es nicht mehr gibt (etwa auf einem Gerät mit älterer Version gelöscht), von der Liste nehmen */
+  function sweep(ctx) { const has = new Set((ctx.meals || []).map(m => m.id)); return shopOps(release(ctx.shop || [], m => !/^[pr]:/.test(m) && !has.has(m)).shop, [], () => ""); }
+
+  // ---------------------------------------------------------------- Essensplan einlesen
+  /** Menge aus Zahl oder Text: „ca. 200“, „1 ½“, „1/2“, „2–3“ (die größere). rest: was dahinter steht */
+  function amt(v) {
+    if (typeof v === "number") return { q: isFinite(v) ? v : null, rest: "" }; const s = String(v == null ? "" : v).trim().replace(/^(?:ca\.?|circa|etwa|ungefähr)\s*/i, ""), F = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 }; let m;
+    if ((m = /^(\d+)?\s*([½¼¾⅓⅔⅛])/.exec(s))) return { q: +(m[1] || 0) + F[m[2]], rest: s.slice(m[0].length).trim() }; if ((m = /^(?:(\d+)\s+)?(\d+)\/(\d+)/.exec(s)) && +m[3]) return { q: +(m[1] || 0) + m[2] / m[3], rest: s.slice(m[0].length).trim() };
+    if ((m = /^(\d+(?:[.,]\d+)?)\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?)/.exec(s))) return { q: Math.max(num(m[1]), num(m[2])), rest: s.slice(m[0].length).trim() };
+    if ((m = /^\d{1,3}(?:\.\d{3})+(?![\d.,])/.exec(s)) && /^\s*(?:g|ml|kcal)?\b/i.test(s.slice(m[0].length)) && m[0][0] !== "0") return { q: +m[0].replace(/\./g, ""), rest: s.slice(m[0].length).trim() };
+    return (m = /^\d+(?:[.,]\d+)?/.exec(s)) ? { q: num(m[0]), rest: s.slice(m[0].length).trim() } : { q: null, rest: s };
+  }
+  /** Hinweise zur Ware aus der Klammer holen: „Brot (kein Roggen)“ → Brot, kein Roggen */
+  function noteOf(n) { const N = []; n = String(n || "").replace(/\s*\(([^)]*)\)/g, (a, s) => /\b(?:keine?n?|ohne|nicht|nur|bitte|gern|achten|frei von|wichtig)\b/i.test(s) ? (N.push(s.trim()), "") : a).trim(); return { n, note: N.join("; ") }; }
+  const LINE = /^((?:ca\.?\s*|etwa\s+)?(?:\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+\d\/\d|\d+\/\d+|\d+(?:[.,]\d+)?(?:\s*(?:-|–|bis)\s*\d+(?:[.,]\d+)?)?))\s*(?:(kg|g|ml|l|cl|dl|EL|TL|Stück|Stk\.?|St\.|Packung(?:en)?|Pck\.?|Päckchen|Dosen?|Gläser|Glas|Bund|Becher|Flaschen?|Scheiben?|Zehen?|Prisen?|Beutel|Stangen?|Köpfe|Kopf)\s+)?(?=\S*[A-Za-zÄÖÜäöü])(.+)$/i;
+  function ing(z) {
+    if (z == null) return { n: "", q: null, u: "", d: "Sonstiges" };
+    if (typeof z === "string") { const m = LINE.exec(z.trim()); z = m ? { name: m[3], menge: amt(m[1]).q, einheit: m[2] || "" } : { name: z }; }
+    const raw = z.menge != null ? z.menge : z.q, a = amt(raw), q = a.q;
+    let u = str(z.einheit != null ? z.einheit : z.u, 30);
+    if (q == null && raw) u = str(raw, 30);
+    else if (!u && typeof raw === "string") u = str(a.rest, 30);
+    const N = noteOf(z.name != null ? z.name : z.n), note = str([].concat(z.hinweis != null ? z.hinweis : z.note != null ? z.note : []).concat(N.note || []).filter(Boolean).join("; "), 300), o = { n: str(N.n, 120), q, u, d: dept(z.abteilung != null ? z.abteilung : z.d) };
+    if (note) o.note = note; const g = z.gruppe || z.grp; if (g) o.grp = str(g, 60); if (z.hv) o.hv = 1; return o;
+  }
+  const list = x => Array.isArray(x) ? x : x == null || x === "" ? [] : [x], kcalIn = v => { if (v == null || v === "") return null; const a = amt(v).q; return a > 0 ? Math.round(a) : null; };
+  const dayIn = s => { s = String(s || "").trim(); if (isDay(s.slice(0, 10))) return s.slice(0, 10); const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(s), k = m && m[3] + "-" + p2(m[2]) + "-" + p2(m[1]); return k && isDay(k) ? k : null; };
+  const stepsIn = x => list(x).slice(0, 80).map(s => typeof s === "string" ? str(s, 1200) : s && s.text ? str((s.abschnitt ? s.abschnitt + ": " : "") + s.text, 1200) : "").filter(Boolean);
+  /** Rezept der Datei. In der App übernimmt das rezepte.js, das auch Fließtext gliedert; hier die einfache Fassung für den Google-Teil */
+  function recipeIn(o) {
+    const sub1 = z => { const y = ing(z); return { n: y.n, q: y.q, u: y.u }; }, r = { title: str(o.titel || o.title, 160), por: amt(o.portionen).q, min: amt(o.minuten).q, kcal: kcalIn(o.kcal), tags: list(o.tags).map(t => str(t, 30)).filter(Boolean).slice(0, 12), src: /^https?:\/\/[^\s"<>]+$/i.test(o.quelle || "") ? str(o.quelle, 300) : "", note: str(o.notiz, 6000), ing: list(o.zutaten).slice(0, 80).map(ing).filter(z => z.n),
+      steps: list(o.schritte != null ? o.schritte : o.zubereitung).slice(0, 80).map(s => { if (typeof s === "string") return { x: str(s, 1200) }; if (!s || !s.text) return null; const y = { x: str(s.text, 1200) }; if (s.abschnitt) y.h = str(s.abschnitt, 60); if (Array.isArray(s.zutaten)) y.z = s.zutaten.map(sub1).filter(z => z.n); return y; }).filter(Boolean) };
+    return r.title && (r.ing.length || r.steps.length) ? r : null;
+  }
+  const PLANKEY = ["mahlzeiten", "rezepte", "kochen", "einkauf", "vorrat"], PLANVER = 2;
+  /** Alles, was in einem Text oder einer Datei an Plänen steckt, zu einem Objekt zusammenführen */
+  function planObj(src) {
+    if (src && typeof src === "object") return Array.isArray(src) ? wrap(src) : src;
+    const t = String(src || "").replace(/^\ufeff/, ""), out = [], J = s => { try { const o = JSON.parse(s); if (o && typeof o === "object") { out.push(Array.isArray(o) ? wrap(o) : o); return true; } } catch (e) { /* kein JSON */ } return false; };
+    if (!J(t.trim())) { for (const m of t.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)) J(m[1]); if (!out.length) { const a = [t.indexOf("{"), t.indexOf("[")].filter(i => i >= 0), i = t.indexOf("{"); if (a.length && !J(t.slice(i, t.lastIndexOf("}") + 1))) { const b = t.indexOf("["); if (b >= 0) J(t.slice(b, t.lastIndexOf("]") + 1)); } } }
+    if (!out.length) throw new Error("Im Text steckt kein lesbarer Essensplan. Kopiere bitte die ganze Antwort von Claude."); if (out.length === 1) return out[0];
+    const r = Object.assign({}, out.find(o => o.mahlzeiten) || out[0]); PLANKEY.forEach(k => { const a = out.flatMap(o => list(o[k])); if (a.length) r[k] = a; }); return r;
+  }
+  const wrap = a => a.some(x => x && (x.datum || x.mahlzeit)) ? { mahlzeiten: a } : a.some(x => x && (x.titel || x.title)) ? { rezepte: a } : { einkauf: a };
+  /** Essensplan aus Claude (eingefügter Text mit JSON oder fertiges Objekt) prüfen und in Einträge umwandeln. Version 2 und das alte Format ohne Version. rez: Funktion, die Rezepte liest */
+  function parsePlan(src, rez) {
+    const o = planObj(src); if (!o || typeof o !== "object") throw new Error("Kein Essensplan gefunden."); const bad = [], meals = [];
+    const part1 = (m, t) => { const x = { title: str(m.titel || m.title || m.rezept || t, 160), kcal: kcalIn(m.kcal), por: amt(m.portionen).q || null, ing: list(m.zutaten).slice(0, 120).map(ing).filter(z => z.n), steps: stepsIn(m.zubereitung != null ? m.zubereitung : m.schritte) }; if (m.rezept) x.rez = str(m.rezept, 160); return x; };
+    list(o.mahlzeiten).slice(0, 1000).forEach(m => {
+      const d = m && dayIn(m.datum); if (!d || !str(m.titel || m.title || m.rezept, 1)) { bad.push(m && (m.titel || m.rezept) || "?"); return; }
+      const x = setField(Object.assign({ date: d }, part1(m)), m.mahlzeit); const A = list(m.alternativen).filter(a => a && (a.titel || a.rezept || a.name)); if (m.hinweis) x.note = str(list(m.hinweis).join("; "), 600);
+      if (A.length) x.opts = [Object.assign({ n: str(m.variante || x.title, 60) }, part1(m))].concat(A.slice(0, 9).map(a => Object.assign({ n: str(a.name || a.titel || a.rezept, 60) }, part1(a, a.name)))); meals.push(x);
+    });
+    const R = list(o.rezepte).slice(0, 200).flatMap(r => { const y = r && typeof r === "object" ? (rez || recipeIn)(r) : null; if (!y) bad.push(r && (r.titel || r.title) || "Rezept"); return y || []; });
+    const cooks = list(o.kochen).slice(0, 200).map(c => { const d = c && dayIn(c.datum), t = c && str(c.rezept || c.titel, 160); if (!d || !t) { bad.push(t || "Kochtag"); return null; } return Object.assign({ date: d, rez: t, por: amt(c.portionen).q || null, ing: list(c.zutaten).map(ing).filter(z => z.n) }, c.hinweis ? { note: str(c.hinweis, 600) } : {}, c.mahlzeit ? { at: str(c.mahlzeit, 40) } : {}); }).filter(Boolean);
+    const shop = list(o.einkauf).slice(0, 500).map(ing).filter(z => z.n), home = list(o.vorrat).slice(0, 300).map(ing).filter(z => z.n);
+    if (!meals.length && !shop.length && !R.length && !cooks.length) throw new Error("Im Text stehen keine Mahlzeiten, keine Rezepte und keine Einkäufe.");
+    return { meals, shop, bad, recipes: R, cooks, home, id: str(o.id, 80), name: str(o.titel, 120), persons: amt(o.personen).q || null, newer: (+o.version || 0) > PLANVER };
+  }
+  /** Kurzer, auf allen Geräten gleicher Fingerabdruck */
+  function hash(s) { const f = seed => { let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(16).padStart(8, "0") + (a >>> 0).toString(16).padStart(8, "0"); }; return f(1) + f(2); }
+  const recCore = r => JSON.stringify([r.title, r.por || null, r.min || null, r.kcal || null, r.tags || [], r.src || "", r.note || "", (r.ing || []).map(z => [z.n, z.q == null ? null : z.q, z.lo == null ? null : z.lo, z.u || "", z.grp || "", z.note || ""]), (r.steps || []).map(s => typeof s === "string" ? [s] : [s.x, s.h || "", s.z || null])]);
+  const plainDish = (r, f) => ({ ing: (r.ing || []).map(z => { const y = { n: z.n, q: z.q == null ? null : r2(z.q * f), u: z.u || "", d: deptOf(z) }; if (z.grp) y.grp = z.grp; if (z.note) y.note = z.note; return y; }), steps: (r.steps || []).map(s => typeof s === "string" ? s : (s.h ? s.h + ": " : "") + s.x) });
+  /** Aus einem gelesenen Plan alle Änderungen berechnen, ohne etwas zu speichern.
+      ctx: { today, now, meals, recipes, shop, stock, persons, dish }. C: Entscheidungen { rep: { Kennung: ja/nein }, rec: { Titel: ja/nein }, home: { Ware: ja }, all: auch von Hand Eingetragenes ersetzen, list: false = Einkauf nicht anfassen }
+      Ergebnis: ops (speichern), dazu meals, recipes, clash, edited, list, ask, home, skip, warn für die Vorschau. */
+  function planImport(ctx, P, C, uid) {
+    C = C || {}; const rep = C.rep || {}, t = ctx.today, M0 = ctx.meals || [], dish = ctx.dish || plainDish, warn = [], D0 = P.meals.concat(P.cooks).map(m => m.date).sort(), from = D0[0] || t, to = D0[D0.length - 1] || t, pid = P.id ? "id:" + P.id : D0.length ? "zeit:" + from + ":" + to : "liste:" + hash(JSON.stringify(P.shop.map(z => [z.n, z.q, z.u]))).slice(0, 12), slotKey = m => m.date + "|" + fold(field(m));
+    // 1. Rezepte: gleiche nicht doppelt, von Hand geänderte nicht ungefragt ersetzen
+    const RX = {}, recipes = []; P.recipes.forEach(r => {
+      const k = fold(r.title); if (RX[k]) { if (recCore(RX[k].r) !== recCore(r)) warn.push("„" + r.title + "“ steht mehrfach in der Datei, es gilt die erste Fassung."); return; } const old = (ctx.recipes || []).find(x => fold(x.title) === k), h = recCore(r);
+      const st = !old ? "neu" : recCore(old) === h ? "gleich" : old.pl && hash(recCore(old)) === old.pl ? "neuer" : "anders", take = st === "neu" || st === "neuer" || st === "anders" && !!(C.rec || {})[k], id = old ? old.id : hash("rezept|" + k).slice(0, 32); RX[k] = { id, r, k, st, take, title: r.title }; recipes.push(RX[k]);
+    });
+    const recOf = n => { const k = fold(n), a = RX[k]; if (a) return a; const o = (ctx.recipes || []).find(x => fold(x.title) === k); return o ? { id: o.id, r: o } : null; };
+    // 2. Kochtage und Mahlzeiten mit ihren Zutaten
+    const pots = P.cooks.map((c, i) => { const R = recOf(c.rez), r = R && R.r, f = r && r.por && c.por ? c.por / r.por : 1, d = r ? dish(r, f) : { ing: [], steps: [] }; if (!r && !c.ing.length) warn.push("Zum Kochtag „" + c.rez + "“ fehlt das Rezept."); const x = { cook: 1, date: c.date, slot: "Snack", title: "Kochen: " + (r ? r.title : c.rez), rt: r ? r.title : c.rez, kcal: null, por: c.por || r && r.por || null, ing: d.ing.concat(c.ing), steps: d.steps, po: 900 + i }; if (R) x.rid = R.id; if (c.note) x.note = c.note; if (c.at) x.at = c.at; if (r && r.kcal && !r.ku) x.kp = r.kcal; return { x, k: fold(c.rez) }; });
+    const potFor = (k, d) => { const A = pots.filter(p => p.k === k).sort((a, b) => a.x.date < b.x.date ? -1 : 1); return A.filter(p => p.x.date <= d).pop() || A[0] || null; };
+    const build = (o, date) => {
+      const x = { title: o.title, kcal: o.kcal, por: o.por, ing: o.ing, steps: o.steps }; if (!o.rez) return x; const R = recOf(o.rez), k = fold(o.rez), p = potFor(k, date); if (!R && !p) { warn.push("Das Rezept „" + o.rez + "“ steht weder in der Datei noch in der App."); return x; }
+      const r = R && R.r; if (R) x.rid = R.id; if (x.kcal == null && r && r.kcal && !r.ku) x.kcal = r.kcal; const K = new Set((r ? r.ing : []).concat(p ? p.x.ing : []).map(wkey)), own = o.ing.filter(z => !K.has(wkey(z))), rest = o.ing.length - own.length;
+      if (p) { x.pot = p; x.ing = own; return x; } if (!r || rest && rest >= K.size / 2) return x; // Zutaten stehen schon vollständig bei der Mahlzeit
+      const n = o.por || P.persons || ctx.persons, d = dish(r, r.por && n ? n / r.por : 1); x.ing = d.ing.concat(own); if (!x.steps.length) x.steps = d.steps; return x;
+    };
+    const dayN = {}, news = P.meals.map(m => { const x = Object.assign({ date: m.date, slot: m.slot }, m.fn ? { fn: m.fn, fs: m.fs } : {}, m.note ? { note: m.note } : {}); const V = m.opts ? m.opts.map(o => Object.assign({ n: o.n }, build(o, m.date))) : null; Object.assign(x, V ? V[0] : build(m, m.date)); delete x.n; if (V) { x.vars = V; x.vi = 0; } x.po = dayN[m.date] = (dayN[m.date] || 0) + 1; return x; });
+    // 3. Die frühere Fassung desselben Plans finden und Kennungen behalten
+    let old = M0.filter(m => m.pid === pid); if (!P.id && old.length) { const K = new Set(news.map(slotKey)), E = old.filter(m => !m.cook); if (E.filter(m => K.has(slotKey(m))).length * 2 < E.length) old = []; }
+    const same = o => news.some(n => slotKey(n) === slotKey(o) && norm(n.title) === norm(o.title)), slots = new Set(news.map(slotKey)); if (!P.id) old = old.concat(M0.filter(m => !old.includes(m) && !m.cook && /^zeit:/.test(m.pid || "") && slots.has(slotKey(m))));
+    old = old.concat(M0.filter(m => !old.includes(m) && !m.pid && !m.cook && slots.has(slotKey(m)) && same(m))); const clash = M0.filter(m => !old.includes(m) && !m.cook && slots.has(slotKey(m))).map(o => ({ o, plan: !!o.pid, on: rep[o.id] != null ? rep[o.id] : !!o.pid || !!C.all }));
+    const free = old.slice(), pair = (f, L1) => L1.forEach(n => { if (n.was) return; const i = free.findIndex(o => !!o.cook === !!n.cook && f(n, o)); if (i >= 0) n.was = free.splice(i, 1)[0]; }), All = pots.map(p => p.x).concat(news);
+    pair((n, o) => n.date === o.date && norm(n.title) === norm(o.title) && fold(field(n)) === fold(field(o)), All); pair((n, o) => !n.cook && slotKey(n) === slotKey(o), All); pair((n, o) => norm(n.title) === norm(o.title), All);
+    const edited = old.filter(o => o.hm).map(o => ({ o, on: rep[o.id] !== false })), keep = new Set(edited.filter(e => !e.on).map(e => e.o.id)), ids = new Set(M0.map(m => m.id)), cnt = {};
+    All.forEach(n => { if (n.was) n.id = n.was.id; else { const b = pid + "|" + (n.cook ? "k" : "m") + "|" + slotKey(n) + "|" + fold(n.title), c = cnt[b] = (cnt[b] || 0) + 1; n.id = hash(b + "|" + c); if (ids.has(n.id)) n.id = hash(b + "|" + c + "|neu"); } ids.add(n.id); });
+    const clear = x => { if (x.pot) { x.from = x.pot.x.id; delete x.pot; } return x; }; news.forEach(n => { clear(n); (n.vars || []).forEach(clear); });
+    const put = All.filter(n => !(n.was && keep.has(n.was.id))), dels = free.filter(o => !keep.has(o.id)).concat(clash.filter(c => c.on).map(c => c.o)), lines = P.shop, L2 = lines.map(z => ware(z.n, z.note)), H2 = P.home.map(z => ware(z.n, z.note));
+    // 4. Zutaten mit der Einkaufsliste des Plans verbinden: strengere Angaben übernehmen, als vorhanden Angenommenes merken
+    const lineFor = z => { const k = wkey(z), w = ware(z.n, z.note); let b = 0, at = -1; lines.forEach((l, i) => { const f = wkey(l) === k ? 4 : Math.max(fitW(w, L2[i], true), L2[i].crit.length ? 0 : fitW(L2[i], w, true)); if (f > b) { b = f; at = i; } }); return at; }, homeHit = z => { const w = ware(z.n, z.note); return H2.some((h, i) => wkey(P.home[i]) === wkey(z) || Math.max(fitW(w, h, true), fitW(h, w, true)) > 0 || h.alt.some(Q => Q.length > 1 && Q.some(q => w.alt.some(A => A.length === 1 && fitP(A[0], q) === 2)))); };
+    const spread = z => { const w = ware(z.n, z.note); return w.alt.length === 1 && w.alt[0].length > 1 && w.alt[0].every(x => L2.some(l => l.alt.some(Q => Q.some(q => fitP(x, q, true))))); }, assumed = new Set(), mark = (I, act) => (I || []).map(z => { const i = lineFor(z), y = Object.assign({}, z); if (i >= 0) { const a = ware(z.n, z.note), l = lines[i]; if (L2[i].crit.some(c => !a.crit.includes(c)) || L2[i].ex.some(c => !a.ex.includes(c))) y.note = [z.note, l.note || L2[i].crit.join(", ")].filter(Boolean).join("; "); return y; } if (spread(z)) { y.hv = y.on = 1; return y; } if (homeHit(z) || (act ? lines.length : assumed.has(wkey(z)))) { y.hv = 1; if (act) assumed.add(wkey(z)); } return y; });
+    put.forEach(n => { n.ing = mark(n.ing, true); }); put.forEach(n => { if (n.vars) n.vars = n.vars.map((v, i) => Object.assign({}, v, { ing: i ? mark(v.ing, false) : n.ing })); });
+    const L0 = C.list !== false || old.concat(dels).some(o => o.sh);
+    // 5. Liste: eigene offene Anteile lösen, neu rechnen
+    const pp = "p:" + pid, mine = new Set(old.filter(o => !keep.has(o.id)).concat(dels).map(o => o.id)), exact = z => lines.some(l => norm(l.n) === norm(z.n) && num(l.q) === num(z.q) && norm(l.u) === norm(z.u)), R = release((ctx.shop || []).map(x => !x.done && !x.fr && P.meals.length && exact(x) ? Object.assign({}, x, { zero: 1, chg: 1 }) : x), m => mine.has(m) || m === pp), B = {}; let pb = {};
+    old.forEach(o => { B[o.id] = o.buy; if (o.pb) pb = Object.assign({}, o.pb, pb); }); (ctx.shop || []).filter(x => x.done && x.fr).forEach(x => x.fr.forEach(f => { if (f[0] === pp && !pb[f[1]]) pb = plus(pb, f[1], f[3], x.u); })); R.cut.forEach(f => { if (f[0] === pp) pb = sub(pb, f[1], f[3]); else if (B[f[0]]) B[f[0]] = sub(B[f[0]], f[1], f[3]); });
+    put.forEach(n => { n.pid = pid; if (L0) n.sh = 1; if (n.was) { if (B[n.was.id] && Object.keys(B[n.was.id]).length) n.buy = B[n.was.id]; if (n.was.ck && norm(n.was.title) === norm(n.title)) n.ck = n.was.ck; } delete n.was; });
+    const gone = to < t, now0 = n => gone || n.date >= t, act = put.filter(n => now0(n) && !n.ck), past = put.filter(n => !now0(n)), linked = lines.map(() => ({ use: false, past: false, alt: false })); const see = (I, k) => (I || []).forEach(z => { const i = lineFor(z); if (i >= 0) linked[i][k] = true; });
+    const pv = put.map(n => Object.assign({}, n)); act.forEach(n => { if (!n.cook || potUsed(n, pv)) see(n.ing, "use"); else see(n.ing, "alt"); }); past.forEach(n => see(n.ing, "past")); put.forEach(n => (n.vars || []).forEach((v, i) => { if (i) see(v.ing, "alt"); }));
+    const skip = [], single = lines.filter((l, i) => { const k = linked[i]; if (k.use) return false; if (k.past || k.alt) { skip.push({ n: l.n, why: k.alt ? "alt" : "past" }); return false; } return true; }), extraHome = P.home.filter(h => !put.some(n => [n.ing].concat((n.vars || []).map(v => v.ing)).some(I => (I || []).some(z => wkey(z) === wkey(h) || fitW(ware(h.n, h.note), ware(z.n, z.note), true) > 0 || fitW(ware(z.n, z.note), ware(h.n, h.note), true) > 0))) && lineFor(h) < 0).map(h => Object.assign({}, h, { hv: 1 }));
+    const pseudo = { id: pp, ps: 1, last: 1, date: from > t ? from : t, slot: "Snack", ing: single.concat(extraHome), buy: pb }, stay = M0.filter(m => !mine.has(m.id) && !dels.includes(m)), c1 = Object.assign({}, ctx, { meals: stay.concat(put, [pseudo]), shop: R.shop }), N = !L0 ? [] : need(c1, act.map(n => n.id).concat(pp)), rows = []; const home = [];
+    const G = lines.map(() => []), loose = []; N.forEach(r => { if (r.left === 0 && !r.got) home.push(r); if (r.m === pp) { loose.push(r); return; } const i = r.z.hv ? -1 : lineFor(r.z); if (i >= 0) G[i].push(r); else loose.push(r); });
+    lines.forEach((l, i) => {
+      const g = G[i], open = g.filter(r => r.left !== 0); if (!open.length) return; const cv = g.map(r => r.z.q == null ? 0 : (x => x && x.r)(ratio(r.z, l))), okC = l.q != null && cv.every(x => x != null), est = g.some(r => r.est || r.z.q != null && (ratio(r.z, l) || {}).est), sum = f => g.reduce((a, r, j) => a + (f(r) || 0) * (cv[j] || 0), 0); let q = l.q, ca = false;
+      if (okC) { let all = sum(r => r.z.q), left = sum(r => r.left); if (linked[i].past) { const o = past.flatMap(n => addUp(n.ing)).filter(z => lineFor(z) === i).reduce((a, z) => a + (z.q || 0) * ((ratio(z, l) || {}).r || 0), 0); if (o && all) q = l.q * all / (all + o); } const used = all - left, base = q >= all * 0.9 ? q : all; if (used > 0.001 || base !== l.q) { q = buyQ(base - used, l.u, est); ca = est; if (!(q > 0)) return; } }
+      rows.push(share({ k: wkey(l), n: l.n, q, u: l.u, d: deptOf(l), note: l.note, ca: ca ? 1 : undefined, unsure: [...new Set(open.flatMap(r => r.unsure))], parts: open.map(r => ({ m: r.m, k: r.z.k, b: r.left, u: r.z.u })) }, open.map(r => r.left == null || !okC ? 1 : r.left * (cv[g.indexOf(r)] || 0))));
+    });
+    gather(loose.filter(r => r.left !== 0 && !r.z.hv)).forEach(e => rows.push(e)); const ask = gather(loose.filter(r => r.left !== 0 && r.z.hv && !r.z.on)); ask.forEach(e => { e.on = !!(C.home || {})[e.k]; if (e.on) rows.push(e); });
+    // 6. Alles zusammen: erst Rezepte und Mahlzeiten, dann die Liste
+    const c2 = Object.assign({}, c1, { meals: c1.meals }), BO = !L0 ? [] : buyRows(c2, rows, [], uid), bm = {}; BO.forEach(o => { if (o.type === "meal") bm[o.id] = o.data; }); rows.forEach(r => r.parts.forEach(p => { if (p.m === pp) pb = plus(pb, p.k, p.b, p.u); }));
+    const mo = put.map(n => ({ id: n.id, type: "meal", data: bare(bm[n.id] || n) })); if (mo.length && Object.keys(pb).length) mo[0].data.pb = pb;
+    // Als fehlend angetippt: gilt dann auch nach dem Umschalten einer Variante nicht mehr als vorhanden
+    const miss = new Set(ask.filter(e => e.on).flatMap(e => [e.k].concat(e.parts.map(p => p.k)))), real = I => I && I.map(z => { if (!z.hv || !miss.has(wkey(z))) return z; const y = Object.assign({}, z); delete y.hv; return y; }); if (miss.size) mo.forEach(o => { const d = o.data; if (d.ing) d.ing = real(d.ing); if (d.vars) d.vars = d.vars.map(v => v.ing ? Object.assign({}, v, { ing: real(v.ing) }) : v); });
+    const ro = recipes.filter(r => r.take).map(r => ({ id: r.id, type: "recipe", data: Object.assign({}, r.r, { at: ctx.now || 0, pl: hash(recCore(r.r)) }) }));
+    return { pid, from, to, meals: put, recipes, clash, edited, list: rows, ask, home: [...new Set(home.map(r => r.z.n))], skip, warn: [...new Set(warn)], dels, updated: old.length > 0, ops: ro.concat(mo, dels.map(o => ({ id: o.id, del: true })), BO.filter(o => o.type !== "meal" ) ) };
   }
 
   // ---------------------------------------------------------------- Geld (Beträge in Cent)
@@ -1120,6 +1330,6 @@ function tool_(name, a) {
   }
 
   const api = { DAY, keyOf, addDays, diff, wday, monday, isDay, WD, WDL, dm, wdm, span, DEPTS, SLOTS, WORK_WORDS, evFrom, evTo, onDay, dayEvents, hours, hasWord, words,
-    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, OLDCAT, NONFOOD, catNow, catHit, shopKey, taxCat, budCats, cents, euro, catOf, parseSpend, mAdd, billDay, billIn, billOut, dues, real, tagsOf, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, kmMissing, visits, TAX, taxOf, taxGuess, taxYear, csv };
+    isWork, week, seen, contact, busyWeek, rhythm, freeSlots, isBackground, hardRanges, choreDue, choreWho, hints, ago, hm, mergeShop, FIELDS, field, setField, slotOf, orderDay, pickVar, potUsed, demand, ware, wkey, fitW, addUp, need, missing, buyRows, changeMeals, unlist, sweep, release, planImport, planObj, hash, noteOf, fmtQ, dept, ing, parsePlan, sleepStats, num, str, norm, CATS, OLDCAT, NONFOOD, catNow, catHit, shopKey, taxCat, budCats, cents, euro, catOf, parseSpend, mAdd, billDay, billIn, billOut, dues, real, tagsOf, money, billMonth, goal, chips, chipOf, suggest, suggestMeal, CHIPS, PLACES, fold, food, isWeight, grams, kcalOf, stockItem, parseReceipt, parseBon, findStock, needOf, part, restOf, eaten, stockLines, r2, KINDW, dist, placeAt, coords, hmin, workMin, commute, workYear, kmMissing, visits, TAX, taxOf, taxGuess, taxYear, csv };
   if (typeof module === "object" && module.exports) module.exports = api; else root.FL = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

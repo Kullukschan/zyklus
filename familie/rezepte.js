@@ -174,7 +174,7 @@ const REZ = (() => {
   /** Form der App, siehe FORMAT */
   function fromOwn(o) {
     const sub = z => typeof z === "string" ? ingLine1(z) : { n: str(z.name != null ? z.name : z.n, 120), q: val(z.menge != null ? z.menge : z.q), u: str(z.einheit != null ? z.einheit : z.u, 20) };
-    const ing = arr(o.zutaten).slice(0, 80).map(z => { const y = sub(z || {}); if (y && z && typeof z === "object") { const m = /^([\d.,]+)\s*[-–]\s*([\d.,]+)$/.exec(String(z.menge || "").trim()); if (m) { y.lo = L1.num(m[1]); y.q = L1.num(m[2]); } if (z.gruppe) y.grp = str(z.gruppe, 60); if (z.abteilung) y.d = L1.dept(z.abteilung); } return y; }).filter(z => z && z.n);
+    const ing = arr(o.zutaten).slice(0, 80).map(z => { const y = sub(z || {}); if (y && z && typeof z === "object") { const m = /^([\d.,]+)\s*[-–]\s*([\d.,]+)$/.exec(String(z.menge || "").trim()); if (m) { y.lo = L1.num(m[1]); y.q = L1.num(m[2]); } if (z.gruppe) y.grp = str(z.gruppe, 60); if (z.abteilung) y.d = L1.dept(z.abteilung); if (z.hinweis) y.note = str(z.hinweis, 300); } if (y) { const N = L1.noteOf(y.n); if (N.note) { y.n = N.n; y.note = [y.note, N.note].filter(Boolean).join("; "); } } return y; }).filter(z => z && z.n);
     const st = arr(o.schritte != null ? o.schritte : o.zubereitung), S1 = typeof o.schritte === "string" || typeof o.zubereitung === "string" ? steps(String(st[0]), true) : st.flatMap(s => { if (typeof s === "string") return steps(s, true); if (!s || !s.text) return []; const y = { x: str(s.text, 1200) }; if (s.abschnitt) y.h = str(s.abschnitt, 60); if (Array.isArray(s.zutaten)) y.z = s.zutaten.map(z => { const k = sub(z || {}), e = { n: k && k.n, q: k && k.q, u: k && k.u || "" }; if (z && z.gruppe) e.grp = str(z.gruppe, 60); return e; }).filter(z => z.n).slice(0, 30); return [y]; });
     return done({ title: o.titel || o.title, por: numIn(o.portionen), min: numIn(o.minuten), kcal: numIn(o.kcal), tags: arr(o.tags || o.kategorie), src: web(o.quelle), note: str(o.notiz, 6000), ing, steps: S1.slice(0, 80) });
   }
@@ -280,7 +280,7 @@ ${FORMAT}
 Hier sind die Rezepte:
 `;
 
-  const api = { val, nice, amount, line, ingLine1, ings, ingText, sentences, steps, stepsOf, stepText, plan, scale, scaled, flat, read, fromPdf, TAGS1, PROMPT };
+  const api = { own: o => { const out = []; fromAny(o, out, 0); return out[0] || null; }, val, nice, amount, line, ingLine1, ings, ingText, sentences, steps, stepsOf, stepText, plan, scale, scaled, flat, read, fromPdf, TAGS1, PROMPT };
   if (typeof module === "object" && module.exports) module.exports = api;
   return api;
 })();
@@ -300,7 +300,7 @@ window.REZUI = (() => {
     return P.map((s, i) => { const head1 = s.h !== h ? (h = s.h, s.h ? `<h3 class="rzh">${esc(s.h)}</h3>` : "") : ""; n++;
       return head1 + (o ? `<div class="rzs${ok.has(i) ? " ok" : ""}"><button class="rzb" data-rs="${i}" aria-pressed="${ok.has(i)}" aria-label="Schritt ${n} erledigt"><i>${n}</i></button><div>${needs(s)}<p>${esc(s.x)}</p>${o.edit ? `<button class="link" data-rm="${i}">Mengen ändern</button>` : ""}</div></div>` : `<div class="rzs"><span class="rzb"><i>${n}</i></span><div>${needs(s)}<p>${esc(s.x)}</p></div></div>`); }).join("");
   }
-  const ingHtml = I => { let g = ""; return `<ul class="rzi">${I.map(z => { const h = (z.grp || "") !== g ? (g = z.grp || "", `<li class="g">${esc(g || "Außerdem")}</li>`) : ""; return `${h}<li><b>${esc(REZ.amount(z.q, z.u, z.lo))}</b><span>${esc(z.n)}</span></li>`; }).join("")}</ul>`; };
+  const ingHtml = I => { let g = ""; return `<ul class="rzi">${I.map(z => { const h = (z.grp || "") !== g ? (g = z.grp || "", `<li class="g">${esc(g || "Außerdem")}</li>`) : ""; return `${h}<li><b>${esc(REZ.amount(z.q, z.u, z.lo))}</b><span>${esc(z.n)}${z.note ? `<small class="nt">${esc(z.note)}</small>` : ""}</span></li>`; }).join("")}</ul>`; };
 
   // ---------------------------------------------------------------- Liste
   function view(v) {
@@ -333,12 +333,12 @@ window.REZUI = (() => {
     const step = d => { st.por = Math.max(0.5, Math.min(99, d > 0 ? Math.floor(st.por + 1) : Math.ceil(st.por - 1))); render(); }; if ($("p-")) { $("p-").onclick = () => step(-1); $("p+").onclick = () => step(1); }
     v.querySelectorAll("[data-rs]").forEach(b => { b.onclick = () => { const i = +b.dataset.rs, y = !st.ok.has(i); if (y) st.ok.add(i); else st.ok.delete(i); b.setAttribute("aria-pressed", y); b.parentNode.classList.toggle("ok", y); }; });
     v.querySelectorAll("[data-rm]").forEach(b => { b.onclick = () => amounts(r, +b.dataset.rm); });
-    if ($("rm")) $("rm").onclick = () => { st.edit = !st.edit; render(); }; if ($("ri")) $("ri").onclick = () => ingSheet([{ ing: I.map(shop) }]);
+    if ($("rm")) $("rm").onclick = () => { st.edit = !st.edit; render(); }; if ($("ri")) $("ri").onclick = () => ingSheet([{ id: "r:" + r.id, rid: r.id, ps: 1, title: r.title, ing: I.map(shop) }]);
     $("rp").onclick = () => mealSheet(null, today(), { slot: "Abend", meal: asMeal(r, f) });
   }
   /** Für Einkaufsliste und Essensplan ohne Hinweise wie „(Zimmertemperatur)“. Eine Sorte wie „(weiß)“ bleibt stehen. */
   const shop = z => { const y = dep(z), n = y.n.replace(/\s*\(([^)]*)\)/g, (a, s) => /^(?:weiß|rot|grün|gelb|braun|schwarz|dunkel|hell|Zartbitter|Vollmilch|Trockenhefe|ganz|fein|grob)e?[rsn]?$/i.test(s.trim()) ? a : "").trim(); return Object.assign({}, y, { n: n || y.n }); };
-  const asMeal = (r, f) => ({ title: r.title, kcal: r.ku ? null : r.kcal || null, ing: REZ.scaled(r.ing, f).map(z => { const y = shop(z); return Object.assign({ n: y.n, q: y.q, u: y.u, d: y.d }, y.grp ? { grp: y.grp } : {}); }), steps: REZ.flat(r, f) });
+  const asMeal = (r, f) => ({ title: r.title, rid: r.id, por: r.por ? Math.round(r.por * f * 100) / 100 : null, kcal: r.ku ? null : r.kcal || null, ing: REZ.scaled(r.ing, f).map(z => { const y = shop(z); return Object.assign({ n: y.n, q: y.q, u: y.u, d: y.d }, y.grp ? { grp: y.grp } : {}, y.note ? { note: y.note } : {}); }), steps: REZ.flat(r, f) });
   /** Mengen eines Schritts von Hand festlegen */
   function amounts(r, k) {
     const I = r.ing || [], P = REZ.plan(r, 1)[k], own = REZ.stepsOf(r)[k].z;
@@ -370,15 +370,15 @@ window.REZUI = (() => {
     $("rsp").onclick = () => { const e = $("ff").elements.steps, a = REZ.steps(e.value).length; e.value = REZ.stepText({ steps: REZ.steps(e.value, true) }); e.dataset.typed = 1; const b = REZ.steps(e.value).length; toast(b > a ? "Jetzt sind es " + b + " Schritte" : "Hier ist nichts zu teilen"); };
   }
   /** Gericht aus dem Essensplan als Rezept behalten */
-  const fromMeal = m => { const o = all("recipe").find(r => L.norm(r.title) === L.norm(m.title)); if (o) { closeSheet(); V.food = "rez"; return go("essen", o.id); } edit(null, { title: m.title, por: m.por || persons().length || null, kcal: m.kcal || null, ing: m.ing || [], steps: m.steps || [] }); };
+  const fromMeal = m => { const o = m.rid && S.items[m.rid] && get(m.rid) || all("recipe").find(r => L.fold(r.title) === L.fold(m.rt || m.title)); if (o) { closeSheet(); V.food = "rez"; if (m.por) of(o).por = m.por; return go("essen", o.id); } edit(null, { title: m.title, por: m.por || persons().length || null, kcal: m.kcal || null, ing: m.ing || [], steps: m.steps || [] }); };
 
   // ---------------------------------------------------------------- Einlesen
   function load() {
-    sheet(`<h2>Rezepte einlesen</h2><p>Füge ein Rezept als Text ein oder wähle Dateien. Eingetragen wird erst nach deiner Bestätigung.</p><label class="f">Text<textarea id="rtx" rows="7" placeholder="Name&#10;Zutaten&#10;300 g Mehl&#10;…&#10;Zubereitung&#10;…"></textarea></label>
+    sheet(`<h2>Rezepte einlesen</h2><p>Füge ein Rezept als Text ein oder wähle Dateien. Steckt ein ganzer Essensplan darin, liest die App ihn mit ein. Eingetragen wird erst nach deiner Bestätigung.</p><label class="f">Text<textarea id="rtx" rows="7" placeholder="Name&#10;Zutaten&#10;300 g Mehl&#10;…&#10;Zubereitung&#10;…"></textarea></label>
       <div class="row"><label class="btn">Dateien auswählen<input type="file" id="rfi" multiple accept=".pdf,.json,.html,.htm,.txt,.md,application/pdf,application/json,text/html,text/plain"></label><button class="btn main" id="rgo">Text prüfen</button></div><p class="mute">Es gehen PDF-Dateien, Text, die Antwort von Claude und gespeicherte Internetseiten (HTML), sofern das Rezept darin lesbar hinterlegt ist. Am besten klappt die Druckansicht von Chefkoch als PDF.</p><p class="mute hidden" id="rst" role="status"></p>
       <details><summary>Mit Claude gliedern lassen</summary><p>Claude teilt langen Fließtext in Abschnitte und ordnet jedem Schritt seine Mengen zu. Kopiere den Auftrag, füge darunter deine Rezepte an und füge die Antwort oben ein.</p><button class="btn" id="rcl">Auftrag kopieren</button></details><div class="row"><button class="btn" data-x>Schließen</button></div>`, () => {
       $("rcl").onclick = async () => { if (await copy(REZ.PROMPT, "Kopiert. Jetzt bei Claude einfügen.")) openUrl("https://claude.ai/new"); };
-      $("rgo").onclick = () => { if (!$("rtx").value.trim()) return toast("Füge zuerst ein Rezept ein"); check([$("rtx").value]); };
+      $("rgo").onclick = () => { const t = $("rtx").value; if (!t.trim()) return toast("Füge zuerst ein Rezept ein"); if (planLike(t)) return planOpen(t); check([t]); };
       let busy = false; $("rfi").onchange = async e => {
         const F = [...e.target.files]; e.target.value = ""; if (!F.length || busy) return; busy = true; const box = $("rst"), T = [], bad = []; box.classList.remove("hidden");
         for (let i = 0; i < F.length; i++) {
@@ -393,22 +393,23 @@ window.REZUI = (() => {
   /** Eine Datei → Liste von Rezepten. PDF: zuerst nach dem Seitenaufbau, sonst als Text, eingescannte Seiten per Texterkennung. */
   async function one(f) {
     if (f.size > 2e7) throw new Error("Die Datei ist zu groß."); const h = new Uint8Array(await f.slice(0, 5).arrayBuffer()); let a;
-    if (String.fromCharCode(...h) === "%PDF-" || /\.pdf$/i.test(f.name || "")) { const r = REZ.fromPdf(await BONS.items(f)); a = r ? [r] : REZ.read((await BONS.pdf(f)).join("\n")); } else a = REZ.read(await f.text());
+    if (String.fromCharCode(...h) === "%PDF-" || /\.pdf$/i.test(f.name || "")) { const r = REZ.fromPdf(await BONS.items(f)); a = r ? [r] : REZ.read((await BONS.pdf(f)).join("\n")); } else { const t = await f.text(); if (planLike(t)) return [{ plan: t }]; a = REZ.read(t); }
     if (!a.length) throw new Error(NONE); if (a.bad) a.push({ bad: a.bad }); return a;
   }
   /** T: Text oder schon gelesene Rezepte. B: Dateien, die nicht gingen, als [Name, Grund] */
   function check(T, B) {
-    const R = []; let bad = 0; B = B || []; T.forEach(t => { if (t && t.bad && !t.title) { bad += t.bad; return; } const a = typeof t === "string" ? REZ.read(t) : [t]; bad += a.bad || (a.length ? 0 : 1); a.forEach(r => { if (JSON.stringify(r).length < 42000) R.push(r); else bad++; }); });
+    const R = []; let bad = 0; B = B || []; const pl = T.filter(t => t && t.plan).map(t => t.plan); T = T.filter(t => !(t && t.plan)); if (pl.length) return planOpen(planJoin(pl), T.filter(r => r && r.title).map(r => Object.assign({}, r, { ing: r.ing.map(dep) })));
+    T.forEach(t => { if (t && t.bad && !t.title) { bad += t.bad; return; } const a = typeof t === "string" ? REZ.read(t) : [t]; bad += a.bad || (a.length ? 0 : 1); a.forEach(r => { if (JSON.stringify(r).length < 42000) R.push(r); else bad++; }); });
     const miss = B.length ? `<details${R.length ? "" : " open"}><summary>${B.length === 1 ? "Eine Datei ging" : B.length + " Dateien gingen"} nicht</summary><ul>${B.map(b => `<li>${esc(b[0])}: ${esc(b[1])}</li>`).join("")}</ul><p>Gib diese Dateien Claude zusammen mit dem Auftrag unter „Mit Claude gliedern lassen“ und füge die Antwort als Text ein.</p></details>` : "";
     if (!R.length && B.length) return sheet(`<h2>Kein Rezept gefunden</h2>${miss}<div class="row"><button class="btn" id="rag">Zurück</button><button class="btn" data-x>Schließen</button></div>`, () => { $("rag").onclick = load; });
     if (!R.length) return toast("Darin finde ich kein Rezept. Es braucht einen Namen, „Zutaten“ und „Zubereitung“.", 6000);
-    const K = {}; all("recipe").forEach(r => { K[L.norm(r.title)] = r.id; });
-    sheet(`<h2>${R.length === 1 ? "Ein Rezept" : R.length + " Rezepte"} gefunden</h2>${bad ? `<p class="late">${bad === 1 ? "Ein Teil war" : bad + " Teile waren"} nicht lesbar.</p>` : ""}${miss}<form id="rcf">${R.map((r, i) => `<label class="c"><input type="checkbox" name="r${i}"${K[L.norm(r.title)] ? "" : " checked"}> <span>${esc(r.title)}<small>${r.ing.length} Zutaten, ${r.steps.length} Schritte${K[L.norm(r.title)] ? " · gibt es schon, Haken ersetzt es" : ""}</small></span></label>`).join("")}<div class="row"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn main">Übernehmen</button></div></form>`, () => {
+    const K = {}; all("recipe").forEach(r => { K[L.fold(r.title)] = r.id; });
+    sheet(`<h2>${R.length === 1 ? "Ein Rezept" : R.length + " Rezepte"} gefunden</h2>${bad ? `<p class="late">${bad === 1 ? "Ein Teil war" : bad + " Teile waren"} nicht lesbar.</p>` : ""}${miss}<form id="rcf">${R.map((r, i) => `<label class="c"><input type="checkbox" name="r${i}"${K[L.fold(r.title)] ? "" : " checked"}> <span>${esc(r.title)}<small>${r.ing.length} Zutaten, ${r.steps.length} Schritte${K[L.fold(r.title)] ? " · gibt es schon, Haken ersetzt es" : ""}</small></span></label>`).join("")}<div class="row"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn main">Übernehmen</button></div></form>`, () => {
       sheetGuard = true; $("rcf").onsubmit = e => { e.preventDefault(); const d = fd(e.target), Y = R.filter((_, i) => d["r" + i]); if (!Y.length) return toast("Wähle mindestens ein Rezept");
-        const out = Y.map(r => { const id = K[L.norm(r.title)] || uid(); K[L.norm(r.title)] = id; delete now[id]; return { id, type: "recipe", data: Object.assign({}, r, { at: Date.now(), ing: r.ing.map(dep) }) }; }), uniq = [...new Map(out.map(o => [o.id, o])).values()];
-        closeSheet(); V.food = "rez"; V.sub = uniq.length === 1 ? uniq[0].id : ""; V.tab = "essen"; putMany(uniq); scrollTo(0, 0); toast(uniq.length === 1 ? "Rezept übernommen" : uniq.length + " Rezepte übernommen"); };
+        const out = Y.map(r => { const id = K[L.fold(r.title)] || uid(); K[L.fold(r.title)] = id; delete now[id]; return { id, type: "recipe", data: Object.assign({}, r, { at: Date.now(), ing: r.ing.map(dep) }) }; }), uniq = [...new Map(out.map(o => [o.id, o])).values()];
+        closeSheet(); V.food = "rez"; V.sub = uniq.length === 1 ? uniq[0].id : ""; V.tab = "essen"; saveOps(uniq, uniq.length === 1 ? "Rezept „" + uniq[0].data.title + "“" : uniq.length + " Rezepte"); scrollTo(0, 0); toast(uniq.length === 1 ? "Rezept übernommen" : uniq.length + " Rezepte übernommen"); };
     });
   }
-  return { view, stepsHtml, ingHtml, fromMeal, asMeals: () => all("recipe").map(r => asMeal(r, 1)) };
+  return { view, stepsHtml, ingHtml, fromMeal, check, rez: o => { const r = REZ.own(o); return r && Object.assign(r, { ing: r.ing.map(dep) }); }, dish: (r, f) => { const m = asMeal(r, f); return { ing: m.ing, steps: m.steps }; }, asMeals: () => all("recipe").map(r => asMeal(r, 1)) };
 })();
 }

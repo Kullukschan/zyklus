@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -29,7 +30,7 @@ import java.util.Locale;
 /** Zeitachse: misst den Standort im Hintergrund, solange es eingeschaltet ist. Schreibt nur Punkte „Zeit,Breite,Länge,Genauigkeit“ in eine Datei der App. Was davon ein Aufenthalt war, rechnet zeitachse.js aus und löscht die Punkte danach mit drop().
     sparsam: eine Messung alle 15 Minuten, nach einer Bewegung alle 5. genau: dazu läuft unterwegs TrackService. */
 final class Track {
-    private static final long REST = 15 * 60000L, MOVE = 5 * 60000L, WAIT = 25000L, MAX = 6000000L; private static final Object LOCK = new Object();
+    private static final long REST = 15 * 60000L, HOLE = 45 * 60000L, MOVE = 5 * 60000L, WAIT = 25000L, MAX = 6000000L; private static final Object LOCK = new Object();
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("spur", Context.MODE_PRIVATE); }
     static String mode(Context c) { return prefs(c).getString("mode", "aus"); }
@@ -38,7 +39,7 @@ final class Track {
     private static File file(Context c) { return new File(c.getFilesDir(), "spur.csv"); }
     static String state(Context c) {
         LocationManager m = c.getSystemService(LocationManager.class); boolean on = m != null && (Build.VERSION.SDK_INT >= 28 ? m.isLocationEnabled() : m.isProviderEnabled(LocationManager.NETWORK_PROVIDER) || m.isProviderEnabled(LocationManager.GPS_PROVIDER));
-        try { return new JSONObject().put("mode", mode(c)).put("allowed", Places.allowed(c)).put("off", !on).put("last", prefs(c).getLong("last", 0)).toString(); } catch (Exception e) { return "{}"; }
+        try { return new JSONObject().put("mode", mode(c)).put("allowed", Places.allowed(c)).put("off", !on).put("last", prefs(c).getLong("last", 0)).put("sleep", new JSONArray(prefs(c).getString("sleep", "[]"))).toString(); } catch (Exception e) { return "{}"; }
     }
     static void set(Context c, String mode) { prefs(c).edit().putString("mode", "genau".equals(mode) || "sparsam".equals(mode) ? mode : "aus").putBoolean("moved", true).putLong("tried", 0).commit(); start(c); }
     /** Gilt sofort, auch wenn die Oberfläche es gleich danach abfragt */
@@ -49,11 +50,19 @@ final class Track {
     static void next(Context c) {
         AlarmManager m = c.getSystemService(AlarmManager.class); if (m == null) return; PendingIntent p = PendingIntent.getBroadcast(c, 71, new Intent(c, TrackReceiver.class).setAction("spur"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         m.cancel(p); if (!active(c)) return; long now = System.currentTimeMillis(), tried = Math.min(now, prefs(c).getLong("tried", 0));
-        m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Math.max(now + 2000, tried + (prefs(c).getBoolean("moved", false) || exact(c) ? MOVE : REST)), p);
+        long at = Math.max(now + 2000, tried + (prefs(c).getBoolean("moved", false) || exact(c) ? MOVE : REST));
+        // Nur nach einem genauen Alarm darf TrackService aus dem Hintergrund wieder starten, wenn das Handy ihn beendet hat
+        if (exact(c)) try { m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); return; } catch (SecurityException ignored) { }
+        m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
+    }
+    /** Merkt sich Zeiten, in denen das Handy die App nicht messen ließ (angehalten oder ausgeschaltet), damit die Zeitachse die Lücke erklären kann: [[von, bis], …] */
+    private static void slept(Context c) {
+        long now = System.currentTimeMillis(), t = prefs(c).getLong("tried", 0); if (t <= 0 || now - t < HOLE) return;
+        try { JSONArray a = new JSONArray(prefs(c).getString("sleep", "[]")), b = new JSONArray(); for (int i = Math.max(0, a.length() - 59); i < a.length(); i++) b.put(a.get(i)); b.put(new JSONArray().put(t).put(now)); prefs(c).edit().putString("sleep", b.toString()).commit(); } catch (Exception ignored) { }
     }
     /** Eine Messung. Sparsam fragt es zuerst Netz und Dienste des Handys, GPS nur, wenn es nichts anderes gibt. */
     static void measure(Context c, Runnable end) {
-        if (!active(c)) { end.run(); return; } prefs(c).edit().putLong("tried", System.currentTimeMillis()).commit(); next(c);
+        if (!active(c)) { end.run(); return; } slept(c); prefs(c).edit().putLong("tried", System.currentTimeMillis()).commit(); next(c);
         LocationManager m = c.getSystemService(LocationManager.class); Handler h = new Handler(Looper.getMainLooper()); boolean[] done = {false}; Location[] best = {null}; LocationListener[] me = {null};
         Runnable stop = () -> { if (done[0]) return; done[0] = true; try { m.removeUpdates(me[0]); } catch (Exception ignored) { } try { if (best[0] != null) point(c, best[0]); } finally { TrackService.check(c); end.run(); } };
         LocationListener l = me[0] = new LocationListener() {
@@ -67,7 +76,7 @@ final class Track {
             List<String> on = m.getProviders(true); boolean fused = Build.VERSION.SDK_INT >= 31 && on.contains(LocationManager.FUSED_PROVIDER);
             if (fused) { m.requestLocationUpdates(LocationManager.FUSED_PROVIDER, new LocationRequest.Builder(1000).setQuality(exact(c) ? LocationRequest.QUALITY_HIGH_ACCURACY : LocationRequest.QUALITY_BALANCED_POWER_ACCURACY).setDurationMillis(WAIT).build(), c.getMainExecutor(), l); any = true; }
             if (on.contains(LocationManager.NETWORK_PROVIDER)) { m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0, 0, l, Looper.getMainLooper()); any = true; }
-            if (on.contains(LocationManager.GPS_PROVIDER) && (!any || exact(c) && !fused)) { m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, l, Looper.getMainLooper()); any = true; }
+            if (on.contains(LocationManager.GPS_PROVIDER) && (!any || exact(c))) { m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, l, Looper.getMainLooper()); any = true; }
         } catch (SecurityException | IllegalArgumentException ignored) { }
         h.postDelayed(stop, any ? WAIT : 0);
     }

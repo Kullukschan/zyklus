@@ -146,7 +146,7 @@ textarea { min-height: 96px; resize: vertical; }
 
 /* Blätter */
 .modal { position: fixed; inset: 0; z-index: 10; background: rgba(5, 20, 18, .5); display: flex; align-items: flex-end; justify-content: center; }
-.sheet { background: var(--bg); width: 100%; max-width: 600px; max-height: 92vh; overflow: auto; border-radius: 22px 22px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+.sheet { background: var(--bg); width: 100%; max-width: 600px; max-height: 92%; overflow: auto; border-radius: 22px 22px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
 .sheet h2 { margin-top: 0; }
 label.f { display: block; font-weight: 600; font-size: 15px; margin: 12px 0; }
 label.f input, label.f select, label.f textarea { margin-top: 5px; font-weight: 400; font-size: 16px; }
@@ -159,7 +159,7 @@ label.c small { display: block; }
 .code { font: 13px/1.4 ui-monospace, monospace; word-break: break-all; }
 .qr { background: #fff; border-radius: 14px; padding: 8px; max-width: 280px; margin: 12px auto; display: block; }
 .steps { padding-left: 22px; } .steps li { margin: 8px 0; }
-.toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; z-index: 20; width: max-content; max-width: 90vw; }
+.toast { position: fixed; pointer-events: none; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; z-index: 20; width: max-content; max-width: 90vw; }
 .demo { background: var(--acc); color: var(--accink); padding: 8px 16px; font-size: 14px; text-align: center; }
 .demo button { background: none; border: 0; text-decoration: underline; font-weight: 700; min-height: 32px; }
 
@@ -276,7 +276,7 @@ summary small { font-weight: 400; color: var(--mute); margin-left: 10px; }
 #vq { min-height: 0; } .said p { margin: 0 0 6px; } .said .row { margin-bottom: 0; }
 @media print { #mic { display: none; } }
 /* Kassenbon filmen */
-.cam.film video { height: 44vh; max-height: 44vh; } #fo { position: absolute; inset: 0; transition: opacity .2s; } #fo.alt { opacity: 0; } #fo span { position: absolute; border-radius: 6px; background: rgba(255, 210, 90, .22); outline: 2px solid #ffd25a; } #fo span b { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: #ffd25a; color: #241a00; border-radius: 6px; padding: 1px 7px; font-size: 14px; white-space: nowrap; } #fo span.ok { background: rgba(74, 222, 128, .2); outline-color: #4ade80; } #fo span.ok b { background: #4ade80; color: #04240f; }
+.cam.film video { height: 44vh; max-height: 44vh; } .cam #fo { position: absolute; inset: 0; transition: opacity .2s; } .cam #fo.alt { opacity: 0; } .cam #fo span { position: absolute; border-radius: 6px; background: rgba(255, 210, 90, .22); outline: 2px solid #ffd25a; } .cam #fo span b { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: #ffd25a; color: #241a00; border-radius: 6px; padding: 1px 7px; font-size: 14px; white-space: nowrap; } .cam #fo span.ok { background: rgba(74, 222, 128, .2); outline-color: #4ade80; } .cam #fo span.ok b { background: #4ade80; color: #04240f; }
 #fs { min-height: 48px; } .fit { color: var(--ok); font-weight: 600; } .fm { display: grid; grid-template-columns: 1fr 82px 52px 44px; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); } .fm input { min-height: 48px; padding: 8px; } .fm input[data-f=c] { text-align: right; font-variant-numeric: tabular-nums; } .fm:not(.sure) input { border-style: dashed; } .fm.rab input { color: var(--ok); } .fm.neu { animation: fmin .35s; } @keyframes fmin { from { background: var(--accsoft); } }
 .fm button { min-height: 48px; border: 0; border-radius: 12px; font-size: 22px; font-weight: 700; padding: 0; } .fm .yes { background: var(--acc); color: var(--accink); } .fm .no { background: var(--soft); } .fok { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); } .fok b { font-variant-numeric: tabular-nums; } .fok .btn { flex: none; }
 .f > .pk { margin-top: 6px; } .lbl { font-weight: 600; margin: 14px 0 0; } label.f.sub { margin: 0 0 8px 34px; } .bpics { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; } .bpics button { border: 1px solid var(--line); border-radius: 10px; padding: 0; background: none; overflow: hidden; } .bpics img { display: block; width: 72px; height: 96px; object-fit: cover; object-position: top; } .pv { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto; padding: 12px; } .pv img { width: 100%; display: block; margin-top: 12px; }
@@ -333,3 +333,11 @@ summary small { font-weight: 400; color: var(--mute); margin-left: 10px; }
 .zatt { font-size: 13px; color: var(--mute); margin: 4px 0 0; } .zatt .link { font-size: inherit; padding: 4px 0; }
 .jt.rm { background: none; color: var(--ink); border: 1.5px solid var(--c); padding: 1px 8px; } .jt.rm .jd { width: 10px; height: 10px; margin-right: 5px; } .jrh { margin: 16px 0 2px; }
 .zfl .chip { touch-action: auto; cursor: pointer; text-align: center; } .zfl .chip small { display: block; font-weight: 400; }
+#an { min-height: 0; height: min(38vh, 300px); resize: none; }
+#as:empty { display: none; }
+
+/* Essensplan: Zeile mit Knöpfen für Variante und Rezept */
+.mrow { display: flex; align-items: center; gap: 8px; } .mrow .meal { flex: 1; min-width: 0; width: auto; } .mrow .meal b { overflow-wrap: anywhere; } .mrow small { display: block; font-weight: 400; font-size: 14px; color: var(--mute); } .mrow .btn { flex: none; max-width: 42%; overflow-wrap: anywhere; }
+.mrow.cook { border-left: 4px solid var(--acc); padding-left: 10px; margin: 6px 0; background: var(--soft); border-radius: 10px; padding-right: 8px; } .mrow.off { opacity: .6; }
+.vgrp { margin: 14px 0 0; } .undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } small.nt { display: block; font-weight: 400; font-size: 14px; color: var(--mute); }
+.mrow.cook .btn { background: var(--bg, #fff); }

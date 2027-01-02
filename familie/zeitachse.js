@@ -71,15 +71,16 @@ const ZA = (() => {
   }
   const part = (x, a, b) => { const o = Object.assign({}, x, { a, b }); if (o.km) o.km = Math.round(o.km * (b - a) / (x.b - x.a)); return o; };
   // ---- Eigene Aufzeichnung
-  const GAP = 12 * 36e5, STAY = 8 * 6e4, NEAR = 100, meter = (p, q) => L.dist({ lat: p[1], lon: p[2] }, { lat: q[1], lon: q[2] });
+  const GAP = 12 * 36e5, STAY = 5 * 6e4, HOLE = 45 * 6e4, NEAR = 100, meter = (p, q) => L.dist({ lat: p[1], lon: p[2] }, { lat: q[1], lon: q[2] });
   /** Zeilen „Zeit,Breite,Länge,Genauigkeit“ → Punkte, nach Zeit sortiert, Unbrauchbares entfällt */
   const points = t => String(t || "").split("\n").map(l => l.split(",").map(Number)).filter(p => p.length === 4 && p.every(isFinite) && p[0] > 0 && Math.abs(p[1]) <= 90 && Math.abs(p[2]) <= 180 && p[3] <= 500).sort((a, b) => a[0] - b[0]).filter((p, i, A) => !i || p[0] > A[i - 1][0]);
-  /** Punkte → Aufenthalte [{ i, j: erster und letzter Punkt, c: Mitte }]. Ein Aufenthalt dauert mindestens acht Minuten in rund 100 Metern Umkreis.
-      Fehlen Messungen (Handy aus, Tiefschlaf) und ist es davor und danach derselbe Ort, war es ein Aufenthalt, solange die Lücke unter zwölf Stunden bleibt. */
+  /** Punkte → Aufenthalte [{ i, j: erster und letzter Punkt, c: Mitte }]. Ein Aufenthalt dauert mindestens fünf Minuten in rund 100 Metern Umkreis.
+      Fehlen Messungen (Handy aus, Tiefschlaf) und ist es davor und danach derselbe Ort, war es ein Aufenthalt, solange die Lücke höchstens zwei Stunden dauert, nachts zwölf. Länger am Tag weiß niemand, ob du weg warst. */
+  const bridge = (a, b) => { const d = b - a; if (d <= 2 * 36e5) return true; if (d > GAP) return false; let n = 0; for (let t = a; t < b; t += 6e5) { const h = new Date(t).getHours(); if (h >= 23 || h < 7) n += 6e5; } return n >= d / 2; };
   function stays(P) {
     const S = []; let i = 0; while (i < P.length) {
       let w = 0, y = 0, x = 0, c = null, j = i; const add = p => { const g = 1 / Math.max(15, p[3]) ** 2; w += g; y += g * p[1]; x += g * p[2]; c = [0, y / w, x / w]; }, inside = p => meter(c, p) <= NEAR + Math.min(p[3], 200); add(P[i]);
-      for (let k = i + 1; k < P.length; k++) { const p = P[k]; if (p[0] - P[j][0] > GAP) break; if (inside(p)) { if (p[3] <= 150) add(p); j = k; continue; } const n = P[k + 1]; if (p[3] > 100 && n && n[0] - P[j][0] < 40 * 6e4 && inside(n)) continue; break; } // ein einzelner ungenauer Ausreißer beendet nichts
+      for (let k = i + 1; k < P.length; k++) { const p = P[k]; if (!bridge(P[j][0], p[0])) break; if (inside(p)) { if (p[3] <= 150) add(p); j = k; continue; } const n = P[k + 1]; if (p[3] > 100 && n && n[0] - P[j][0] < 40 * 6e4 && inside(n)) continue; break; } // ein einzelner ungenauer Ausreißer beendet nichts
       const l = S[S.length - 1]; if (P[j][0] - P[i][0] < STAY) { i++; continue; }
       if (l && meter(l.c, c) <= NEAR && P[i][0] - P[l.j][0] < 6e5) l.j = j; else S.push({ i, j, c }); i = j + 1;
     } return S;
@@ -92,9 +93,13 @@ const ZA = (() => {
     rest.forEach(v => { if (!v.m) K[key(v)] = v; }); const km = (i, j) => { let m = 0; for (let k = i; k < j; k++) m += meter(P[k], P[k + 1]); return m; };
     const spot = (a, c) => { const o = was[a + "v"]; if (o) return o; let best = null; Object.keys(K).forEach(k => { const v = K[k]; if (Math.abs(v.y - c[1]) > .002) return; const m = meter([0, v.y, v.x], c), n = name(v, names, PL) ? 1 : 0; if (m <= (n ? 120 : NEAR) && (!best || n > best.n || n === best.n && m < best.m)) best = { m, n, v, k }; }); return best ? { p: best.k, t: best.v.t, n: best.v.n } : { p: "@" + a.toString(36) }; };
     const go = (a, b, d) => { if (b - a >= 6e4 && (d >= 50 || b - a >= 3e5)) N.push({ a, b, m: "weg", km: Math.round(d) || undefined, o: 1 }); };
-    S.forEach((s, n) => { const a = P[s.i][0], q = check(s.c[1], s.c[2]); if (!q) return; const l = S[n - 1]; if (l) go(P[l.j][0], a, km(l.j, s.i)); else if (a - t0 >= 3e5) go(t0, a, km(0, s.i));
-      const f = spot(a, s.c), v = { a, b: P[s.j][0], y: q[0], x: q[1], p: f.p, o: 1 }; if (f.t) v.t = f.t; if (f.n) v.n = f.n; K[v.p] = v; N.push(v); });
-    const e = S.length ? S[S.length - 1].j : 0, z = P.length - 1; if (P[z][0] - P[e][0] >= 3e5) go(P[e][0], P[z][0], km(e, z));
+    const stay = (a, b, c) => { const q = check(c[1], c[2]); if (!q) return; const f = spot(a, c), v = { a, b, y: q[0], x: q[1], p: f.p, o: 1 }; if (f.t) v.t = f.t; if (f.n) v.n = f.n; K[v.p] = v; N.push(v); };
+    /** Zwischen zwei Aufenthalten (Punkte i bis j, in und aus: dort liegt einer): Wege nur, wo gemessen wurde. Wo vor oder nach einer Lücke nur einzelne Messungen liegen, steht der Ort als „kurz gemessen“ da (unter fünf Minuten, siehe seen). */
+    const between = (i, j, left, right) => { let s = i; for (let k = i; k <= j; k++) { if (k < j && P[k + 1][0] - P[k][0] < HOLE) continue; const holeL = s > i, holeR = k < j, L0 = s === i && left, R0 = k === j && right;
+      const dot = (m, n) => stay(P[m][0], Math.min(Math.max(P[n][0], P[m][0] + 6e4), P[m][0] + STAY - 1), P[n]);
+      if (P[k][0] - P[s][0] >= 3e5) { if (holeL && !L0) dot(s, s); go(P[s][0], P[k][0], km(s, k)); if (holeR && !R0) dot(k, k); } else if ((holeL || holeR) && !L0 && !R0) dot(s, k); s = k + 1; } };
+    S.forEach((s, n) => { const l = S[n - 1]; if (l || s.i) between(l ? l.j : 0, s.i, !!l, true); stay(P[s.i][0], P[s.j][0], s.c); });
+    const e = S.length ? S[S.length - 1].j : 0, z = P.length - 1; if (z > e) between(e, z, !!S.length, false);
     N.forEach(x => { if (x.km === undefined) delete x.km; }); const X = clip(N.sort((x, y) => x.a - y.a || x.b - y.b), rest.filter(x => !x.o && x.b > t0)).filter(x => !(gone || {})[id(x)]), sig = A => JSON.stringify(A.map(x => pack(x).concat(id(x))));
     return { list: tidy(rest.concat(X)), drop: S.length ? P[S[S.length - 1].i][0] : 0, ch: sig(X) !== sig(tidy(old)) };
   }
@@ -116,6 +121,10 @@ const ZA = (() => {
   }
   /** Was in einen Tag fällt, auch Besuche über Mitternacht. from und to sind auf den Tag gekürzt. */
   function ofDay(list, d) { const s = new Date(d + "T00:00").getTime(), e = new Date(L.addDays(d, 1) + "T00:00").getTime(); return list.filter(x => x.a < e && x.b > s).map(x => ({ x, from: Math.max(x.a, s), to: Math.min(x.b, e) })); }
+  /** Selbst aufgezeichnet, aber nur kurz gemessen: Der Ort stimmt, die Dauer ist unbekannt */
+  const seen = x => !x.m && !!x.o && x.b - x.a < STAY;
+  /** Zeiten eines Tages ohne Eintrag ab 45 Minuten: [{ from, to }], erst ab lo und nur bis hi */
+  function holes(list, d, lo, hi) { const s = Math.max(lo, new Date(d + "T00:00").getTime()), e = Math.min(hi, new Date(L.addDays(d, 1) + "T00:00").getTime()), out = []; let t = s; ofDay(list, d).forEach(o => { if (o.from - t >= HOLE && o.from <= e) out.push({ from: t, to: o.from }); t = Math.max(t, o.to); }); if (e - t >= HOLE) out.push({ from: t, to: e }); return out; }
   /** Kennung eines Orts: die von Google, sonst die Koordinaten auf rund 100 Meter */
   const key = v => v.p || v.y.toFixed(3) + "," + v.x.toFixed(3);
   /** Name eines Besuchs: selbst vergeben, eigener Arbeitsort oder Zuhause in der Nähe, Name aus der Datei, sonst Zuhause oder Arbeit laut Google. Leer, wenn nichts davon passt. */
@@ -125,7 +134,7 @@ const ZA = (() => {
   }
   /** Orte nach Häufigkeit: [{ n, v: letzter Besuch, c: Besuche, last, ms: zusammen, max: längster Aufenthalt }]. Orte mit gleichem Namen zählen zusammen. */
   function spots(list, names, P) {
-    const O = {}, N = {}; list.forEach(v => { if (v.m) return; const k = key(v), n = N[k] === undefined ? N[k] = name(v, names, P) : N[k], g = n ? "n" + L.fold(n) : "k" + k, o = O[g] = O[g] || { g, n, c: 0, ms: 0, last: 0, max: 0 }; o.c++; o.ms += v.b - v.a; o.max = Math.max(o.max, v.b - v.a); if (v.b > o.last) { o.last = v.b; o.v = v; } }); return Object.values(O).sort((a, b) => b.c - a.c || b.last - a.last);
+    const O = {}, N = {}; list.forEach(v => { if (v.m || seen(v)) return; const k = key(v), n = N[k] === undefined ? N[k] = name(v, names, P) : N[k], g = n ? "n" + L.fold(n) : "k" + k, o = O[g] = O[g] || { g, n, c: 0, ms: 0, last: 0, max: 0 }; o.c++; o.ms += v.b - v.a; o.max = Math.max(o.max, v.b - v.a); if (v.b > o.last) { o.last = v.b; o.v = v; } }); return Object.values(O).sort((a, b) => b.c - a.c || b.last - a.last);
   }
   // ---- Gegend und Dauer. Beides rechnet das Gerät selbst, die Städte und Bezirke liegen in geo/gegend-1.json (gebaut mit geo/bauen.js).
   /** Abstufungen nach dem längsten Aufenthalt an einem Ort, in Minuten von und bis (ausschließlich) */
@@ -163,7 +172,7 @@ const ZA = (() => {
     const R = (j && j.elements || []).map(e => { const c = e.center || e, t = e.tags || {}, k = CATK.find(q => t[q] && !NOT.test(t[q])); return { n: t.name, k: k && t[k], y: c.lat, x: c.lon }; }).concat((j && j.features || []).map(f => { const p = f.properties || {}, c = (f.geometry || {}).coordinates || []; return { n: p.name, k: CATK.includes(p.osm_key) && !NOT.test(p.osm_value) && p.osm_value, y: c[1], x: c[0] }; }));
     const S = {}; R.filter(r => r.n && r.k && r.y != null && r.x != null).map(r => ({ n: String(r.n).slice(0, 120), k: KINDN[r.k] || "", m: Math.round(L.dist({ lat: v.y, lon: v.x }, { lat: r.y, lon: r.x })) })).filter(r => r.m <= 250).sort((a, b) => a.m - b.m).forEach(r => { const k = L.fold(r.n) || r.n; if (!S[k]) S[k] = r; else if (!S[k].k) S[k].k = r.k; }); return Object.values(S).slice(0, 6);
   }
-  const api = { STAYS, stayOf, areas, points, stays, track, clip, pack, unpack, flat, put, area, ask, near, maxZoom, tiles, moveName, moveOf, pos, item, reader, read, merge, ofDay, key, name, spots, id, day }; if (typeof module === "object" && module.exports) module.exports = api; return api;
+  const api = { STAYS, stayOf, areas, points, stays, track, clip, pack, unpack, flat, put, area, ask, near, maxZoom, tiles, moveName, moveOf, pos, item, reader, read, merge, ofDay, seen, holes, key, name, spots, id, day }; if (typeof module === "object" && module.exports) module.exports = api; return api;
 })();
 
 if (typeof document !== "undefined") window.ZEIT = (() => {
@@ -211,12 +220,12 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
     const S1 = other ? {} : HAND(); return `<h2>Aufzeichnen</h2>${other ? `<p>Deine Orte zeichnet gerade ein anderes Gerät auf: ${esc(other.n)}. Schaltest du es hier ein, hört das andere auf.</p>` : "<p>Die App merkt sich selbst, wann du wo warst. Schalte es nur auf dem Gerät ein, das du immer dabeihast.</p>"}
       <fieldset class="f"><legend class="vh">Aufzeichnung</legend>${MODES.map(x => `<label class="c"><input type="radio" name="zt" value="${x[0]}"${m === x[0] ? " checked" : ""}> <span>${x[1]}${x[2] ? `<small>${x[2]}</small>` : ""}</span></label>`).join("")}</fieldset>
       ${m === "aus" ? "" : `<p role="status" class="${st.allowed && !st.off ? "mute" : "late"}">${!st.allowed ? "Die App darf den Standort nicht im Hintergrund lesen. Wähle in den App-Einstellungen unter Standort „Immer zulassen“." : st.off ? "Am Handy ist der Standort ausgeschaltet." : st.last ? "Letzte Messung: " + esc(L.wdm(ZA.day(st.last))) + ", " + time(st.last) + " Uhr" : "Die erste Messung läuft."}</p>${st.allowed ? "" : '<div class="row"><button class="btn small" id="zloc">App-Einstellungen</button></div>'}
-      ${S1.battery === false ? '<section class="hint"><h3>Damit nichts fehlt</h3><p>Android schläfert Apps ein, um Akku zu sparen. Dann entstehen Lücken. Erlaube der App, im Hintergrund zu laufen. Bei Xiaomi schaltest du zusätzlich den Autostart ein.</p><div class="row"><button class="btn small main" id="zbat">Hintergrund erlauben</button><button class="btn small" id="zauto">Autostart</button></div></section>' : ""}`}`;
+      ${m !== "aus" && (S1.battery === false || slept().some(s => s[1] > Date.now() - 3 * 864e5)) ? '<section class="hint"><h3>Damit nichts fehlt</h3><p>' + (slept().length ? "Das Handy hat die App zuletzt am " + esc(L.wdm(ZA.day(slept().slice(-1)[0][0]))) + " ab " + time(slept().slice(-1)[0][0]) + " Uhr angehalten oder war aus. In dieser Zeit fehlen Orte. " : "Android hält Apps an, um Akku zu sparen. Dann fehlen Orte. ") + 'Bei Xiaomi helfen drei Schritte:</p><ol class="steps"><li>Autostart für „Familie“ einschalten.</li><li>In den App-Einstellungen beim Akku „Keine Beschränkungen“ wählen.</li><li>Die App in der Übersicht der zuletzt benutzten Apps lange antippen und das Schloss wählen, damit „Alle schließen“ sie nicht beendet.</li></ol><div class="row"><button class="btn small main" id="zauto">Autostart</button><button class="btn small" id="zbat">Akku</button></div></section>' : ""}`}`;
   }
   const HAND = () => { try { return JSON.parse(NATIVE.setup()); } catch (e) { return {}; } };
   function recBind(v) {
     v.querySelectorAll("[name=zt]").forEach(b => { b.onchange = async () => { delete b.dataset.typed; const m = b.value, r = data().rec; if (m === "aus") { await collect(); NATIVE.trackSet("aus"); if (r && r.g === devId()) await keep({ rec: null }); toast("Die Aufzeichnung ist aus"); } else { claim = true; NATIVE.trackSet(m); } render(); }; });
-    if ($("zloc")) $("zloc").onclick = () => NATIVE.fix("app"); if ($("zbat")) $("zbat").onclick = () => NATIVE.fix("battery"); if ($("zauto")) $("zauto").onclick = () => NATIVE.fix("auto"); if ($("zog")) $("zog").onclick = () => go("mehr", "geraete");
+    if ($("zloc")) $("zloc").onclick = () => NATIVE.fix("app"); if ($("zbat")) $("zbat").onclick = () => NATIVE.fix(HAND().battery === false ? "battery" : "app"); if ($("zauto")) $("zauto").onclick = () => NATIVE.fix("auto"); if ($("zog")) $("zog").onclick = () => go("mehr", "geraete");
   }
   /** Sicherungsdatei: lässt sich mit „Datei einlesen“ zurückholen */
   const backupText = d => '{"app":"Familien-App","art":"zeitachse","version":1,"tag":"' + today() + '",\n"ortsnamen":[\n' + Object.keys(d.names).map(k => JSON.stringify({ ort: k, name: d.names[k] })).join(",\n") + '],\n"zeitachse":[\n' + d.list.map(x => JSON.stringify({ id: ZA.id(x), v: ZA.pack(x) })).join(",\n") + "]}";
@@ -292,14 +301,17 @@ if (typeof document !== "undefined") window.ZEIT = (() => {
 
   // ---------------------------------------------------------------- Seite
   const title = v => esc(label(v) || "Ort ohne Namen"), span = o => time(o.from) + " bis " + (ZA.day(o.to) !== ZA.day(o.from) ? "24:00" : time(o.to));
-  const row = o => { const x = o.x, i = esc(ZA.id(x)); return x.m ? `<li><span class="body mute">${esc(ZA.moveName(x.m))}<small>${span(o)}${x.km ? ", " + km(x.km) : ""}</small></span><span class="mute">${dur(o.to - o.from)}</span></li>` : `<li><button class="body" data-zv="${i}">${title(x)}<small>${span(o)}${label(x) ? "" : ". Tippen für Karte und Namen"}</small></button><b class="amt">${dur(o.to - o.from)}</b></li>`; };
+  /** Zeiten, in denen das Handy die App nicht messen ließ. Kennt nur das Gerät, das aufzeichnet. */
+  const slept = () => { const a = state().sleep; return Array.isArray(a) ? a : []; };
+  const holeRow = h => `<li class="zho"><span class="body mute">Nichts aufgezeichnet<small>${span(h)}${slept().some(s => s[0] < h.to && s[1] > h.from) ? ". Das Handy hatte die App angehalten oder war aus" : ""}</small></span><span class="mute">${dur(h.to - h.from)}</span></li>`;
+  const row = o => { if (!o.x) return holeRow(o); if (ZA.seen(o.x)) return `<li><button class="body" data-zv="${esc(ZA.id(o.x))}">${title(o.x)}<small>Um ${time(o.from)} Uhr kurz gemessen${label(o.x) ? "" : ". Tippen für Karte und Namen"}</small></button></li>`; const x = o.x, i = esc(ZA.id(x)); return x.m ? `<li><span class="body mute">${esc(ZA.moveName(x.m))}<small>${span(o)}${x.km ? ", " + km(x.km) : ""}</small></span><span class="mute">${dur(o.to - o.from)}</span></li>` : `<li><button class="body" data-zv="${i}">${title(x)}<small>${span(o)}${label(x) ? "" : ". Tippen für Karte und Namen"}</small></button><b class="amt">${dur(o.to - o.from)}</b></li>`; };
   PAGES.zeitachse = { t: "Zeitachse", s: () => { const d = data(); return d && d.list.length ? "Besuchte Orte bis " + full(ZA.day(d.list[d.list.length - 1].a)) : "Wann du wo warst"; }, r: v => {
     const d = data(); if (!d) { v.innerHTML = err ? `<p class="late">${esc(err)}</p>` : '<p role="status">Wird geladen …</p>'; if (!err) load().then(() => { if (V.sub === "zeitachse") render(); }); return; }
     const priv = `<p class="mute">${DEMO ? "" : synced() ? "Die Orte gleicht die App über „Meine Geräte“ mit deinen anderen Geräten ab, auch bei ausgeschaltetem PC. " : ""}Andere in der Familie sehen sie nicht, und an Claude gehen sie nicht. ${synced() ? "In der Google-Tabelle stehen nur unlesbare Zeichen. " : ""}Wer dein entsperrtes Gerät in der Hand hat, kann sie hier ansehen.</p>${DEMO || synced() ? "" : '<section class="hint"><h3>Nur auf diesem Gerät</h3><p>Damit du die Orte auf allen deinen Geräten siehst und sie bei einem Verlust nicht weg sind, schalte „Meine Geräte“ ein und lass dort „Zeitachse“ angehakt.</p><div class="row"><button class="btn small main" id="zog">Meine Geräte</button></div></section>'}`, maps = `<label class="c"><input type="checkbox" id="zg"${mapOn() ? " checked" : ""}> <span>Karte und Namensvorschläge laden<small>Nur für den Ort, den du öffnest. Die Karte kommt vom Bundesamt für Kartographie und Geodäsie, die Vorschläge kommen von OpenStreetMap-Diensten (Overpass, ersatzweise Photon). Sie erfahren die ungefähre Gegend und deine Internetadresse, aber keinen Namen und keine Besuchszeit.</small></span></label>`;
     if (!d.list.length) { v.innerHTML = `<p>Hier siehst du für jeden Tag, wo du warst. ${can() ? "Die App kann das ab jetzt selbst aufzeichnen. Frühere Tage liest du aus deiner Google-Zeitachse ein." : ""}</p>${recHtml()}<h2>Frühere Tage aus Google Maps</h2><p>Selbst abholen kann die App sie nicht, das erlaubt Google nicht.</p>${STEPS}<button class="btn wide" id="zi">Datei einlesen</button>${priv}`; $("zi").onclick = importSheet; recBind(v); return; }
-    const lo = ZA.day(d.list[0].a), hi = ZA.day(d.list.reduce((m, x) => Math.max(m, x.b - 1), 0)); if (!view || view < lo || view > hi) view = view && view < lo ? lo : hi; const X = ZA.ofDay(d.list, view), W = X.filter(o => o.x.m && o.x.km), old = L.diff(hi, today());
+    const lo = ZA.day(d.list[0].a), hi = ZA.day(d.list.reduce((m, x) => Math.max(m, x.b - 1), 0)); if (!view || view < lo || view > hi) view = view && view < lo ? lo : hi; const X = ZA.ofDay(d.list, view), W = X.filter(o => o.x.m && o.x.km), old = L.diff(hi, today()), st0 = state(), H = DEMO ? [] : ZA.holes(d.list, view, d.list[0].a, st0.mode && st0.mode !== "aus" ? Date.now() : d.list.reduce((m, x) => Math.max(m, x.b), 0)), XH = X.concat(H).sort((a, b) => a.from - b.from);
     v.innerHTML = `<div class="mnav"><button id="zl" aria-label="Vorheriger Tag"${view <= lo ? " disabled" : ""}>‹</button><b>${esc(L.wdm(view))}<small>${view.slice(0, 4)}</small></b><button id="zr" aria-label="Nächster Tag"${view >= hi ? " disabled" : ""}>›</button></div>
-      ${X.length ? `<ul class="list">${X.map(row).join("")}</ul>${W.length ? `<p class="mute">Unterwegs: ${km(W.reduce((s, o) => s + o.x.km, 0))}</p>` : ""}` : '<p class="empty">Für diesen Tag ist nichts aufgezeichnet.</p>'}
+      ${XH.length ? `<ul class="list">${XH.map(row).join("")}</ul>${W.length ? `<p class="mute">Unterwegs: ${km(W.reduce((s, o) => s + o.x.km, 0))}</p>` : ""}` : '<p class="empty">Für diesen Tag ist nichts aufgezeichnet.</p>'}
       <label class="f">Zu einem Tag springen<input type="date" id="zd" min="${lo}" max="${hi}" value="${view}"></label>
       ${recHtml()}<h2>Orte</h2><div id="zu"></div>
       <h2>Datei einlesen oder speichern</h2><p>${old > 0 ? "Die Orte reichen bis " + full(hi) + ". " : ""}Fehlen Tage, exportierst du die Google-Zeitachse am Handy noch einmal und liest die Datei hier ein.</p><div class="row"><button class="btn" id="zi">Datei einlesen</button><button class="btn" id="zsv">Sicherung speichern</button><button class="btn bad" id="zw">Alles löschen</button></div>${maps}${priv}`; recBind(v); $("zsv").onclick = () => DEMO ? toast("Mit Beispieldaten geht das nicht") : saveFile("Zeitachse_" + today() + ".json", backupText(d)); $("zg").onchange = e => { const on = e.target.checked; delete e.target.dataset.typed; keep({ meta: Object.assign({}, d.meta, { nomap: on ? 0 : 1 }) }).then(render); };

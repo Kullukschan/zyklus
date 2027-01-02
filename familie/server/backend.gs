@@ -2,8 +2,7 @@
    - liest und schreibt den Google Kalender,
    - speichert die gemeinsamen Listen in einer eigenen Google-Tabelle,
    - schickt auf Wunsch morgens eine Übersicht per E-Mail,
-   - bietet Claude einen Zugang (MCP),
-   - schaltet auf Wunsch Lampen und Steckdosen über Tuya.
+   - bietet Claude einen Zugang (MCP).
    Diese Datei wird aus backend.gs und logic.js zusammengesetzt (server/build.sh). */
 
 var TYPES = ['person', 'cfg', 'shop', 'todo', 'chore', 'meal', 'recipe', 'friend', 'share', 'money', 'bill', 'budget', 'goal', 'stock', 'use', 'dish', 'alias', 'work', 'inv'];
@@ -68,7 +67,6 @@ function doPost(e) {
   try {
     if (body.a === 'sync') return json_(sync_(body));
     if (body.a === 'hist') return json_({ ok: true, hist: hist_(cals_(body.cals)) });
-    if (body.a === 'tuya') return json_(tuya_(body));
     if (body.a === 'claude') return json_({ ok: true, claude: P.getProperty('claude') });
     return json_({ ok: false, code: 'format', msg: 'Unbekannte Anfrage' });
   } catch (x) { return json_({ ok: false, code: 'server', msg: String(x && x.message || x) }); }
@@ -276,7 +274,7 @@ function morgens() {
     ev.forEach(function (e) { L.push('• ' + (e.ad ? 'ganztägig' : hm(e.s) + '–' + hm(e.e)) + '  ' + e.t + (e.loc ? ' (' + e.loc + ')' : '')); });
     if (!ev.length) L.push('• keine Termine');
     var me = by.meal.filter(function (m) { return m.date === c.today; });
-    if (me.length) { L.push('', 'Essen'); me.forEach(function (m) { L.push('• ' + m.slot + ': ' + m.title); }); }
+    if (me.length) { L.push('', 'Essen'); FL.orderDay(me).forEach(function (m) { if (!m.cook) L.push('• ' + FL.field(m) + ': ' + m.title); else if (FL.potUsed(m, by.meal)) L.push('• Heute kochen: ' + (m.rt || m.title)); }); }
     var td = by.todo.filter(function (x) { return !x.done && x.due && x.due <= c.today && (!x.who || x.who === p.id); });
     if (td.length) { L.push('', 'To-dos'); td.forEach(function (x) { L.push('• ' + x.title); }); }
     var ch = by.chore.filter(function (x) { var d = FL.choreDue(x), w = FL.choreWho(x); return d && d <= c.today && (!w || w === p.id); });
@@ -298,102 +296,19 @@ function aufraeumen_() {
   } finally { lock.releaseLock(); }
 }
 
-// ------------------------------------------------------------------ Lampen und Steckdosen über Tuya
-/* Access ID und Access Secret liegen nur in den Skripteigenschaften TUYA_ID und TUYA_SECRET. Die App bekommt sie nie, ebenso wenig die Geräteschlüssel, die Tuya mitschickt.
-   Geschaltet werden nur Lampen und Steckdosen, nur an und aus. Schlösser, Tore, Kameras und Alarmanlagen lehnt dieser Teil ab. Claude hat hier keinen Zugang. */
-var TUYA_HOST_ = { 'eu': 'https://openapi.tuyaeu.com', 'eu-w': 'https://openapi-weaz.tuyaeu.com', 'us': 'https://openapi.tuyaus.com', 'us-e': 'https://openapi-ueaz.tuyaus.com', 'in': 'https://openapi.tuyain.com' };
-var TUYA_LAMP_ = /^(dj|dd|dc|xdd|fwd|tyndj|gyd|dsd|tgq|tgkg|tdq|fsd)$/, TUYA_DOSE_ = /^(cz|pc|kg|wkcz)$/;
-var TUYA_CODE_ = { lampe: /^(switch|switch_led|led_switch|light|switch_led_[1-4]|switch_[1-4])$/, dose: /^(switch|switch_[1-8]|switch_usb[1-6])$/ };
-
-/** Von Hand starten (▶), nachdem TUYA_ID und TUYA_SECRET eingetragen sind. Zeigt im Protokoll, welche Geräte die App schalten kann. */
-function tuyaPruefen() {
-  CacheService.getScriptCache().removeAll(['tuyaTok', 'tuyaDev']);
-  try {
-    var r = tuyaListe_();
-    if (!r.set) throw new Error('Unter Projekteinstellungen, Skripteigenschaften fehlt TUYA_ID oder TUYA_SECRET.');
-    Logger.log(r.dev.length ? 'Tuya ist verbunden. Schaltbar sind:\n\n' + r.dev.map(function (d) { return '• ' + d.n + (d.on ? '' : ' (gerade nicht erreichbar)'); }).join('\n') + (r.other ? '\n\nNicht dabei, weil weder Lampe noch Steckdose: ' + r.other : '')
-      : 'Tuya antwortet, meldet aber keine Lampe oder Steckdose. Ist dein App-Konto im Tuya-Projekt unter „Devices“ verknüpft, und stimmt das Rechenzentrum?');
-  } catch (x) { Logger.log('Es klappt noch nicht: ' + String(x && x.message || x)); }
-}
-
-function tuya_(b) {
-  if (b.f === 'list') return tuyaListe_();
-  if (b.f === 'put') return tuyaSchalten_(String(b.id || ''), String(b.c || ''), b.v);
-  return { ok: false, code: 'format', msg: 'Unbekannte Anfrage' };
-}
-/** SHA-256 eines leeren Texts */
-var LEER_ = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-function hex_(B) { return B.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join(''); }
-function tuyaRuf_(method, path, q, body, tok) {
-  var P = PropertiesService.getScriptProperties(), id = String(P.getProperty('TUYA_ID') || '').trim(), sec = String(P.getProperty('TUYA_SECRET') || '').trim(), host = TUYA_HOST_[String(P.getProperty('TUYA_REGION') || 'eu').trim().toLowerCase()];
-  if (!host) throw new Error('TUYA_REGION muss eu, eu-w, us, us-e oder in sein.');
-  // Unterschrift nach Tuyas Vorgabe: Parameter alphabetisch, noch nicht für die Adresse umgeschrieben
-  var k = Object.keys(q || {}).sort(), text = body ? JSON.stringify(body) : '', t = String(Date.now()), U = Utilities.Charset.UTF_8;
-  var plain = path + (k.length ? '?' + k.map(function (x) { return x + '=' + q[x]; }).join('&') : ''), url = path + (k.length ? '?' + k.map(function (x) { return x + '=' + encodeURIComponent(q[x]); }).join('&') : '');
-  var sign = id + (tok || '') + t + method + '\n' + (text ? hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, U)) : LEER_) + '\n\n' + plain;
-  var h = { client_id: id, sign: hex_(Utilities.computeHmacSha256Signature(sign, sec, U)).toUpperCase(), t: t, sign_method: 'HMAC-SHA256' }; if (tok) h.access_token = tok;
-  var o = { method: method.toLowerCase(), headers: h, muteHttpExceptions: true, followRedirects: false }; if (body) { o.contentType = 'application/json'; o.payload = text; }
-  var r, j; try { r = UrlFetchApp.fetch(host + url, o); } catch (x) { if (/permission|authoriz|berechtig|autoris/i.test(String(x && x.message || x))) throw new Error('Google fehlt noch die Erlaubnis. Starte im Google-Teil einmal tuyaPruefen.'); throw new Error('Tuya ist gerade nicht erreichbar.'); }
-  try { j = JSON.parse(r.getContentText()); } catch (x) { throw new Error('Tuya antwortet unverständlich (' + r.getResponseCode() + ').'); }
-  return j;
-}
-function tuyaMsg_(j) {
-  var c = +j.code, m = String(j.msg || '');
-  if (c === 1004 || c === 1005 || c === 2009) return 'Tuya lehnt die Zugangsdaten ab. Prüf TUYA_ID und TUYA_SECRET.';
-  if (c === 2001) return 'Das Gerät ist gerade nicht erreichbar. Hat es Strom und WLAN?';
-  if (c === 2007) return 'Tuya lässt Anfragen aus dieser Region nicht zu (Fehler 2007).';
-  if (/expired/i.test(m) && c !== 1010) return 'Der kostenlose Tuya-Zugang ist abgelaufen. Verlängere ihn auf iot.tuya.com unter Cloud, My Services, IoT Core.';
-  if (c === 28841004 || /quota/i.test(m)) return 'Das kostenlose Kontingent bei Tuya ist aufgebraucht. Tuya meldet: ' + m.slice(0, 150);
-  if (c === 28841105) return 'Im Tuya-Projekt fehlt der Dienst „IoT Core“, oder er ist abgelaufen.';
-  if (c === 1106) return 'Tuya erlaubt das für dieses Gerät nicht. Ist dein App-Konto im Tuya-Projekt verknüpft?';
-  return 'Tuya meldet: ' + (m || 'Fehler').slice(0, 200) + ' (' + (j.code || '?') + ')';
-}
-/** Mit Zugangsmarke rufen. Sie gilt rund zwei Stunden und wird gemerkt, weil das kostenlose Kontingent begrenzt ist. */
-function tuyaApi_(method, path, q, body) {
-  var C = CacheService.getScriptCache(), id = String(PropertiesService.getScriptProperties().getProperty('TUYA_ID')).trim(), j;
-  for (var n = 0; n < 2; n++) {
-    var c = n ? null : JSON.parse(C.get('tuyaTok') || 'null'), tok = c && c.id === id ? c.tok : null;
-    if (!tok) {
-      j = tuyaRuf_('GET', '/v1.0/token', { grant_type: '1' }); if (!j.success) throw new Error(tuyaMsg_(j));
-      tok = j.result.access_token; var s = Math.min(21600, (+j.result.expire_time || 0) - 120); if (s > 0) C.put('tuyaTok', JSON.stringify({ id: id, tok: tok }), s);
-    }
-    j = tuyaRuf_(method, path, q, body, tok);
-    if (j.success) return j.result;
-    if (+j.code !== 1010 && +j.code !== 1011) break; // nur bei abgelaufener Marke noch einmal
-  }
-  throw new Error(tuyaMsg_(j));
-}
-/** Schaltbare Geräte: { id, n: Name, k: lampe|dose, on: erreichbar, sw: [{ c: Schalter, v: an }] }. Sonst verlässt nichts von Tuya diesen Teil. */
-function tuyaListe_() {
-  var P = PropertiesService.getScriptProperties(); if (!P.getProperty('TUYA_ID') || !P.getProperty('TUYA_SECRET')) return { ok: true, set: false, dev: [], other: 0 };
-  var all = [], q = { size: '50' }, r;
-  for (var i = 0; i < 4; i++) { r = tuyaApi_('GET', '/v1.0/iot-01/associated-users/devices', q); all = all.concat(r.devices || []); if (!r.has_more || !r.last_row_key) break; q = { size: '50', last_row_key: r.last_row_key }; }
-  var other = 0, dev = [], may = {};
-  all.forEach(function (d) {
-    var kind = TUYA_LAMP_.test(d.category) ? 'lampe' : TUYA_DOSE_.test(d.category) ? 'dose' : null;
-    var sw = !kind ? [] : (d.status || []).filter(function (s) { return typeof s.value === 'boolean' && TUYA_CODE_[kind].test(s.code); }).map(function (s) { return { c: s.code, v: s.value }; });
-    if (!sw.length) { other++; return; }
-    may[d.id] = sw.map(function (s) { return s.c; }); dev.push({ id: String(d.id), n: String(d.name || 'Ohne Namen').slice(0, 80), k: kind, on: !!d.online, sw: sw });
-  });
-  dev.sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.id < b.id ? -1 : 1; });
-  CacheService.getScriptCache().put('tuyaDev', JSON.stringify(may), 21600);
-  return { ok: true, set: true, dev: dev, other: other };
-}
-function tuyaSchalten_(id, c, v) {
-  if (!/^[A-Za-z0-9]{8,40}$/.test(id) || typeof v !== 'boolean') return { ok: false, code: 'format', msg: 'Ungültiger Schaltbefehl' };
-  var ok = function (m) { return !!m && Object.prototype.hasOwnProperty.call(m, id) && m[id].indexOf(c) >= 0; }, may = JSON.parse(CacheService.getScriptCache().get('tuyaDev') || 'null');
-  if (!ok(may)) { if (!tuyaListe_().set) throw new Error('Tuya ist noch nicht eingerichtet.'); may = JSON.parse(CacheService.getScriptCache().get('tuyaDev') || 'null'); }
-  if (!ok(may)) return { ok: false, code: 'tuya', msg: 'Dieses Gerät lässt sich hier nicht schalten.' };
-  if (tuyaApi_('POST', '/v1.0/iot-03/devices/' + id + '/commands', null, { commands: [{ code: c, value: v }] }) === false) throw new Error('Tuya hat den Befehl nicht angenommen.');
-  return { ok: true };
-}
-
 // ------------------------------------------------------------------ Zugang für Claude (MCP über HTTP)
-var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() } }, required: ['name'] };
+var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() }, hinweis: { type: 'string', description: 'Worauf beim Kauf zu achten ist, zum Beispiel kein Roggen' } }, required: ['name'] },
+  DISH_ = { titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, rezept: { type: 'string', description: 'Titel eines Rezepts aus rezepte oder aus der App, dann zutaten weglassen' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } };
 function FL_DEPTS_() { return ['Obst & Gemüse', 'Kräuter', 'Kühlregal', 'Fleisch & Wurst', 'Tiefkühl', 'Trockenes & Konserven', 'Backen', 'Öl, Essig & Gewürze', 'Getränke', 'Drogerie & Haushalt', 'Sonstiges']; }
 var TOOLS_ = [
   { name: 'uebersicht', description: 'Zeigt Termine, Essensplan, Speisekammer, Einkaufsliste, offene To-dos, Haushaltsaufgaben, Freunde und Verwandte (zuletzt gesehen oder gesprochen) und Hinweise der Familie. Zuerst aufrufen, bevor du etwas planst.', inputSchema: { type: 'object', properties: { tage: { type: 'integer', minimum: 1, maximum: 60, description: 'Tage ab heute, Standard 14' } } }, annotations: { readOnlyHint: true } },
-  { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein. Eine vorhandene Mahlzeit am selben Tag und zur selben Tageszeit wird ersetzt. Mengen gelten für die ganze Familie.', inputSchema: { type: 'object', properties: { mahlzeiten: { type: 'array', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', enum: ['Frühstück', 'Mittag', 'Snack', 'Abend'] }, titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } }, required: ['datum', 'mahlzeit', 'titel'] } }, zutaten_auf_einkaufsliste: { type: 'boolean' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
+  { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein, auf Wunsch mit Rezepten, Kochtagen, Einkauf und Vorrat in einem Aufruf. Der Name der Mahlzeit ist frei, mehrere Einträge im selben Feld sind erlaubt. Ein Plan mit derselben id ersetzt seine frühere Fassung. Von Hand Eingetragenes bleibt stehen, außer vorhandene_ersetzen ist gesetzt. Mengen gelten für alle zusammen, die Speisekammer zieht die App selbst ab.', inputSchema: { type: 'object', properties: {
+    id: { type: 'string', description: 'Kennung des Plans, bei Änderungen gleich lassen' }, personen: { type: 'number' },
+    mahlzeiten: { type: 'array', items: { type: 'object', properties: Object.assign({ datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', description: 'Frühstück, Mittag, Obst, Süßes, Snack, Abend oder ein eigener Name' }, variante: { type: 'string', description: 'Name dieser Fassung, wenn es alternativen gibt' }, alternativen: { type: 'array', items: { type: 'object', properties: Object.assign({ name: S_ }, DISH_), required: ['name'] } }, hinweis: S_ }, DISH_), required: ['datum', 'mahlzeit'] } },
+    rezepte: { type: 'array', items: { type: 'object', properties: { titel: S_, portionen: { type: 'number' }, minuten: { type: 'number' }, kcal: { type: 'number', description: 'pro Portion' }, tags: { type: 'array', items: S_ }, quelle: S_, notiz: S_, zutaten: { type: 'array', items: ING_ }, schritte: { type: 'array', items: { type: 'object', properties: { abschnitt: S_, text: S_ }, required: ['text'] } } }, required: ['titel', 'zutaten'] } },
+    kochen: { type: 'array', description: 'Nur wenn einmal für mehrere Mahlzeiten gekocht wird', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, rezept: S_, portionen: { type: 'number' }, hinweis: S_ }, required: ['datum', 'rezept'] } },
+    einkauf: { type: 'array', items: ING_, description: 'Gesamtbedarf, ohne die Speisekammer abzuziehen' }, vorrat: { type: 'array', items: ING_, description: 'Was vermutlich zu Hause ist' },
+    zutaten_auf_einkaufsliste: { type: 'boolean' }, vorhandene_ersetzen: { type: 'boolean', description: 'Ersetzt auch von Hand Eingetragenes zur selben Zeit. Nur, wenn die Familie das möchte' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
   { name: 'einkauf_hinzufuegen', description: 'Setzt Sachen auf die Einkaufsliste. Gleiche Sachen mit gleicher Einheit werden zusammengezählt.', inputSchema: { type: 'object', properties: { sachen: { type: 'array', items: ING_ } }, required: ['sachen'] }, annotations: { destructiveHint: false } },
   { name: 'todo_hinzufuegen', description: 'Legt ein To-do an.', inputSchema: { type: 'object', properties: { titel: S_, faellig: { type: 'string', description: 'JJJJ-MM-TT' }, person: S_ }, required: ['titel'] }, annotations: { destructiveHint: false } },
   { name: 'abhaken', description: 'Hakt einen Eintrag der Einkaufsliste oder ein To-do ab. Die Kennung steht in der Übersicht.', inputSchema: { type: 'object', properties: { id: S_ }, required: ['id'] }, annotations: { destructiveHint: false } },
@@ -432,8 +347,8 @@ function tool_(name, a) {
     calList_().forEach(function (k) { names[k.id] = k.name; });
     return JSON.stringify({ heute: t, wochentag: FL.WDL[FL.wday(t)], familie: by.person.map(function (p) { return p.name; }),
       termine: c.events.filter(function (e) { return FL.evTo(e) >= t && FL.evFrom(e) <= to; }).map(function (e) { return { titel: e.t, von: e.s, bis: e.e, ganztaegig: e.ad || undefined, ort: e.loc, kalender: names[e.cal], beruflich: FL.isWork(e, c.cfg) || undefined }; }),
-      essen: by.meal.filter(function (m) { return m.date >= FL.addDays(t, -7) && m.date <= to; }).map(function (m) { return { datum: m.date, mahlzeit: m.slot, titel: m.title, kcal: m.kcal || undefined }; }),
-      einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, abteilung: x.d }; }),
+      essen: by.meal.filter(function (m) { return m.date >= FL.addDays(t, -7) && m.date <= to; }).map(function (m) { return m.cook ? { datum: m.date, kochen: m.rt || m.title } : { datum: m.date, mahlzeit: FL.field(m), titel: m.title, kcal: m.kcal || undefined, varianten: m.vars ? m.vars.map(function (v) { return v.n; }) : undefined }; }),
+      einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, hinweis: x.note || undefined, abteilung: x.d }; }),
       todos: by.todo.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, titel: x.title, faellig: x.due || undefined, person: nm(x.who) || undefined }; }),
       haushalt: by.chore.map(function (x) { return { aufgabe: x.title, faellig: FL.choreDue(x), dran: nm(FL.choreWho(x)) || undefined }; }),
       freunde: by.friend.map(function (f) { var s = FL.seen(f, c.hist.concat(c.events), t); var k = FL.contact(f, c.hist.concat(c.events), t); return { name: f.name, familie: f.kind === 'fam' || undefined, zuletzt_gesprochen: k.last || undefined, wunschabstand_gespraech_tage: +f.talk || undefined, zuletzt: s.last, naechstes_treffen: s.next || undefined, wunschabstand_tage: +f.every || undefined }; }),
@@ -441,14 +356,14 @@ function tool_(name, a) {
       hinweise: FL.hints(c).map(function (h) { return h.title + '. ' + h.text + (h.slots ? ' ' + h.slots.map(function (s) { return s.day + ' ' + s.from; }).join(', ') : ''); }) });
   }
   if (name === 'essen_planen') {
-    var p = FL.parsePlan({ mahlzeiten: a.mahlzeiten }), ops = [], ings = [];
-    p.meals.forEach(function (m) {
-      by.meal.filter(function (o) { return o.date === m.date && o.slot === m.slot; }).forEach(function (o) { ops.push({ id: o.id, del: true }); });
-      ops.push({ id: neu_(), type: 'meal', data: m }); ings = ings.concat(m.ing);
-    });
-    if (a.zutaten_auf_einkaufsliste) ops = ops.concat(shopAdd_(by, ings));
-    write_(ops);
-    return p.meals.length + ' Mahlzeiten eingetragen' + (a.zutaten_auf_einkaufsliste ? ', Zutaten stehen auf der Einkaufsliste' : '') + (p.bad.length ? '. Nicht lesbar: ' + p.bad.join(', ') : '') + '.';
+    var src = {}; ['id', 'titel', 'personen', 'mahlzeiten', 'rezepte', 'kochen', 'einkauf', 'vorrat'].forEach(function (k) { if (a[k] != null) src[k] = a[k]; });
+    var p = FL.parsePlan(src), shop = a.zutaten_auf_einkaufsliste != null ? !!a.zutaten_auf_einkaufsliste : !!(a.einkauf && a.einkauf.length);
+    var r = FL.planImport({ today: t, now: Date.now(), meals: by.meal, recipes: by.recipe, shop: by.shop, stock: by.stock, persons: by.person.length || null }, p, { all: !!a.vorhandene_ersetzen, list: shop }, neu_);
+    write_(r.ops); var stay = r.clash.filter(function (c) { return !c.on; });
+    return r.meals.filter(function (m) { return !m.cook; }).length + ' Mahlzeiten eingetragen' + (r.recipes.some(function (x) { return x.take; }) ? ', dazu Rezepte' : '') + (shop ? ', ' + r.list.length + ' Sachen stehen auf der Einkaufsliste, die Speisekammer ist abgezogen' : '') + '.'
+      + (shop && r.ask.length ? ' Bitte fragen, ob das noch da ist: ' + r.ask.map(function (x) { return x.n; }).join(', ') + '.' : '')
+      + (stay.length ? ' Zur selben Zeit von Hand eingetragen und stehen geblieben: ' + stay.map(function (c) { return c.o.date + ' ' + FL.field(c.o) + ': ' + c.o.title; }).join('; ') + '. Ersetzen nur auf Wunsch mit vorhandene_ersetzen.' : '')
+      + (r.warn.length ? ' ' + r.warn.join(' ') : '') + (p.bad.length ? ' Nicht lesbar: ' + p.bad.join(', ') + '.' : '');
   }
   if (name === 'einkauf_hinzufuegen') { var o2 = shopAdd_(by, (a.sachen || []).slice(0, 200).map(FL.ing)); write_(o2); return o2.length + ' Einträge auf der Einkaufsliste ergänzt.'; }
   if (name === 'todo_hinzufuegen') {

@@ -2,20 +2,9 @@
 "use strict";
 const fs = require("fs"), vm = require("vm"), http = require("http"), path = require("path"), crypto = require("crypto");
 const signed = B => [...B].map(x => x > 127 ? x - 256 : x); // Bytes wie in Apps Script: -128 bis 127
-/** Nachgebautes Tuya: prüft die Unterschrift und kennt die Geräte in t.list */
-function tuyaServer(t, u, o) {
-  const x = new URL(u), h = o.headers, no = (code, msg) => ({ success: false, code, msg, t: Date.now() }), ok = result => ({ success: true, result, t: Date.now() }); t.calls.push(o.method + " " + x.origin + x.pathname);
-  const body = o.payload || "", q = [...x.searchParams].sort((a, b) => a[0] < b[0] ? -1 : 1).map(a => a.join("=")).join("&"), plain = [o.method.toUpperCase(), crypto.createHash("sha256").update(body).digest("hex"), "", x.pathname + (q ? "?" + q : "")].join("\n");
-  if (h.client_id !== t.id || h.sign !== crypto.createHmac("sha256", t.secret).update(h.client_id + (h.access_token || "") + h.t + plain).digest("hex").toUpperCase()) return no(1004, "sign invalid");
-  if (t.fail) return t.fail; if (x.pathname === "/v1.0/token") { t.tok = "marke" + t.calls.length; return ok({ access_token: t.tok, expire_time: 7200, refresh_token: "r", uid: "u" }); }
-  if (h.access_token !== t.tok) return no(1010, "token invalid");
-  if (x.pathname === "/v1.0/iot-01/associated-users/devices") { const n = +x.searchParams.get("size"), a = +(x.searchParams.get("last_row_key") || "s=0").slice(2); return ok({ devices: t.list.slice(a, a + n), has_more: a + n < t.list.length, last_row_key: "s=" + (a + n), total: t.list.length }); }
-  const m = /^\/v1\.0\/iot-03\/devices\/(\w+)\/commands$/.exec(x.pathname), d = m && t.list.find(y => y.id === m[1]); if (!d) return no(1106, "permission deny"); if (!d.online) return no(2001, "device is offline");
-  JSON.parse(body).commands.forEach(c => { if (!t.stuck) d.status.find(s => s.code === c.code).value = c.value; }); return ok(true);
-}
 module.exports = function (opts) {
   opts = opts || {};
-  const cache = {}, tuya = { calls: [], list: [], fail: null, down: false }, props = {}, sheets = {}, log = [], mails = [], triggers = [];
+  const cache = {}, props = {}, sheets = {}, log = [], mails = [], triggers = [];
   const cal = { "ich@example.org": {}, "arbeit@example.org": {}, "nur-lesen@example.org": {} };
   class Range { constructor(s, r, c, n, m) { Object.assign(this, { s, r, c, n, m }); }
     setNumberFormat() { return this; }
@@ -50,7 +39,6 @@ module.exports = function (opts) {
     ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1), newTrigger: f => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ create: () => triggers.push({ getHandlerFunction: () => f }) }) }) }) }) },
     Utilities: { Charset: { UTF_8: "u8" }, DigestAlgorithm: { SHA_256: "s" }, computeDigest: (a, t) => signed(crypto.createHash("sha256").update(t, "utf8").digest()), computeHmacSha256Signature: (t, k) => signed(crypto.createHmac("sha256", k).update(t, "utf8").digest()), getUuid: () => crypto.randomUUID(), formatDate: (d, z, f) => { const p = n => String(n).padStart(2, "0"); return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); } },
     CacheService: { getScriptCache: () => ({ get: k => k in cache ? cache[k] : null, put: (k, v, s) => { if (!(s > 0 && s <= 21600) || v.length > 1e5) throw new Error("Cache"); cache[k] = v; }, removeAll: K => K.forEach(k => { delete cache[k]; }) }) },
-    UrlFetchApp: { fetch: (u, o) => { if (tuya.down) throw new Error("Address unavailable"); const r = tuyaServer(tuya, u, o); return { getContentText: () => typeof r === "string" ? r : JSON.stringify(r), getResponseCode: () => 200 }; } },
     MailApp: { sendEmail: m => mails.push(m) },
     ContentService: { MimeType: { JSON: "json" }, createTextOutput: t => ({ t, setMimeType() { return this; } }) }
   };
@@ -66,5 +54,5 @@ module.exports = function (opts) {
       if (rq.method === "GET") { rs.writeHead(200, { "content-type": "text/plain" }); return rs.end("läuft"); }
       let b = ""; rq.setEncoding("utf8"); rq.on("data", d => b += d); rq.on("end", () => { const id = String(++n); store[id] = post(b, Object.fromEntries(u.searchParams)); rs.writeHead(302, Object.assign({ location: `http://localhost:${srv.address().port}/echo/${id}` }, cors)); rs.end(); }); });
     srv.listen(port || 0, () => res({ port: srv.address().port, close: () => srv.close(), down })); });
-  return { tuya, cache, ctx, props, sheets, log, mails, triggers, cal, post, call: (b, q) => JSON.parse(post(b, q)), serve };
+  return { cache, ctx, props, sheets, log, mails, triggers, cal, post, call: (b, q) => JSON.parse(post(b, q)), serve };
 };

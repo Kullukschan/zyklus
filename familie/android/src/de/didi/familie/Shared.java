@@ -31,6 +31,7 @@ final class Shared {
             else { ArrayList<Uri> x = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (x != null) l.addAll(x); }
         } catch (Exception ignored) { }
         i.setAction(Intent.ACTION_MAIN); i.removeExtra(Intent.EXTRA_STREAM); if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
+        String text = l.isEmpty() && a.equals(Intent.ACTION_SEND) ? i.getStringExtra(Intent.EXTRA_TEXT) : null; i.removeExtra(Intent.EXTRA_TEXT);
         clear(c); File d = dir(c); if (!d.mkdirs() && !d.isDirectory()) return false; JSONArray out = new JSONArray(); ContentResolver r = c.getContentResolver();
         for (Uri u : l) {
             if (out.length() >= MAX) break; if (u == null || !"content".equals(u.getScheme()) || (c.getPackageName() + ".foto").equals(u.getAuthority())) continue; // keine Dateipfade und nichts Eigenes annehmen
@@ -41,6 +42,8 @@ final class Shared {
                 out.put(new JSONObject().put("i", out.length()).put("n", name).put("t", t == null ? "" : t));
             } catch (Exception e) { f.delete(); }
         }
+        // Geteilter Text statt einer Datei, zum Beispiel Claudes Antwort mit dem Essensplan
+        if (text != null && !text.trim().isEmpty() && text.length() < 5_000_000) try (OutputStream o = new FileOutputStream(new File(d, "0"))) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); out.put(new JSONObject().put("i", 0).put("n", "Text.txt").put("t", "text/plain")); } catch (Exception ignored) { }
         try (OutputStream o = new FileOutputStream(new File(d, "liste"))) { o.write(out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (Exception e) { return false; }
         return true;
     }

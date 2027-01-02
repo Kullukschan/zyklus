@@ -73,7 +73,7 @@ async function sync(manual) {
     if (ops.some(o => o.op !== "put")) Object.values(S.arch).forEach(x => { x.at = 0; });
     if (r.events) { S.win = { from: body.cal.from, to: body.cal.to }; S.events = TODOCAL.sift(r.events, S.win); S.cals = r.cals; lastCal = Date.now(); S.out.forEach(applyEv); Object.keys(archErr).forEach(k => { delete archErr[k]; }); firstCals(); }
     if (fresh && S.items.cfg) { const c = cfg(); c.gv = 1; put("cfg", c, "cfg"); allToGoogle(); }
-    followPeople(); S.err = r.calError || ""; S.synced = Date.now(); movePlaces();
+    followPeople(); S.err = r.calError || ""; S.synced = Date.now(); movePlaces(); if (r.items.some(i => i.del)) { const w = L.sweep(foodCtx()); if (w.length) putMany(w); }
     const errs = TODOCAL.errors(r.errors); if (errs.length) toast("Nicht gespeichert: " + errs[0].msg, 6000); TODOCAL.step(); TAGS.seed(); AUTO = false; news = seen !== stand();
     if (wantCal && S.histAt !== today()) { const h = await call({ a: "hist", cals: calIds().length ? calIds() : null }); S.hist = TODOCAL.sift(h.hist); S.histAt = today(); news = true; }
     if (manual) toast("Alles auf dem neuesten Stand");
@@ -146,6 +146,8 @@ function sheet(html, mount) {
   $("sheet").querySelectorAll("[data-x]").forEach(b => { b.onclick = leaveSheet; });
   if (mount) mount($("sheet"));
 }
+// Browser und iPhone legen die Tastatur über die Seite. Die Maske endet dann an der Tastatur, damit die Knöpfe unten sichtbar bleiben.
+if (window.visualViewport) { const vv = window.visualViewport, fit = () => { const m = $("modal").style, on = vv.scale < 1.01 && innerHeight - vv.height > 80; m.top = on ? vv.offsetTop + "px" : ""; m.height = on ? vv.height + "px" : ""; m.bottom = on ? "auto" : ""; }; vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
 function closeSheet() { sheetGuard = false; if (window.VOICE) VOICE.stop(); $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
 // Nur ein Tipp, der neben der Maske anfängt und endet, schließt sie. Sonst schlösse sie sich beim Markieren von Text, beim Doppeltipp auf den Knopf davor oder wenn die Tastatur sie verschiebt.
 $("modal").addEventListener("pointerdown", e => { sheetAt.down = e.target === $("modal") && Date.now() - sheetAt.t > 600; });
@@ -251,14 +253,14 @@ function bindEv(v) { v.querySelectorAll("[data-ev]").forEach(b => { b.onclick = 
 function vToday(v) {
   const t = today(), d = new Date(), H = L.hints(context()).concat(carHints(), budgetHints(), KEEP.hints()).sort((a, b) => b.pr - a.pr), ev = L.dayEvents(S.events, t), tm = L.dayEvents(S.events, L.addDays(t, 1));
   head(L.WDL[L.wday(t)] + ", " + d.getDate() + ". " + MON[d.getMonth()]);
-  const meals = all("meal").filter(m => m.date === t).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot));
+  const meals = L.orderDay(all("meal").filter(m => m.date === t));
   const todo = all("todo").filter(x => !x.done && x.due && x.due <= t && (!x.who || x.who === S.me));
   const ch = all("chore").filter(c => { const k = L.choreDue(c), w = L.choreWho(c); return k && k <= t && (!w || w === S.me); });
   // Das Dringendste steht vor den Terminen, die übrigen Hinweise am Ende
   const n1 = H.length && H[0].pr >= 6 ? 1 : 0, quick = `<div class="quick" role="group" aria-label="Neu eintragen">${[["nev", "kal", "Termin"], ["ntd", "todo", "To-do"], ["nrm", "erinnern", "Erinnerung"], ["nsp", "ausgabe", "Ausgabe"]].map(x => `<button id="${x[0]}" aria-label="${x[2]} eintragen">${badge(x[1])}${x[2]}</button>`).join("")}</div>`;
   v.innerHTML = whoCard() + (window.OWN ? OWN.cardHtml() : "") + FREI.card() + WACH.card() + JUBEL.card() + BACKUP.card() + ALBUM.card() + weekCard() + quick + BANKUI.note() + SMART.card() + hintCards(H.slice(0, n1)) +
     `${sec("kal", "Termine")}${ev.map(e => evRow(e, t)).join("") || '<p class="empty">Heute steht nichts an.</p>'}` +
-    (meals.length ? `${sec("essen", "Essen")}${meals.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}` : "") +
+    (meals.length ? `${sec("essen", "Essen")}${meals.map(mealRow).join("")}` : "") +
     (todo.length || ch.length ? `${sec("todo", "Zu tun")}<ul class="list">${todo.map(todoRow).join("")}${ch.map(choreRow).join("")}</ul>` : "") +
     remToday() + PFLANZEN.card() + workCard() + (window.HEALTH ? HEALTH.todayCard() : "") +
     (tm.length ? `${sec("kal", "Morgen")}${tm.map(e => evRow(e, L.addDays(t, 1))).join("")}` : "") +
@@ -400,11 +402,11 @@ function vLists(v) {
   head("Listen", `<div class="seg">${[["shop", "Einkauf", "einkauf"], ["todo", "To-dos", "todo"], ["chore", "Haushalt", "haushalt"]].map(x => `<button data-list="${x[0]}" aria-pressed="${V.list === x[0]}">${mini(x[2])}${x[1]}</button>`).join("")}</div>`);
   if (V.list === "shop") {
     const X = all("shop"), open = X.filter(x => !x.done), done = X.filter(x => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 40);
-    const li = x => `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.n)} abhaken"><i></i></button><button class="body" data-shop="${esc(x.id)}">${esc(x.n)}${x.q != null || x.u ? `<small>${esc(L.fmtQ(x.q, x.u))}</small>` : ""}</button></li>`;
+    const li = x => `<li class="${x.done ? "done" : ""}"><button class="tick" data-tick="${esc(x.id)}" aria-label="${esc(x.n)} abhaken"><i></i></button><button class="body" data-shop="${esc(x.id)}">${esc(x.n)}${x.q != null || x.u ? `<small>${esc((x.ca ? "ca. " : "") + L.fmtQ(x.q, x.u))}</small>` : ""}${x.note ? `<small class="nt">${esc(x.note)}</small>` : ""}</button></li>`;
     v.innerHTML = `<form class="add" id="as"><input type="text" id="sn" placeholder="z. B. 2 l Milch, Brot" autocomplete="off" aria-label="Neuer Einkauf" enterkeyhint="done"><button class="btn main">Dazu</button></form>` +
       (L.DEPTS.map(d => { const g = open.filter(x => (x.d || "Sonstiges") === d).sort((a, b) => a.n.localeCompare(b.n, "de")); return g.length ? `<div class="dept">${esc(d)}</div><ul class="list">${g.map(li).join("")}</ul>` : ""; }).join("") || '<p class="empty">Die Einkaufsliste ist leer.</p>') +
       (done.length ? `<h2>Im Wagen</h2><ul class="list">${done.map(li).join("")}</ul><div class="row"><button class="btn" id="cd">Abgehaktes entfernen</button></div>` : "");
-    $("as").onsubmit = e => { e.preventDefault(); const t = $("sn").value; $("sn").value = ""; addShop(t.split(/[,\n]/).map(parseItem).filter(Boolean)); $("sn").focus(); };
+    $("as").onsubmit = e => { e.preventDefault(); const t = $("sn").value; $("sn").value = ""; addShop(t.split(/[,\n]/).map(parseItem).filter(Boolean), true); $("sn").focus(); };
     v.querySelectorAll("[data-shop]").forEach(b => { b.onclick = () => shopSheet(get(b.dataset.shop)); });
     if ($("cd")) $("cd").onclick = () => all("shop").filter(x => x.done).forEach(x => del(x.id));
   } else if (V.list === "todo") {
@@ -429,7 +431,11 @@ function parseItem(s) {
 }
 const GUESS = [["Tiefkühl", "tk|tiefkühl|eis$|pizza"], ["Kräuter", "basilikum|petersilie|dill|minze|schnittlauch|koriander"], ["Obst & Gemüse", "apfel|äpfel|banane|birne|tomate|gurke|salat|kartoffel|zwiebel|möhre|karotte|paprika|zitrone|orange|beere|traube|brokkoli|zucchini|knoblauch|ingwer|avocado|pilz|obst|gemüse|kürbis|lauch|spinat"], ["Kühlregal", "milch|joghurt|käse|butter|quark|sahne|eier|feta|mozzarella|tofu|frischk"], ["Fleisch & Wurst", "wurst|würst|hack|hähn|huhn|schinken|salami|fleisch|speck|fisch|lachs"], ["Backen", "mehl|zucker|hefe|backpulver|brot|brötchen|toast|schoko|honig"], ["Öl, Essig & Gewürze", "öl|essig|salz|pfeffer|curry|zimt|gewürz|senf|ketchup"], ["Getränke", "wasser|saft|bier|wein|cola|limo|sprudel"], ["Drogerie & Haushalt", "papier|spül|wasch|seife|shampoo|zahn|windel|müll|putz|creme|taschent|schwamm|batterie"], ["Trockenes & Konserven", "nudel|spaghetti|penne|reis|linsen|bohnen|kichererbse|müsli|haferflocken|tee|kaffee|nüsse|dose|bulgur|couscous|pesto|chips|keks"]];
 const guess = n => { const x = L.norm(n), g = GUESS.find(y => new RegExp(y[1]).test(x)); return g ? g[0] : "Sonstiges"; };
-function addShop(ings) { L.mergeShop(all("shop"), ings).forEach(x => put("shop", x.data, x.id || undefined)); }
+/** Von Hand auf die Liste. tell: sagen, was davon laut Speisekammer noch da ist */
+function addShop(ings, tell) {
+  L.mergeShop(all("shop"), ings).forEach(x => put("shop", x.data, x.id || undefined));
+  const H = tell ? ings.map(z => all("stock").find(s => s.q > 0 && !(s.exp && s.exp < today()) && L.fitW(L.ware(z.n, z.note), L.ware(s.n)) === 2)).filter(Boolean) : []; if (H.length) toast("Steht auf der Liste. Laut Speisekammer noch da: " + H.map(s => s.n + " " + L.fmtQ(s.q, s.u)).join(", "), 5000);
+}
 function form(title, html, submit, remove) {
   sheet(`<h2>${esc(title)}</h2><form id="ff">${html}<div class="row">${remove ? '<button type="button" class="btn bad" id="fd">Löschen</button>' : ""}<button type="button" class="btn" data-x>Abbrechen</button><button class="btn main">Speichern</button></div></form>`, () => {
     $("ff").onsubmit = e => { e.preventDefault(); if (submit(fd(e.target), e.target) !== false) closeSheet(); };
@@ -437,8 +443,9 @@ function form(title, html, submit, remove) {
   });
 }
 function shopSheet(x) {
-  form("Einkauf ändern", `<label class="f">Was<input type="text" name="n" required value="${esc(x.n)}"></label><div class="two"><label class="f">Menge<input type="text" inputmode="decimal" name="q" value="${x.q == null ? "" : String(x.q).replace(".", ",")}"></label><label class="f">Einheit<input type="text" name="u" value="${esc(x.u)}"></label></div><label class="f">Abteilung<select name="d">${opts(L.DEPTS.map(d => [d, d]), x.d)}</select></label>`,
-    d => { put("shop", Object.assign(x, { n: d.n.trim(), q: L.num(d.q), u: d.u.trim(), d: d.d })); }, () => del(x.id));
+  const F = [...new Set((x.fr || []).map(f => get(f[0])).filter(Boolean).map(m => L.WD[L.wday(m.date)] + " " + (m.rt || m.title)))];
+  form("Einkauf ändern", `${F.length ? `<p class="mute">Für ${esc(F.slice(0, 6).join(", "))}${F.length > 6 ? " …" : ""}</p>` : ""}<label class="f">Was<input type="text" name="n" required value="${esc(x.n)}"></label><div class="two"><label class="f">Menge<input type="text" inputmode="decimal" name="q" value="${x.q == null ? "" : String(x.q).replace(".", ",")}"></label><label class="f">Einheit<input type="text" name="u" value="${esc(x.u)}"></label></div><label class="f">Hinweis<input type="text" name="note" maxlength="300" value="${esc(x.note)}" placeholder="z. B. kein Roggen"></label><label class="f">Abteilung<select name="d">${opts(L.DEPTS.map(d => [d, d]), x.d)}</select></label>`,
+    d => { const y = Object.assign(x, { n: d.n.trim(), q: L.num(d.q), u: d.u.trim(), d: d.d, note: d.note.trim() || undefined }); if (d.q.trim() !== (x.q == null ? "" : String(x.q).replace(".", ","))) delete y.ca; put("shop", y); }, () => saveOps(L.unlist(foodCtx(), x).concat({ id: x.id, del: true })));
 }
 function todoSheet(x) {
   form(x.id ? "To-do ändern" : "Neues To-do", `<label class="f">Was<input type="text" name="title" required maxlength="200" value="${esc(x.title)}"></label><div class="chips wrap" id="tt2" role="group" aria-label="Frist">${termBtns("tm", x.due || "-")}</div><div class="two"><label class="f">Bis wann<input type="date" name="due" value="${esc(x.due)}"></label><label class="f">Wer<select name="who">${whoOpts(x.who)}</select></label></div>${TAGS.field(x)}<label class="c"><input type="checkbox" name="rm"${x.mute ? "" : " checked"}> <span>Automatisch erinnern<small>Nur mit Frist. Nach dem Abhaken kommt nichts mehr.</small></span></label>`,
@@ -451,48 +458,6 @@ function choreSheet(c, pre) {
   form(c ? "Aufgabe ändern" : "Neue Aufgabe", `<label class="f">Aufgabe<input type="text" name="title" required value="${esc(x.title)}" placeholder="z. B. Bad putzen"></label><div class="two"><label class="f">Alle … Tage<input type="number" name="every" min="1" max="365" required value="${x.every}"></label><label class="f">Zuletzt erledigt<input type="date" name="last" max="${today()}" value="${esc(x.last)}"></label></div>
     <p><b>Wer wechselt sich ab?</b></p>${persons().map(p => `<label class="c"><input type="checkbox" name="w_${esc(p.id)}"${(x.who || []).includes(p.id) ? " checked" : ""}> ${esc(p.name)}</label>`).join("")}`,
     d => { put("chore", Object.assign(x, { title: d.title.trim(), every: +d.every, last: d.last || null, start: x.start || today(), who: persons().map(p => p.id).filter(i => d["w_" + i]) }), c ? undefined : uid()); }, c ? () => del(c.id) : null);
-}
-
-// ------------------------------------------------------------------ Essen
-function vMeals(v) {
-  const t = today(); V.mon = V.mon || L.monday(t); const M = all("meal"); let h = "";
-  head({ rez: "Rezepte", stock: "Speisekammer", kcal: "Gegessen" }[V.food] || "Essensplan", `<div class="seg">${[["", "Plan", "essen"], ["rez", "Rezepte", "rezepte"], ["stock", "Speisekammer", "vorrat"], ["kcal", "Gegessen", "gegessen"]].map(x => `<button data-food="${x[0]}" aria-pressed="${(V.food || "") === x[0]}">${mini(x[2])}${x[1]}</button>`).join("")}</div>`);
-  if (V.food === "rez") return REZUI.view(v); if (V.food === "stock") return vStock(v); if (V.food === "kcal") return vEaten(v);
-  for (let i = 0; i < 7; i++) {
-    const k = L.addDays(V.mon, i), ms = M.filter(m => m.date === k).sort((a, b) => L.SLOTS.indexOf(a.slot) - L.SLOTS.indexOf(b.slot)), kc = ms.reduce((a, m) => a + (m.kcal || 0), 0), ev = L.dayEvents(S.events, k).filter(e => !e.ad && new Date(e.e).getHours() >= 17).length;
-    h += `<section class="md${k === t ? " now" : ""}"><h3>${esc(L.WDL[L.wday(k)] + ", " + L.dm(k))}<small>${[ev ? (ev === 1 ? "ein Abendtermin" : ev + " Abendtermine") : "", kc ? "ca. " + kc.toLocaleString("de-DE") + " kcal" : ""].filter(Boolean).join(" · ")}</small></h3>${ms.map(m => `<button class="meal" data-meal="${esc(m.id)}"><span>${esc(m.slot)}</span><b>${esc(m.title)}</b></button>`).join("")}<button class="addmeal" data-am="${k}">Mahlzeit eintragen</button></section>`;
-  }
-  const wk = M.filter(m => m.date >= V.mon && m.date <= L.addDays(V.mon, 6) && (m.ing || []).length);
-  v.innerHTML = `<div class="mnav"><button id="pw" aria-label="Vorherige Woche">‹</button><button class="mid" id="tw">${esc(L.dm(V.mon) + " bis " + L.dm(L.addDays(V.mon, 6)))}</button><button id="nw" aria-label="Nächste Woche">›</button></div>
-    <div class="row" style="margin:4px 0 0"><button class="btn" id="cl">Mit Claude planen</button>${wk.length ? '<button class="btn main" id="ws">Zutaten einkaufen</button>' : ""}</div>${h}`;
-  $("pw").onclick = () => { V.mon = L.addDays(V.mon, -7); render(); }; $("nw").onclick = () => { V.mon = L.addDays(V.mon, 7); render(); }; $("tw").onclick = () => { V.mon = ""; render(); };
-  $("cl").onclick = () => claudeMeals();
-  if ($("ws")) $("ws").onclick = () => ingSheet(wk.filter(m => m.date >= t).length ? wk.filter(m => m.date >= t) : wk);
-  v.querySelectorAll("[data-am]").forEach(b => { b.onclick = () => mealSheet(null, b.dataset.am); }); bindMeals(v);
-}
-function bindMeals(v) { v.querySelectorAll("[data-meal]").forEach(b => { b.onclick = () => mealView(get(b.dataset.meal)); }); }
-function mealView(m) {
-  const I = m.ing || [];
-  sheet(`<h2>${esc(m.title)}</h2><p class="mute">${esc([m.slot + " am " + L.wdm(m.date), m.kcal ? "ca. " + m.kcal + " kcal pro Person" : "", m.por ? "für " + m.por : ""].filter(Boolean).join(" · "))}</p>
-    ${I.length ? `<h3>Zutaten</h3>${REZUI.ingHtml(I)}` : ""}${(m.steps || []).length ? `<h3>Zubereitung</h3>${REZUI.stepsHtml(m, 1)}` : ""}
-    <div class="row q4"><button class="btn" id="me">Ändern</button><button class="btn" id="mk">Gekocht</button>${I.length ? '<button class="btn main" id="mi">Zutaten einkaufen</button>' : ""}${I.length || (m.steps || []).length ? '<button class="btn" id="mr">Zum Rezept</button>' : ""}<button class="btn" data-x>Schließen</button></div>`, () => { if ($("mr")) $("mr").onclick = () => REZUI.fromMeal(m); $("me").onclick = () => mealSheet(m); $("mk").onclick = () => cookSheet(m); if (I.length) $("mi").onclick = () => ingSheet([m]); });
-}
-const ingLine = z => [L.fmtQ(z.q, z.u), z.n].filter(Boolean).join(" ");
-function mealSheet(m, day, pre) {
-  const x = m || Object.assign({ date: day, slot: "Abend", title: "", ing: [], steps: [] }, pre && { slot: pre.slot }, pre && pre.meal && { title: pre.meal.title, ing: pre.meal.ing || [], steps: pre.meal.steps || [], kcal: pre.meal.kcal }), old = {}; all("meal").forEach(o => { if ((o.ing || []).length || o.kcal) old[o.title] = o; }); REZUI.asMeals().forEach(o => { old[o.title] = o; });
-  form(m ? "Mahlzeit ändern" : "Mahlzeit eintragen", `${pre && pre.why ? `<p class="hint">${esc(pre.why)}</p>` : ""}<label class="f">Gericht<input type="text" name="title" list="mt" required value="${esc(x.title)}" autocomplete="off"><datalist id="mt">${Object.keys(old).map(o => `<option value="${esc(o)}">`).join("")}</datalist></label>
-    <div class="two"><label class="f">Tag<input type="date" name="date" required value="${x.date}"></label><label class="f">Wann<select name="slot">${opts(L.SLOTS.map(s => [s, s]), x.slot)}</select></label></div>
-    <label class="f">Zutaten, eine pro Zeile<textarea name="ing" rows="6" placeholder="500 g Kartoffeln&#10;2 Zwiebeln">${esc((x.ing || []).map(ingLine).join("\n"))}</textarea></label><label class="f">Zubereitung<textarea name="steps">${esc((x.steps || []).join("\n"))}</textarea></label><label class="f">kcal pro Person<input type="number" name="kcal" min="0" value="${x.kcal || ""}"></label>`,
-    d => { const prev = {}; (x.ing || []).forEach(z => { prev[L.norm(ingLine(z))] = z; });
-      put("meal", Object.assign(x, { title: d.title.trim(), date: d.date, slot: d.slot, kcal: L.num(d.kcal), ing: d.ing.split("\n").filter(s => s.trim()).map(s => prev[L.norm(s)] || L.ing(parseItem(s))).slice(0, 60), steps: d.steps.split("\n").map(s => s.trim()).filter(Boolean) }), m ? undefined : uid()); }, m ? () => del(m.id) : null);
-  // bekanntes Gericht: Zutaten übernehmen
-  $("ff").title.onchange = () => { const o = old[$("ff").title.value], f = $("ff"); if (o && !f.ing.value) { f.ing.value = (o.ing || []).map(ingLine).join("\n"); f.steps.value = (o.steps || []).join("\n"); f.kcal.value = o.kcal || ""; } };
-}
-function ingSheet(ms) {
-  const sum = L.mergeShop([], ms.flatMap(m => m.ing)).map(x => x.data).sort((a, b) => L.DEPTS.indexOf(a.d) - L.DEPTS.indexOf(b.d));
-  const have = sum.map(z => { const s = L.findStock(all("stock"), z.n); if (!s) return null; const n = L.needOf(s, z), a = L.grams(L.num(z.q), z.u, s.g), b = L.grams(s.q, s.u, s.g); return { s, enough: z.q == null || (a != null && b != null ? b >= a * 0.95 : n != null && L.norm(z.u) === L.norm(s.u) && s.q >= z.q) }; });
-  form("Was fehlt zu Hause?", `<p class="mute">Entferne den Haken bei allem, was ihr schon habt.${have.some(Boolean) ? " Was laut Speisekammer reicht, ist schon abgewählt." : ""}</p>${sum.map((z, i) => `<label class="c"><input type="checkbox" name="i${i}"${have[i] && have[i].enough ? "" : " checked"}> <span>${esc(z.n)}<small>${esc([L.fmtQ(z.q, z.u), have[i] ? "da: " + L.fmtQ(have[i].s.q, have[i].s.u) : ""].filter(Boolean).join(" · "))}</small></span></label>`).join("")}`,
-    d => { const a = sum.filter((_, i) => d["i" + i]); addShop(a); toast(a.length + " Sachen stehen auf der Einkaufsliste"); });
 }
 
 // ------------------------------------------------------------------ Mehr
@@ -543,41 +508,13 @@ function friendSheet(f) {
 function seenSheet(id) { const f = get(id); form("Wann habt ihr " + f.name + " gesehen?", `<label class="f">Datum<input type="date" name="last" required max="${today()}" value="${today()}"></label>`, d => { put("friend", Object.assign(f, { last: d.last })); }); }
 
 // ------------------------------------------------------------------ Claude
-const PLAN_FORMAT = `Antworte am Ende mit genau einem JSON-Block in dieser Form, damit ich ihn in unsere Familien-App einfügen kann (Mengen für alle zusammen, Zahlen ohne Einheit im Feld "menge"):
-\`\`\`json
-{"mahlzeiten":[{"datum":"JJJJ-MM-TT","mahlzeit":"Frühstück|Mittag|Snack|Abend","titel":"","kcal":0,"portionen":2,"zutaten":[{"name":"","menge":0,"einheit":"g","abteilung":"${L.DEPTS.join("|")}"}],"zubereitung":[""]}],"einkauf":[{"name":"","menge":0,"einheit":"","abteilung":""}]}
-\`\`\``;
-function mealPrompt(wish) {
-  const mon = V.mon || L.monday(today()), from = mon < today() ? today() : mon, to = L.addDays(mon, 6), K = [], C = cfg();
-  for (let k = from; k <= to; k = L.addDays(k, 1)) { const e = L.dayEvents(S.events, k).filter(x => !x.ad && new Date(x.e).getHours() >= 16); K.push(`${L.WDL[L.wday(k)]} ${k}: ${e.length ? "abends belegt " + e.map(x => time(x.s) + "–" + time(x.e)).join(", ") : "abends frei"}`); }
-  const have = all("meal").filter(m => m.date >= from && m.date <= to).map(m => `${m.date} ${m.slot}: ${m.title}`), last = [...new Set(all("meal").filter(m => m.date < from && m.date >= L.addDays(from, -21)).map(m => m.title))].slice(0, 30);
-  return `Plane unser Essen von ${from} bis ${to} für ${persons().length || 2} Personen.\n${C.food ? "Das gilt bei uns immer: " + C.food + "\n" : ""}${wish ? "Wunsch für diese Woche: " + wish + "\n" : ""}\nSo sehen die Tage aus:\n${K.join("\n")}\n${have.length ? "\nSchon geplant, bitte so lassen:\n" + have.join("\n") + "\n" : ""}${all("stock").length ? "\nDas haben wir noch da, bitte möglichst aufbrauchen und zuerst, was bald abläuft:\n" + L.stockLines(all("stock")).join("\n") + "\n" : ""}${last.length ? "\nIn den letzten Wochen gab es: " + last.join(", ") + "\n" : ""}\n${PLAN_FORMAT}`;
-}
-function claudeMeals() {
-  sheet(`<h2>Essen mit Claude planen</h2><label class="f">Wünsche für diese Woche<textarea id="wi" placeholder="z. B. zweimal vegetarisch, Reste verwerten"></textarea></label><label class="f">Gilt bei euch immer<textarea id="fo" placeholder="z. B. Ziel 1.700 kcal pro Tag, keine Pilze, Einkauf bei Lidl">${esc(cfg().food)}</textarea></label>
-    <ol class="steps"><li><button class="btn main" id="cq">Auftrag kopieren und Claude öffnen</button></li><li>Dort einfügen und abschicken. Das geht mit jedem eurer beiden Konten.</li><li>Claudes ganze Antwort kopieren und hier einfügen:<textarea id="an" aria-label="Antwort von Claude"></textarea></li></ol><div class="row"><button class="btn" data-x>Schließen</button><button class="btn main" id="im">Plan übernehmen</button></div>
-    <p class="mute">Der Auftrag enthält eure Essenswünsche, die bisherigen Gerichte, was in der Speisekammer ist und wann ihr abends belegt seid. Titel von Terminen und Gesundheitsdaten sind nicht dabei.</p>`, () => {
-    $("cq").onclick = async () => { const c = cfg(); if ((c.food || "") !== $("fo").value.trim()) { c.food = $("fo").value.trim(); put("cfg", c, "cfg"); } if (await copy(mealPrompt($("wi").value.trim()), "Kopiert. Jetzt bei Claude einfügen.")) openUrl("https://claude.ai/new"); };
-    $("im").onclick = () => importPlan($("an").value);
-  });
-}
 function openUrl(u) { if (NATIVE) NATIVE.open(u); else window.open(u, "_blank", "noopener"); }
-function importPlan(txt) {
-  let p; try { p = L.parsePlan(txt); } catch (e) { return toast(e.message, 5000); }
-  const M = all("meal"), rep = p.meals.filter(m => M.some(o => o.date === m.date && o.slot === m.slot)).length;
-  sheet(`<h2>${p.meals.length} Mahlzeiten übernehmen?</h2><ul>${p.meals.map(m => `<li>${esc(L.wdm(m.date) + ", " + m.slot + ": " + m.title)}</li>`).join("")}</ul>${p.shop.length ? `<p>Dazu ${p.shop.length} Sachen für die Einkaufsliste.</p>` : ""}${rep ? `<p class="late">${rep === 1 ? "Eine Mahlzeit" : rep + " Mahlzeiten"} im Plan ${rep === 1 ? "wird" : "werden"} ersetzt.</p>` : ""}${p.bad.length ? `<p class="late">Nicht lesbar: ${esc(p.bad.join(", "))}</p>` : ""}<div class="row"><button class="btn" data-x>Abbrechen</button><button class="btn main" id="ok">Übernehmen</button></div>`, () => {
-    $("ok").onclick = () => {
-      p.meals.forEach(m => { M.filter(o => o.date === m.date && o.slot === m.slot).forEach(o => del(o.id)); put("meal", m, uid()); }); if (p.shop.length) addShop(p.shop);
-      closeSheet(); if (p.meals.length) V.mon = L.monday(p.meals.map(m => m.date).sort()[0]); go("essen"); toast("Übernommen");
-    };
-  });
-}
 PAGES.claude = { t: "Claude", s: () => "Essen planen, Einkäufe und Termine per Chat", r: v => {
   const link = S.claude && S.conn ? S.conn.url + "?claude=" + S.claude : "";
-  v.innerHTML = `<h2>Essensplan übernehmen</h2><p>Lass Claude eine Woche planen und füge die Antwort hier ein.</p><div class="row"><button class="btn main" id="cm">Essen mit Claude planen</button></div>
+  v.innerHTML = `<h2>Essensplan einlesen</h2><p>Lass Claude eine Woche planen und lies die Datei oder die Antwort hier ein.</p><div class="row"><button class="btn main" id="cm">Essen mit Claude planen</button><button class="btn" id="cn">Essensplan einlesen</button></div>
     <h2>Claude am Computer verbinden</h2><p>Mit der Erweiterung „Familie“ liest Claude im Chat eure Termine, den Essensplan und die Listen und ergänzt sie. Das geht nur in der Claude-App am Computer. Am Handy und im Browser lehnt Claude die Verbindung ab, weil Google Antworten über eine zweite Adresse umleitet. Zyklus-, Schlaf- und Schrittdaten, Geld und Arbeitszeiten sieht Claude nicht.</p>
     ${!S.conn ? '<p class="empty">Dafür muss die App erst mit Google verbunden sein.</p>' : link ? `<ol class="steps"><li>Am Computer die Datei <b>Familie.mcpb</b> doppelt anklicken und <b>Installieren</b> wählen. Öffnet sie sich nicht, geht es in der Claude-App unter <b>Einstellungen</b>, <b>Erweiterungen</b>, <b>Erweiterte Einstellungen</b>.</li><li>Diese Adresse in das Feld „Adresse für Claude“ einfügen und speichern:<textarea class="code" readonly id="cu">${esc(link)}</textarea><button class="btn small" id="cc">Adresse kopieren</button></li><li>Im Chat zum Beispiel schreiben: „Plan mit Familie unser Essen für nächste Woche und setz die Zutaten auf die Liste.“</li></ol><p class="mute">Die Adresse ist wie ein Schlüssel zu Kalender und Listen. Gib sie nur in eure eigene Claude-App ein.</p>` : '<div class="row"><button class="btn" id="cg">Adresse für Claude anzeigen</button></div>'}`;
-  $("cm").onclick = claudeMeals; if ($("cc")) $("cc").onclick = () => copy(link, "Adresse kopiert");
+  $("cm").onclick = claudeMeals; $("cn").onclick = () => planPaste(); if ($("cc")) $("cc").onclick = () => copy(link, "Adresse kopiert");
   if ($("cg")) $("cg").onclick = async () => { try { S.claude = (await call({ a: "claude" })).claude; save(); render(); } catch (e) { toast(e.message, 5000); } };
 } };
 

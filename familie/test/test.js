@@ -82,7 +82,7 @@ test("Zugang für Claude", () => {
   const M1 = { datum: "2026-12-28", mahlzeit: "Abend", titel: "Suppe", zutaten: [{ name: "Lauch", menge: 2, einheit: "Stange", abteilung: "Obst & Gemüse" }] };
   A.ok(!tool("essen_planen", { mahlzeiten: [M1], zutaten_auf_einkaufsliste: true }).isError); tool("essen_planen", { mahlzeiten: [Object.assign({}, M1, { titel: "Eintopf" })], zutaten_auf_einkaufsliste: true });
   tool("termin_anlegen", { titel: "Treffen", datum: L.addDays(L.keyOf(new Date()), 1), von: "23:30" }); A.ok(tool("termin_anlegen", { titel: "x", datum: "2026-12-28", kalender: "Feiertage" }).isError);
-  const u = JSON.parse(tool("uebersicht", { tage: 60 }).content[0].text); A.equal(u.essen.length, 1); A.equal(u.essen[0].titel, "Eintopf"); A.equal(u.einkaufsliste[0].menge, "4 Stange"); A.equal(u.termine.length, 1); A.ok(!JSON.stringify(u).includes("GEHEIM"));
+  const u = JSON.parse(tool("uebersicht", { tage: 60 }).content[0].text); A.equal(u.essen.length, 1); A.equal(u.essen[0].titel, "Eintopf"); A.equal(u.einkaufsliste[0].menge, "2 Stange"); A.equal(u.termine.length, 1); A.ok(!JSON.stringify(u).includes("GEHEIM"));
   tool("abhaken", { id: u.einkaufsliste[0].id }); A.equal(JSON.parse(tool("uebersicht", {}).content[0].text).einkaufsliste.length, 0);
 });
 test("Geld: Beträge, feste Posten, Budgets, Sparziele", () => {
@@ -659,21 +659,8 @@ test("Import: Herkunft je Eintrag und Datei, die nur die Herkunft nachträgt", (
   const old = r.money.slice(0, 2).map((x, i) => { const y = Object.assign({}, x, { id: "e" + i }); delete y.q; return y; }); A.deepEqual(I.origins(r.money, old, I.mKey), [{ id: "e0", q: "Liste, Zeile 1" }, { id: "e1", q: "Liste, Zeile 2" }]);
   old[0].src = { k: "import", n: "schon da" }; A.deepEqual(I.origins(r.money, old, I.mKey).map(x => x.id), ["e1"]);
 });
-test("Tuya: Zugangsdaten bleiben im Google-Teil, geschaltet werden nur Lampen und Steckdosen", () => {
-  const g = gas(), T = g.tuya, D = (id, name, category, status, online) => ({ id, name, category, online: online !== false, local_key: "GEHEIM-" + id, ip: "203.0.113.7", lat: "51.1", lon: "7.1", status }), on = (code, value) => ({ code, value }); g.props.token = "t"; T.id = "zugang"; T.secret = "geheimnis";
-  const list = () => g.call({ t: "t", a: "tuya", f: "list" }), sw = (id, c, v) => g.call({ t: "t", a: "tuya", f: "put", id, c, v });
-  A.equal(g.call({ t: "x", a: "tuya", f: "list" }).code, "token"); A.deepEqual(list(), { ok: true, set: false, dev: [], other: 0 }); A.equal(sw("dose000001", "switch_1", true).ok, false); A.equal(T.calls.length, 0);
-  Object.assign(g.props, { TUYA_ID: " zugang ", TUYA_SECRET: "geheimnis" });
-  T.list = [D("dose000001", "Fernseher", "cz", [on("switch_1", false), on("child_lock", false), on("countdown_1", 0)]), D("lampe00001", "Stehlampe", "dj", [on("switch_led", true), on("bright_value_v2", 500)]), D("leiste0001", "Leiste", "pc", [on("switch_1", true), on("switch_2", false), on("switch_usb1", false)]), D("lampe00002", "Aus der Dose", "dj", [on("switch_led", false)], false), D("schloss001", "Haustür", "ms", [on("switch_1", false)]), D("tor0000001", "Garage", "ckmkzq", [on("switch_1", false)]), D("kamera0001", "Kamera", "sp", [on("switch", true)])];
-  const r = list(); A.deepEqual(r.dev.map(d => [d.n, d.k, d.on, d.sw.map(s => s.c + "=" + s.v).join()]), [["Aus der Dose", "lampe", false, "switch_led=false"], ["Fernseher", "dose", true, "switch_1=false"], ["Leiste", "dose", true, "switch_1=true,switch_2=false,switch_usb1=false"], ["Stehlampe", "lampe", true, "switch_led=true"]]); A.equal(r.other, 3);
-  A.doesNotMatch(JSON.stringify(r), /GEHEIM|geheimnis|zugang|marke|203\.0|51\.1/); A.ok(T.calls.every(c => c.includes("https://openapi.tuyaeu.com/")));
-  let n = T.calls.length; A.deepEqual(sw("dose000001", "switch_1", true), { ok: true }); A.equal(T.list[0].status[0].value, true); A.equal(T.calls.length, n + 1); // Marke und Geräteliste gemerkt: ein Aufruf je Schalten
-  n = T.calls.length; [["schloss001", "switch_1"], ["tor0000001", "switch_1"], ["dose000001", "child_lock"], ["constructor", "length"], ["fremd00001", "switch_1"]].forEach(x => A.equal(sw(x[0], x[1], true).code, "tuya")); [["dose000001", "switch_1", "true"], ["../x", "switch_1", true]].forEach(x => A.equal(sw(...x).code, "format")); A.ok(T.calls.slice(n).every(c => c.startsWith("get "))); A.equal(T.list[4].status[0].value, false);
-  A.match(sw("lampe00002", "switch_led", true).msg, /nicht erreichbar/); T.tok = "andere"; A.equal(sw("dose000001", "switch_1", false).ok, true); // abgelaufene Marke wird erneuert
-  T.list = Array.from({ length: 120 }, (_, i) => D("viele" + String(i).padStart(5, "0"), "L" + i, "dj", [on("switch_led", false)])); A.equal(list().dev.length, 120);
-  T.fail = { success: false, code: 28841002, msg: "No permissions. Your subscription to cloud development plan has expired." }; A.match(list().msg, /abgelaufen/); T.fail = { success: false, code: 28841004, msg: "No permissions. Your quota of Trial Edition is used up." }; A.match(list().msg, /Kontingent/); T.fail = null;
-  T.down = true; A.match(list().msg, /nicht erreichbar/); T.down = false; g.props.TUYA_SECRET = "falsch"; g.cache = 0; g.ctx.tuyaPruefen(); A.match(g.log.slice(-1)[0], /Zugangsdaten/); g.props.TUYA_SECRET = "geheimnis"; g.ctx.tuyaPruefen(); A.match(g.log.slice(-1)[0], /verbunden/); g.props.TUYA_REGION = "mars"; A.match(list().msg, /TUYA_REGION/);
-  A.doesNotMatch(JSON.stringify(g.call({ jsonrpc: "2.0", id: 1, method: "tools/list" }, { claude: g.props.claude = "c" })), /tuya|steckdose/i);
+test("Google-Teil: keine Anfragen an fremde Server, sonst verlangt Google eine weitere Erlaubnis", () => {
+  const c = require("fs").readFileSync(__dirname + "/../server/Code.gs", "utf8"); A.doesNotMatch(c, /UrlFetchApp|GmailApp|DriveApp|tuya/i); A.equal(JSON.parse(JSON.stringify(gas().call({ t: "x", a: "tuya", f: "list" }))).ok, false);
 });
 test("Schaltzentrale: Schalter in der App", () => {
   const M = require("../smart.js"), dev = [{ i: "a1", n: "Leiste", r: "", l: false, e: true, k: [{ d: 1, a: "schalter", v: true }, { d: 7, a: "schalter", n: "USB 1", v: false }] }, { i: "b2", n: "Lampe", r: "Flur", l: true, e: false, k: [{ d: 20, a: "schalter", v: false }, { d: 22, a: "helligkeit", v: 40 }] }, { i: "c3", n: "Nur Regler", r: "", l: true, e: true, k: [{ d: 22, a: "helligkeit", v: 40 }] }];
@@ -730,18 +717,25 @@ test("Zeitachse: Export von Android, iPhone und Takeout", () => {
 });
 const zt = h => +new Date("2026-12-30T" + h), zp = (h, y, x, acc) => [zt(h), y, x, acc || 30], zh = h => { const d = new Date(h); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 test("Zeitachse: eigene Messpunkte werden Aufenthalte und Wege", () => {
-  const P = [zp("06:00", 52.5, 13.4), zp("06:15", 52.5002, 13.4001, 80), zp("06:30", 52.51, 13.41, 180), zp("06:45", 52.5001, 13.4), zp("07:30", 52.5, 13.4001), zp("07:35", 52.51, 13.41), zp("07:40", 52.52, 13.43), zp("07:45", 52.53, 13.45), zp("08:00", 52.5301, 13.4501), zp("12:00", 52.53, 13.45), zp("12:05", 52.525, 13.44), zp("12:10", 52.52, 13.43)];
+  const P = [zp("06:00", 52.5, 13.4), zp("06:15", 52.5002, 13.4001, 80), zp("06:30", 52.51, 13.41, 180), zp("06:45", 52.5001, 13.4), zp("07:30", 52.5, 13.4001), zp("07:35", 52.51, 13.41), zp("07:40", 52.52, 13.43), zp("07:45", 52.53, 13.45), zp("08:00", 52.5301, 13.4501), zp("10:00", 52.53, 13.45), zp("12:00", 52.53, 13.45), zp("12:05", 52.525, 13.44), zp("12:10", 52.52, 13.43)];
   const old = [{ a: zt("06:00") - 9e7, b: zt("06:00") - 8e7, y: 52.5004, x: 13.4, p: "HAUS", t: "h" }], T = ZA.track(P, old, {}, {}, []), N = T.list.slice(1);
   A.deepEqual(N.map(x => [x.m || "v", zh(x.a), zh(x.b)]), [["v", "06:00", "07:30"], ["weg", "07:30", "07:45"], ["v", "07:45", "12:00"], ["weg", "12:00", "12:10"]]); // der ungenaue Ausreißer um 06:30 beendet nichts
   A.equal(ZA.name(N[0], {}, []), "Zuhause"); A.match(N[2].p, /^@/); A.ok(N[1].km > 4000 && N[1].km < 5500); A.equal(T.drop, zt("07:45")); A.equal(T.ch, true); A.equal(ZA.track(P, T.list, {}, {}, []).ch, false);
   // später weiter, nur mit den noch nicht verworfenen Punkten: der Ort behält Kennung und Namen, Früheres bleibt
   const Q = P.filter(p => p[0] >= T.drop).concat([zp("12:20", 52.5, 13.4), zp("13:00", 52.5, 13.4), zp("15:00", 52.53, 13.45), zp("15:30", 52.53, 13.4502)]), U = ZA.track(Q, T.list, { [N[2].p]: "Büro" }, {}, []);
-  A.deepEqual(U.list.filter(x => !x.m).map(x => ZA.name(x, { [N[2].p]: "Büro" }, [])), ["Zuhause", "Zuhause", "Büro", "Zuhause", "Büro"]); A.equal(U.list.length, 8);
+  A.deepEqual(U.list.filter(x => !x.m).map(x => ZA.name(x, { [N[2].p]: "Büro" }, [])), ["Zuhause", "Zuhause", "Büro", "Zuhause", "Büro"]); A.equal(U.list.length, 7); // zwischen 13 und 15 Uhr fehlt jede Messung, das ist kein Weg
   A.equal(ZA.track(P, [], {}, { [zt("07:45") + "v"]: 1 }, []).list.some(x => x.a === zt("07:45") && !x.m), false); A.equal(ZA.track([], old, {}, {}, []).list, old);
   A.deepEqual(ZA.points("5,52.5,13.4,30\nkaputt\n3,52.5,13.4,20\n5,52.6,13.4,9\n7,52.5,13.4,900\n"), [[3, 52.5, 13.4, 20], [5, 52.5, 13.4, 30]]);
 });
 test("Zeitachse: Lücken überbrücken, aber nicht über einen halben Tag", () => {
   const S = ZA.stays([zp("00:00", 52.5, 13.4), zp("07:00", 52.5, 13.4)]); A.equal(S.length, 1); A.equal(ZA.stays([zp("00:00", 52.5, 13.4), zp("13:00", 52.5, 13.4)]).length, 0); A.equal(ZA.stays([zp("08:00", 52.5, 13.4), zp("08:05", 52.51, 13.4), zp("08:10", 52.52, 13.4)]).length, 0);
+  A.equal(ZA.stays([zp("10:00", 52.5, 13.4), zp("10:10", 52.5, 13.4), zp("17:00", 52.5, 13.4), zp("17:10", 52.5, 13.4)]).length, 2); // am Tag nicht so tun, als wärst du sieben Stunden dort gewesen
+});
+test("Zeitachse: ein Tag zeigt jede Messung und jede Lücke", () => {
+  const P = [zp("08:00", 52.5, 13.4), zp("08:20", 52.5, 13.4), zp("10:30", 52.52, 13.42), zp("12:00", 52.54, 13.45), zp("12:02", 52.54, 13.45), zp("17:00", 52.5, 13.4), zp("17:30", 52.5, 13.4), zp("17:36", 52.505, 13.4), zp("17:41", 52.505, 13.4), zp("17:46", 52.5, 13.4), zp("18:30", 52.5, 13.4)], T = ZA.track(P, [], {}, {}, []), D = ZA.day(zt("08:00"));
+  A.deepEqual(T.list.map(x => [x.m || (ZA.seen(x) ? "kurz" : "v"), zh(x.a)]), [["v", "08:00"], ["kurz", "10:30"], ["kurz", "12:00"], ["v", "17:00"], ["weg", "17:30"], ["v", "17:36"], ["weg", "17:41"], ["v", "17:46"]]);
+  A.equal(T.list[0].p, T.list[3].p); A.equal(ZA.track(P, T.list, {}, {}, []).ch, false); A.equal(ZA.spots(T.list, {}).length, 2); A.deepEqual(ZA.put({ list: [], names: {}, gone: {}, rec: null }, Object.assign({}, ...Object.values(ZA.flat({ list: T.list, names: {}, gone: {}, rec: null })))).list, T.list);
+  A.deepEqual(ZA.holes(T.list, D, zt("08:00"), zt("18:30")).map(h => [zh(h.from), zh(h.to)]), [["08:20", "10:30"], ["10:31", "12:00"], ["12:02", "17:00"]]); A.equal(ZA.holes([], D, 0, zt("18:30")).length, 1);
 });
 test("Zeitachse: Google-Datei und eigene Aufzeichnung ohne Doppeltes", () => {
   const own = [{ a: zt("08:00"), b: zt("12:00"), y: 52.5, x: 13.4, p: "@1", o: 1 }, { a: zt("12:00"), b: zt("12:30"), m: "weg", km: 3000, o: 1 }, { a: zt("12:30"), b: zt("18:00"), y: 52.6, x: 13.4, p: "@2", o: 1 }], G = [{ a: zt("08:02"), b: zt("12:10"), y: 52.5, x: 13.4, p: "g" }];
@@ -891,4 +885,73 @@ test("Fernschalten: In der Android-App verschickt der Java-Teil das Päckchen, i
     antwort = { status: 200, body: "{}" }; A.equal((await frage()).code, "stumm");
     A.ok(out.every(([f, t]) => /^sz[0-9a-f]{40}$/.test(f) && /^[A-Za-z0-9+/]+={0,2}$/.test(t)));
   } finally { delete globalThis.document; delete globalThis.FamNative; globalThis.fetch = alt; }
+});
+test("Stilregeln: eine Kennung aus einer Maske trifft nicht versehentlich eine andere", () => {
+  const fs = require("fs"), dir = require("path").join(__dirname, ".."), css = fs.readFileSync(dir + "/style.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), js = fs.readdirSync(dir).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(dir + "/" + f, "utf8"));
+  const bare = new Set(); css.split("}").forEach(r => { const [sel, body] = r.split("{"); if (body && /position:\s*(absolute|fixed)/.test(body)) sel.split(",").forEach(x => { const m = x.trim().match(/^#([\w-]+)/); if (m) bare.add(m[1]); }); });
+  bare.forEach(id => A.ok(js.reduce((n, t) => n + t.split('id="' + id + '"').length - 1, 0) < 2, "#" + id + " gibt es mehrfach"));
+});
+
+// ------------------------------------------------------------------ Essensplan mit einer Datei
+const { planGuide } = require("../plan.js");
+/** Kleiner Speicher wie in der App: Änderungen anwenden, dann mit dem neuen Stand weiterrechnen */
+function kitchen(stock = [], today = "2027-01-09") {
+  let n = 0; const S = {}, uid = () => "u" + ++n, all = t => Object.keys(S).filter(k => S[k].type === t).map(k => Object.assign({ id: k }, S[k].data));
+  const put = o => { if (o.del) delete S[o.id]; else S[o.id] = JSON.parse(JSON.stringify({ type: o.type, data: o.data })); }; stock.forEach(d => put({ id: uid(), type: "stock", data: d }));
+  const ctx = () => ({ today, now: Date.parse(today + "T12:00"), meals: all("meal"), recipes: all("recipe"), shop: all("shop"), stock: all("stock"), persons: 2 }), run = ops => ops.forEach(put);
+  const K = { S, all, put, ctx, uid, run, plan: (p, C) => { const r = L.planImport(ctx(), L.parsePlan(typeof p === "string" ? p : JSON.stringify(p)), Object.assign({ rep: {}, rec: {}, home: {} }, C), uid); run(r.ops); return r; },
+    change: ch => { const r = L.changeMeals(ctx(), ch, uid); run(r.ops); return r; }, list: () => all("shop").filter(x => !x.done).map(x => (L.fmtQ(x.q, x.u) + " " + x.n).trim()).sort(), meals: () => [...new Set(all("meal").map(m => m.date))].sort().flatMap(d => L.orderDay(all("meal").filter(m => m.date === d))),
+    meal: t => all("meal").find(m => m.title === t && !m.cook), data: m => { const o = Object.assign({}, m); delete o.id; return o; } };
+  return K;
+}
+const Z = (name, menge, einheit, x) => Object.assign({ name, menge, einheit }, x), MZ = (datum, mahlzeit, titel, zutaten, x) => Object.assign({ datum, mahlzeit, titel, zutaten }, x), PL = (mahlzeiten, x) => Object.assign({ format: "familie-essensplan", version: 2, id: "t", mahlzeiten }, x);
+test("Plan: Obst und Süßes getrennt, freie Namen, mehrere Einträge im Feld, Reihenfolge der Datei", () => {
+  const K = kitchen(); K.plan(PL([MZ("2027-01-11", "Obst", "Orange", [], { kcal: 85 }), MZ("2027-01-11", "Süßes", "Schokolade", [], { kcal: 55 }), MZ("2027-01-11", "Süßes", "Bananenbrot", [], { kcal: 210 }), MZ("2027-01-11", "Nach dem Sport", "Shake", []), MZ("2027-01-11", "Frühstück", "Brei", [])]));
+  A.deepEqual(K.meals().map(m => [L.field(m), m.title, m.kcal || 0]), [["Obst", "Orange", 85], ["Süßes", "Schokolade", 55], ["Süßes", "Bananenbrot", 210], ["Nach dem Sport", "Shake", 0], ["Frühstück", "Brei", 0]]);
+  K.all("meal").forEach(m => A.ok(["Frühstück", "Mittag", "Snack", "Abend"].includes(m.slot), "ältere Versionen kennen nur diese vier: " + m.slot));
+  const o = K.meals()[0]; A.equal(L.field(Object.assign({}, o, { slot: "Abend" })), "Abend", "ein altes Gerät ändert slot, dann gilt dessen Wert");
+});
+test("Plan: erneutes Einlesen ersetzt die frühere Fassung, von Hand Eingetragenes bleibt", () => {
+  const K = kitchen(); K.put({ id: "hand", type: "meal", data: { date: "2027-01-11", slot: "Abend", title: "Pizza bei Oma", ing: [], steps: [] } });
+  const P = PL([MZ("2027-01-11", "Abend", "Suppe", [Z("Lauch", 2, "Stange")]), MZ("2027-01-12", "Abend", "Auflauf", [Z("Kartoffeln", 1, "kg")])]); const r = K.plan(P); A.equal(r.clash.length, 1); A.equal(r.clash[0].on, false);
+  A.equal(K.all("meal").length, 3); K.plan(P); A.equal(K.all("meal").length, 3); A.deepEqual(K.list(), ["1 kg Kartoffeln", "2 Stange Lauch"]);
+  P.mahlzeiten[1] = MZ("2027-01-12", "Abend", "Curry", [Z("Kichererbsen", 1, "Dose")]); const u = K.plan(P); A.ok(u.updated); A.deepEqual(K.meals().map(m => m.title).sort(), ["Curry", "Pizza bei Oma", "Suppe"]); A.deepEqual(K.list(), ["1 Dose Kichererbsen", "2 Stange Lauch"]);
+  K.plan(P, { rep: { hand: true } }); A.ok(!K.S.hand, "nur mit Haken");
+});
+test("Plan: Speisekammer mit anderen Einheiten, ca., unklar und abgelaufen", () => {
+  const K = kitchen([{ n: "Kartoffeln", q: 400, u: "g" }, { n: "Orangen", q: 5, u: "Stück" }, { n: "Milch", q: 2, u: "l", exp: "2027-01-01" }, { n: "Reis", q: 1, u: "kg" }, { n: "Kichererbsen", q: 1, u: "Dose" }]);
+  const r = K.plan(PL([MZ("2027-01-11", "Mittag", "A", [Z("Kartoffeln", 1, "kg"), Z("Orangen", 0.91, "kg"), Z("Milch", 500, "ml"), Z("Basmatireis", 200, "g")]), MZ("2027-01-12", "Mittag", "B", [Z("Kichererbsen", 1, "Dose", { hinweis: "abgetropft" })]), MZ("2027-01-13", "Mittag", "C", [Z("Kichererbsen", 1, "Dose")])]));
+  const q = n => r.list.find(z => L.fold(z.n).includes(n)); A.equal(L.fmtQ(q("kartoffel").q, q("kartoffel").u), "0,6 kg"); A.ok(!q("orange"), "0,91 kg sind etwa fünf Stück"); A.ok(q("milch"), "Abgelaufenes zählt nicht"); A.equal(q("kichererbsen").q, 1, "die eine Dose wird nicht zweimal verrechnet");
+});
+test("Plan: glutenfrei wird strikt verglichen", () => {
+  const P = h => PL([MZ("2027-01-11", "Frühstück", "Brei", [Z("Haferflocken", 300, "g", h ? { hinweis: "glutenfrei" } : {})])]);
+  let K = kitchen([{ n: "Haferflocken", q: 500, u: "g" }]); K.plan(P(true)); A.equal(K.list().length, 1); A.equal(K.all("shop")[0].note, "glutenfrei");
+  K = kitchen([{ n: "Haferflocken glutenfrei", q: 500, u: "g" }]); K.plan(P(true)); A.deepEqual(K.list(), []);
+});
+test("Plan: nichts doppelt einkaufen, Ändern und Löschen passt die offene Menge an", () => {
+  const K = kitchen(); K.put({ id: "s", type: "shop", data: { n: "Zwiebeln", q: 3, u: "Stück", d: "Obst & Gemüse" } }); K.plan(PL([MZ("2027-01-11", "Abend", "Suppe", [Z("Zwiebeln", 2, "Stück"), Z("Lauch", 2, "Stange")])]));
+  const ids = [K.meal("Suppe").id]; A.deepEqual(L.missing(K.ctx(), ids).filter(z => z.on), [], "steht schon auf der Liste"); const lauch = K.all("shop").find(x => x.n === "Lauch");
+  K.put({ id: lauch.id, type: "shop", data: Object.assign(K.data(lauch), { done: 1, doneAt: Date.parse("2027-01-09") }) }); A.deepEqual(L.missing(K.ctx(), ids).filter(z => z.on), [], "gekauft zählt auch");
+  const m = K.meal("Suppe"); K.change({ [m.id]: Object.assign(K.data(m), { ing: m.ing.map(z => /Zwiebel/.test(z.n) ? Object.assign({}, z, { q: 4 }) : z) }) }); A.deepEqual(K.list(), ["7 Stück Zwiebeln"]);
+  K.change({ [m.id]: null }); A.deepEqual(K.list(), ["3 Stück Zwiebeln"], "von Hand Eingetragenes bleibt"); A.ok(K.S[lauch.id], "Abgehaktes bleibt");
+});
+test("Plan: einmal kochen, mehrmals essen", () => {
+  const soup = { titel: "Linsensuppe", portionen: 4, zutaten: [Z("Rote Linsen", 300, "g")], schritte: [{ text: "Kochen" }] }, E = d => ({ datum: d, mahlzeit: "Mittag", rezept: "Linsensuppe", portionen: 2 }), K = kitchen();
+  K.plan(PL([E("2027-01-11"), E("2027-01-12")], { rezepte: [soup], kochen: [{ datum: "2027-01-10", rezept: "Linsensuppe", portionen: 4 }] })); const pot = K.all("meal").find(m => m.cook);
+  A.deepEqual(K.list(), ["300 g Rote Linsen"]); A.equal(pot.date, "2027-01-10"); A.equal(K.all("recipe").length, 1); K.all("meal").filter(m => !m.cook).forEach(m => { A.equal(m.from, pot.id); A.equal(m.rid, K.all("recipe")[0].id); });
+  const k2 = kitchen(); k2.plan(PL([E("2027-01-11")], { rezepte: [soup] })); A.deepEqual(k2.list(), ["150 g Rote Linsen"], "ohne Kochtag nach Portionen");
+  const two = K.plan(PL([E("2027-01-18")], { id: "zwei", rezepte: [soup] })); A.equal(two.recipes[0].st, "gleich"); A.equal(K.all("recipe").length, 1);
+});
+test("Plan: Variante umschalten ändert Kalorien und Liste", () => {
+  const K = kitchen(); K.plan(PL([MZ("2027-01-11", "Frühstück", "Brei", [Z("Haferflocken", 100, "g")], { kcal: 400, variante: "Brei", alternativen: [{ name: "Stullen", titel: "Stullen", kcal: 480, zutaten: [Z("Brot", 4, "Scheibe")] }] })]));
+  const m = K.meal("Brei"); A.match(K.list()[0], /Haferflocken/); K.change({ [m.id]: L.pickVar(K.data(m), 1) }); const s = K.meal("Stullen"); A.equal(s.kcal, 480); A.equal(s.id, m.id); A.equal(K.list().length, 1); A.match(K.list()[0], /Brot/);
+  K.change({ [m.id]: L.pickVar(K.data(s), 0) }); A.equal(K.meal("Brei").kcal, 400); A.match(K.list()[0], /Haferflocken/);
+  const H = kitchen(), P = JSON.parse(planGuide().match(/```json\n([\s\S]*?)```/)[1]), k = L.planImport(H.ctx(), L.parsePlan(JSON.stringify(P)), { rep: {}, rec: {}, home: {} }, H.uid).ask[0].k; H.plan(P, { home: { [k]: true } }); const zimt = () => H.list().some(x => /Zimt/.test(x)); A.ok(zimt());
+  const b = H.meal("Porridge"); H.change({ [b.id]: L.pickVar(H.data(b), 1) }); A.ok(!zimt()); H.change({ [b.id]: L.pickVar(H.data(H.meal("Stullen mit Käse")), 0) }); A.ok(zimt(), "als fehlend angetippt bleibt fehlend");
+});
+test("Plan: altes Format geht weiter, Formatbeschreibung ist gültig", () => {
+  const K = kitchen([], "2026-12-20"); K.plan('Hier:\n```json\n{"mahlzeiten":[{"datum":"2026-12-28","mahlzeit":"Abend","titel":"Suppe","kcal":450,"zutaten":[{"name":"Lauch","menge":2,"einheit":"Stange","abteilung":"Obst & Gemüse"}],"zubereitung":["Schneiden"]}],"einkauf":[{"name":"Lauch","menge":2,"einheit":"Stange","abteilung":"Obst & Gemüse"}]}\n```');
+  A.equal(K.meal("Suppe").steps[0], "Schneiden"); A.deepEqual(K.list(), ["2 Stange Lauch"]);
+  const p = L.parsePlan(planGuide()); A.deepEqual(p.bad, []); A.equal(p.meals.length, 5); A.equal(p.recipes.length, 2); A.equal(p.cooks.length, 1); A.equal(p.newer, false); const G = kitchen(), r = G.plan(planGuide()); A.deepEqual(r.warn, []); A.equal(r.list.length, 5); A.deepEqual(r.ask.map(z => z.n), ["Zimt"]);
+  A.equal(require("fs").readFileSync(require("path").join(__dirname, "../FORMAT-ESSENSPLAN.md"), "utf8"), planGuide());
 });
