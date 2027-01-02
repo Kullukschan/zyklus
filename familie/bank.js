@@ -37,7 +37,7 @@ if (typeof module === "object" && module.exports) module.exports = BANK;
 
 if (typeof document !== "undefined") {
 window.BANKUI = (() => {
-  const can = () => DEMO || !!(NATIVE && NATIVE.bankState); let fake = null, more = 20;
+  const can = () => DEMO || !!(NATIVE && NATIVE.bankState); let fake = null, more = 20; const DR = {};
   const demo = () => { const t = today(), at = (d, h) => new Date(L.addDays(t, d) + "T" + h).getTime(); return { add: true, ok: true, app: true, run: true, last: at(0, "09:12"), skip: 0, list: [{ i: "x1", at: at(-1, "17:42"), x: "Kartenzahlung\n87,45 € bei Rewe" }, { i: "x2", at: at(0, "08:05"), x: "Kartenzahlung\n6,80 € bei Bäckerei Sonnenschein" }, { i: "x3", at: at(0, "09:12"), x: "Kartenzahlung\n14,99 € bei Kletterhalle Nord" }] }; };
   const state = () => { if (DEMO) return fake = fake || demo(); try { return JSON.parse(NATIVE.bankState()) || {}; } catch (e) { return {}; } };
   const drop = i => { if (DEMO) state().list = state().list.filter(x => x.i !== i); else NATIVE.bankDrop(i); };
@@ -48,24 +48,44 @@ window.BANKUI = (() => {
   const src = x => Object.assign(SRC("bank"), { m: x.i }), num = d => d.split("-").reverse().join("."), clock = ms => { const d = new Date(+ms); return num(L.keyOf(d)) + ", " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " Uhr"; };
   const base = (x, r, M) => { const tx = r.in ? "" : L.taxGuess(r.t, M); return Object.assign({ d: r.d, c: r.back ? -r.c : r.c, t: r.t, in: r.in, cat: r.in ? "Einnahme" : L.catHit(r.t, M), who: defWho(), src: src(x) }, tx ? { tx, txp: 100 } : {}); };
 
+  /** Was auf einer Karte schon gewählt ist. Bleibt beim Neuzeichnen stehen, bis die Buchung eingetragen oder verworfen ist. */
+  const draft = (x, b) => { const d = DR[x.i] = DR[x.i] || { to: null, tags: [], own: "", more: false, form: false }; if (!d.cs) d.cat = b.cat || ""; if (!d.ts) d.tax = !!b.tx; if (!d.to || !POTS.choices(b.in).some(c => c[0] === d.to)) d.to = POTS.keyOf(b); return d; };
+  const filled = (x, b) => { const d = draft(x, b), M = all("money"); POTS.apply(b, d.to); if (b.in) return b; if (d.cat !== (b.cat || "")) b.cs = 1; b.cat = d.cat; const t = known(d.own, M), T = d.tags.concat(t && t !== "Steuer" ? t : []).filter(k => k !== b.cat), tax = d.tax || t === "Steuer"; b = Object.assign(b, T.length ? { tags: [...new Set(T)] } : {}); if (tax) { if (!b.tx) Object.assign(b, { tx: L.taxGuess(b.t, M) || "Sonstiges", txp: 100 }); } else if (b.tx) { b.tx = ""; delete b.txp; } return b; };
+  /** Selbst getippter Tag; gibt es ihn schon, gilt die vorhandene Schreibweise */
+  const known = (s, M) => { const t = MLIST.clean(s); return !t ? "" : ["Steuer"].concat(L.CATS, MLIST.own(M)).find(k => L.fold(k) === L.fold(t)) || t; };
+  const chip = (k, v, on, t) => `<button type="button" class="chip" data-${k}="${esc(v)}" aria-pressed="${on}">${t}</button>`;
+  /** Kategorie, Monatsbetrag und Tags gleich auf der Karte. Beim selben Händler schon benutzte Tags stehen vorn. */
+  function fields(x, r, b, M) {
+    const d = draft(x, b), to = `<div class="f"><span>${r.in ? "Für wen" : "Zählt zu"}</span><div class="chips wrap">${POTS.choices(r.in).map(c => chip("to", c[0], d.to === c[0], esc(c[1]))).join("")}</div></div>`; if (r.in) return to;
+    const K = L.shopKey(r.t || ""), near = K ? M.filter(m => L.shopKey(m.t || "") === K).flatMap(m => m.tags || []) : [], A = [...new Set(d.tags.concat(near, MLIST.own(M)))].filter(t => t !== d.cat), main = A.slice(0, Math.max(8, d.tags.length)), rest = [...new Set(A.slice(main.length).concat(L.CATS))].filter(t => t !== d.cat && !main.includes(t)), tg = t => chip("tg", t, d.tags.includes(t), katDot(t) + esc(t));
+    return `<label class="f">Wofür<select data-c>${opts([["", "Bitte wählen"]].concat(catList(d.cat)), d.cat)}</select></label>${to}<div class="f"><span>Tags, so viele du magst</span><div class="chips wrap">${chip("tax", "1", d.tax, "Steuer")}${main.map(tg).join("")}</div></div><div class="add"><input type="text" data-own maxlength="30" value="${esc(d.own)}" placeholder="Eigener Tag" aria-label="Eigener Tag" autocomplete="off" enterkeyhint="done"><button type="button" class="btn" data-plus>Dazu</button></div><details data-more${d.more ? " open" : ""}><summary>Weitere Tags</summary><div class="chips wrap">${rest.map(tg).join("")}</div></details>`;
+  }
+  /** Nur diese Karte neu zeichnen, damit nichts springt */
+  function wire(box, x, r, M) {
+    const b = base(x, r, M), d = draft(x, b), F = box.querySelector("[data-fx]"); if (!F) return; const re = () => { F.innerHTML = fields(x, r, b, M); wire(box, x, r, M); }, add = () => { const t = known(d.own, M); if (!t) return; d.own = ""; if (t === "Steuer") { d.tax = true; d.ts = 1; } else if (!d.tags.includes(t)) d.tags.push(t); re(); F.querySelector("[data-own]").focus(); };
+    F.onclick = e => { const c = e.target.closest("button"); if (!c) return; const z = c.dataset; if (z.to) d.to = z.to; else if (z.tax) { d.tax = !d.tax; d.ts = 1; } else if (z.tg) d.tags = d.tags.includes(z.tg) ? d.tags.filter(t => t !== z.tg) : d.tags.concat(z.tg); else if ("plus" in z) return add(); else return; re(); };
+    const s = F.querySelector("[data-c]"), o = F.querySelector("[data-own]"), m = F.querySelector("[data-more]"); if (s) s.onchange = () => { d.cat = s.value; d.cs = 1; re(); }; if (o) { o.oninput = () => { d.own = o.value; }; o.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } }; } if (m) m.ontoggle = () => { d.more = m.open; };
+    const w = box.querySelector("[data-form]"); if (w) w.ontoggle = () => { d.form = w.open; };
+  }
+
   function card(x, M, D) {
     const r = BANK.read(x), raw = `<details><summary>Wortlaut der Meldung</summary><p class="bkx">${esc(x.x)}</p><p class="mute">Kontostand und Kontonummern speichert die App nicht.</p><div class="row"><button type="button" class="btn small" data-a="copy">Wortlaut kopieren</button></div></details>`, del1 = '<button type="button" class="btn small" data-a="drop">Verwerfen</button>';
     if (!r) return `<section class="md bk" data-i="${esc(x.i)}"><h3><span>Betrag nicht eindeutig</span></h3><p class="mute">${esc(clock(x.at))}</p><p class="bkx">${esc(x.x)}</p><div class="row">${del1}<button type="button" class="btn small main" data-a="edit">Von Hand eintragen</button></div>${raw}</section>`;
-    const b = base(x, r, M), h = BANK.hit(M, r), u = h ? null : BANK.due(D, r), ask = !r.in && !b.cat && !u;
-    return `<section class="md bk" data-i="${esc(x.i)}"><h3><span>${esc(r.t || (r.in ? "Einnahme" : "Händler nicht erkannt"))}</span><span class="${r.in ? "amt in" : ""}">${r.in ? "+" : ""}${E(b.c)}</span></h3><p class="mute">${esc([num(r.d), r.in ? "Einnahme" : r.back ? "Erstattung" : u ? "" : b.cat, wname(b.who), b.tx && !u ? "Steuer: " + b.tx : ""].filter(Boolean).join(" · "))}</p>
+    const b = base(x, r, M), h = BANK.hit(M, r), u = h ? null : BANK.due(D, r), fx = `<div data-fx>${fields(x, r, b, M)}</div>`;
+    return `<section class="md bk" data-i="${esc(x.i)}"><h3><span>${esc(r.t || (r.in ? "Einnahme" : "Händler nicht erkannt"))}</span><span class="${r.in ? "amt in" : ""}">${r.in ? "+" : ""}${E(b.c)}</span></h3><p class="mute">${esc([num(r.d), r.in ? "Einnahme" : r.back ? "Erstattung" : ""].filter(Boolean).join(" · "))}</p>
       ${h ? `<p class="hitn">Steht vielleicht schon in der Liste: ${esc(h.t || h.cat)}, ${num(h.d)}, ${E(h.c)}</p>` : u ? `<p class="hitn">Passt zum festen Posten „${esc(u.b.t)}“, fällig am ${num(u.d)}.</p>` : ""}
-      ${ask ? `<label class="f">Wofür<select data-c>${opts([["", "Bitte wählen"]].concat(catList()), "")}</select></label>` : ""}
+      ${h || u ? `<details data-form${draft(x, b).form ? " open" : ""}><summary>${h ? "Angaben, falls es eine weitere ist" : "Angaben, falls es etwas anderes ist"}</summary>${fx}</details>` : fx}
       <div class="row">${h ? "" : del1}<button type="button" class="btn small" data-a="edit">Ändern</button>${h ? '<button type="button" class="btn small" data-a="take">Ist eine weitere</button><button type="button" class="btn small main" data-a="same">Ja, das ist sie</button>' : u ? `<button type="button" class="btn small" data-a="take">Etwas anderes</button><button type="button" class="btn small main" data-a="due">Als bezahlt bestätigen</button>` : '<button type="button" class="btn small main" data-a="take">Übernehmen</button>'}</div>${raw}</section>`;
   }
   async function act(v, x, a, M) {
-    if (!x) return; const r = BANK.read(x), y = scrollY, done = t => { drop(x.i); render(); scrollTo(0, y); if (t) toast(t, 3500); };
+    if (!x) return; const r = BANK.read(x), y = scrollY, done = t => { drop(x.i); delete DR[x.i]; render(); scrollTo(0, y); if (t) toast(t, 3500); };
     if (a === "drop") return done("Verworfen"); if (a === "same") return done("Gut, es entsteht kein zweiter Eintrag");
     if (a === "copy") { try { await navigator.clipboard.writeText(x.x); toast("Kopiert"); } catch (e) { toast("Kopieren ging nicht. Halte den Finger auf den Text, um ihn zu markieren.", 4500); } return; }
     if (!r) return spendSheet(null, { c: null, t: "", d: L.keyOf(new Date(+x.at)), src: src(x) }); const b = base(x, r, M);
     if (a === "due") { const u = BANK.due(L.dues(context()), r); if (!u) return render(); const old = Object.assign({}, get(u.b.id)); delete old.id; putMany([{ id: u.b.id, type: "bill", data: old }, MLIST.pay(u.b, u.d, r.d, r.c, src(x))]); return done(u.b.t + ": " + E(r.c) + " eingetragen"); }
-    const s = [...v.querySelectorAll("[data-i]")].find(e => e.dataset.i === x.i).querySelector("[data-c]"), pick1 = s && s.value; if (pick1) b.cat = pick1; if (a === "edit") return spendSheet(null, b);
-    if (!r.in && !b.cat) { if (!s) return spendSheet(null, b); s.focus(); return toast("Wofür war das? Beim nächsten Mal weiß es die App.", 4000); } if (!b.t) return spendSheet(null, b);
-    put("money", Object.assign(b, pick1 ? { cs: 1 } : {}), uid()); done(E(b.c) + (r.in ? " als Einnahme" : " unter „" + b.cat + "“") + " eingetragen");
+    filled(x, b); if (a === "edit") return spendSheet(null, b); const box = [...v.querySelectorAll("[data-i]")].find(e => e.dataset.i === x.i), s = box.querySelector("[data-c]"), w = box.querySelector("[data-form]");
+    if (!r.in && !b.cat) { if (w) w.open = true; s.focus(); return toast("Wofür war das? Beim nächsten Mal weiß es die App.", 4000); } if (!b.t) return spendSheet(null, b);
+    put("money", b, uid()); const left = r.in ? "" : POTS.after(b); done(E(b.c) + (r.in ? " als Einnahme" : " unter „" + b.cat + "“") + " eingetragen" + (left ? ". " + left : ""));
   }
   /** Mitlesen darf nur ein eigener Zusatz: Stünde der Benachrichtigungszugriff in dieser App, sperrte Play Protect jede Installation */
   function setup(Z) {
@@ -77,8 +97,8 @@ window.BANKUI = (() => {
   const PAGE = { t: "Buchungen von der ING", off: () => !can(), s: () => { const Z = state(), n = open1(Z).length; return n ? n === 1 ? "Ein Vorschlag wartet" : n + " Vorschläge warten" : Z.ok ? "Eingeschaltet, nichts Neues" : "Aus den Meldungen der ING-App übernehmen"; }, r: v => {
     if (!can()) { v.innerHTML = "<p>Das geht nur in der Android-App auf dem Handy, auf dem die ING-App ihre Meldungen zeigt.</p>"; return; }
     const Z = state(), X = open1(Z), M = all("money").filter(x => L.real(x, today())), D = X.length ? L.dues(context()) : [];
-    v.innerHTML = `${X.length ? `<p>Übernimm nur, was stimmt. Vorher zählt nichts davon.</p>${X.slice(0, more).map(x => card(x, M, D)).join("")}${X.length > more ? `<div class="row"><button class="btn" id="bkm">Weitere zeigen</button></div>` : ""}` : Z.ok ? '<section class="hint"><h3>Nichts Neues</h3><p>Sobald die ING-App eine Zahlung meldet, steht sie hier zum Übernehmen.</p></section>' : "<p>Meldet die ING-App eine Zahlung, schlägt die Familien-App sie dir als Ausgabe vor. Du übernimmst sie mit einem Tipp.</p>"}${setup(Z)}`;
-    v.querySelectorAll("[data-a]").forEach(b => { b.onclick = () => { const i = b.closest("[data-i]").dataset.i, x = X.find(z => z.i === i); act(v, x, b.dataset.a, M); }; }); if ($("bkm")) $("bkm").onclick = () => { more += 20; const y = scrollY; render(); scrollTo(0, y); };
+    v.innerHTML = `${X.length ? `<p>Wähle Kategorie, Monatsbetrag und Tags gleich hier. Erst mit „Übernehmen“ zählt die Buchung.</p>${X.slice(0, more).map(x => card(x, M, D)).join("")}${X.length > more ? `<div class="row"><button class="btn" id="bkm">Weitere zeigen</button></div>` : ""}` : Z.ok ? '<section class="hint"><h3>Nichts Neues</h3><p>Sobald die ING-App eine Zahlung meldet, steht sie hier zum Übernehmen.</p></section>' : "<p>Meldet die ING-App eine Zahlung, schlägt die Familien-App sie dir als Ausgabe vor. Du übernimmst sie mit einem Tipp.</p>"}${setup(Z)}`;
+    v.querySelectorAll("[data-a]").forEach(b => { b.onclick = () => { const i = b.closest("[data-i]").dataset.i, x = X.find(z => z.i === i); act(v, x, b.dataset.a, M); }; }); v.querySelectorAll(".bk").forEach(b => { const x = X.find(z => z.i === b.dataset.i), r = x && BANK.read(x); if (r) wire(b, x, r, M); }); if ($("bkm")) $("bkm").onclick = () => { more += 20; const y = scrollY; render(); scrollTo(0, y); };
     if ($("bkon")) $("bkon").onclick = () => NATIVE.bankOpen();
   } };
   PAGES.bank = PAGE; return { note, bind, state };
