@@ -2,7 +2,7 @@
 
 Ein altes Android-Handy oder Tablet bleibt zu Hause am Strom und im WLAN. Es schaltet Lampen und Steckdosen, die du mit Smart Life oder Tuya Smart eingerichtet hast, direkt im WLAN.
 
-**Stand: Version 0.5.** Schalten zu Hause und aus der Familie-App, Sprache und Klatschen laufen mit echten Geräten. Timer, Uhrzeiten und Zufallsmodus (neu) sind mit nachgebauten Geräten getestet.
+**Stand: Version 0.6.** Schalten zu Hause und aus der Familie-App, Sprache und Klatschen laufen mit echten Geräten. Eigene Befehle (neu), Timer, Uhrzeiten und Zufallsmodus sind mit künstlichen Stimmen und nachgebauten Geräten getestet.
 
 Aktualisieren: Installiere die neue `Schaltzentrale.apk` einfach über die alte. Deine Geräte bleiben erhalten. Lösch die alte vorher nicht.
 
@@ -38,15 +38,43 @@ Nach einem Neustart startet die App von selbst. Hat das alte Handy eine Bildschi
 2. **Klatsche zweimal** oder sag **„Licht“**. Nach dem Ton hast du sieben Sekunden.
 3. Sag den Raum, zum Beispiel **„Schlafzimmer“**. Ist dort ein Licht an, gehen alle aus, sonst gehen alle an.
 
+Hoher Doppelton: erledigt. **Tiefer Ton: nicht verstanden.** Sag es dann gleich noch einmal, ohne neu zu klatschen. Auf der Seite **Mithören** steht, was die App zuletzt gehört hat.
+
 Es geht auch in einem Satz:
 
 - „Licht Schlafzimmer“, „Licht Küche aus“, „Licht im Wohnzimmer an“
 - „Licht Wohnzimmer blau“ (rot, orange, gelb, grün, türkis, blau, lila, rosa, weiß)
-- „Licht Wohnzimmer dunkler“ oder „heller“
+- „Licht Wohnzimmer dunkler“ oder „heller“, „wärmer“ oder „kälter“, jeweils ein Schritt von 30 Prozent. „Warm“ und „kalt“ stellen ganz warm oder ganz kalt.
+- „Schlafzimmer Licht an“ oder „Mach das Licht im Schlafzimmer an“
+- „Licht heller“ ohne Raum gilt für die zuletzt gerufenen Lampen, nach fünf Minuten für alle, die an sind
 - „Licht Stehlampe“ für ein einzelnes Gerät mit seinem Namen
 - „Licht alles aus“ für alle Lampen
 - „Schlafzimmer Timer vierzig Minuten“, „Licht Küche Timer eine halbe Stunde“, „Licht Flur in zehn Minuten aus“
 - „Licht Schlafzimmer Timer aus“ löscht den Timer
+
+Bis zehn Sekunden nach einem Ruf reicht ein Wort zum Weiterstellen, also „dunkler“ und noch einmal „dunkler“.
+
+### Eigene Befehle
+
+Einzelne kurze Wörter wie „warm“ oder „rot“ klingen aus der Entfernung fast gleich. Zuverlässiger ist eine eigene Formulierung, die ihr beide einsprecht.
+
+1. **Mithören**, dann **Eigene Befehle einsprechen** und **Befehl hinzufügen**.
+2. Schreib auf, was ihr sagen wollt, wähle, was geschehen soll, und die Geräte. Ohne Gerät gilt der Befehl für die zuletzt gerufenen Lampen. Das passt gut zu heller, dunkler, wärmer und kälter.
+3. Tippe auf **Erste Person: dreimal einsprechen**, sag die Formulierung und warte jedes Mal auf den Ton. Danach macht die zweite Person dasselbe.
+
+Ab dann reicht die Formulierung allein, ohne Klatschen und ohne „Licht“. Das lässt sich je Befehl abschalten. Nach dem Klatschen hört die App großzügiger hin, das hilft aus einem anderen Raum.
+
+**Was gut klappt:** drei bis sechs Silben, die ihr sonst nicht sagt und die sich deutlich unterscheiden.
+
+| Formulierung | Wirkung |
+| --- | --- |
+| Kuschelstunde | Gedimmt |
+| Mehr Helligkeit | Heller |
+| Bitte abdunkeln | Dunkler |
+| Kaminfeuer | Warmweiß |
+| Arbeitsmodus | Kaltweiß |
+
+„Feierabend“ und „Filmabend“ wären zusammen schlecht, sie klingen fast gleich. Die App warnt beim Einsprechen davor.
 
 **Gut zu wissen:**
 
@@ -56,7 +84,7 @@ Es geht auch in einem Satz:
 - Laufen Fernseher oder Musik laut, versteht die App schlechter. Stell das Handy nicht direkt daneben.
 - Ab Android 11 darf eine App das Mikrofon nach einem Neustart erst wieder benutzen, wenn du sie einmal öffnest. Die Meldung oben am Bildschirm erinnert dich daran.
 
-**Was mit dem Ton passiert:** Er wird nur auf dem alten Handy ausgewertet und sofort verworfen. Nichts wird gespeichert, nichts verschickt, es gibt kein Protokoll. Schaltest du **Mithören** aus, ist auch das Mikrofon aus.
+**Was mit dem Ton passiert:** Er wird nur auf dem alten Handy ausgewertet und sofort verworfen. Nichts wird verschickt. Die letzten fünf Rufe stehen nur im Arbeitsspeicher. Gespeichert wird allein das Klangmuster eurer eigenen Befehle, verschlüsselt und nur auf diesem Handy. Das ist keine Aufnahme, aber es stammt von euren Stimmen. Mit dem Befehl löschst du es wieder. Schaltest du **Mithören** aus, ist auch das Mikrofon aus.
 
 ## Timer, Uhrzeiten und Zufallsmodus
 

@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Bekommt den Ton des Mikrofons in Stücken von 10 ms und entscheidet, was davon überhaupt angehört wird.
  * Bei Stille arbeitet die Spracherkennung nicht. Sie bekommt nur kurze Sätze zwischen zwei Pausen, längeres Reden wird verworfen.
- * Vom Ton bleiben höchstens die letzten 400 ms im Arbeitsspeicher, geschrieben oder verschickt wird nichts.
+ * Vom Ton bleibt nur der laufende Satz im Arbeitsspeicher, höchstens acht Sekunden. Geschrieben oder verschickt wird nichts.
  */
 public final class Gehoer {
     public static final int RATE = 16000, STUECK = RATE / 100;
@@ -28,7 +28,8 @@ public final class Gehoer {
     }
 
     public interface Horcher {
-        void satz(List<Wort> worte);
+        /** ton: die Aufnahme dazu, n Werte. Gilt nur während des Aufrufs, danach wird sie überschrieben. */
+        void satz(List<Wort> worte, short[] ton, int n);
 
         /** Zweimal geklatscht */
         void geklatscht();
@@ -41,6 +42,8 @@ public final class Gehoer {
     private final short[][] vorlauf = new short[VORLAUF][STUECK];
     private final Klatschen klatschen = new Klatschen();
     private int zeiger, voll, laut, satz = -1, stille, stimme, pause;
+    private final short[] aufnahme = new short[(LAENGSTENS + VORLAUF + 2) * STUECK];
+    private int laenge;
     private boolean gerede;
     private long stuecke;
     private double boden = 40;
@@ -93,11 +96,12 @@ public final class Gehoer {
             satz = voll;
             stille = 0;
             stimme = laut;
-            for (int i = VORLAUF - voll; i < VORLAUF; i++) erkenner.hoere(vorlauf[(zeiger + i) % VORLAUF], STUECK);
+            laenge = 0;
+            for (int i = VORLAUF - voll; i < VORLAUF; i++) merke(vorlauf[(zeiger + i) % VORLAUF]);
             return;
         }
         satz++;
-        if (!gerede) erkenner.hoere(ton, STUECK);
+        if (!gerede) merke(ton);
         if (db > boden + LEISER) {
             stille = 0;
             stimme++;
@@ -117,7 +121,14 @@ public final class Gehoer {
         satz = -1;
         laut = voll = 0;
         gerede = false;
-        if (melden && w != null && !w.isEmpty()) horcher.satz(w);
+        if (melden && w != null) horcher.satz(w, aufnahme, laenge);
+    }
+
+    private void merke(short[] ton) {
+        erkenner.hoere(ton, STUECK);
+        if (laenge + STUECK > aufnahme.length) return;
+        System.arraycopy(ton, 0, aufnahme, laenge, STUECK);
+        laenge += STUECK;
     }
 
     /** Zwei einzelne, kurze, helle Knalle im Abstand von 0,2 bis 0,9 Sekunden, davor und danach Ruhe */
