@@ -146,6 +146,8 @@ function sheet(html, mount) {
   $("sheet").querySelectorAll("[data-x]").forEach(b => { b.onclick = leaveSheet; });
   if (mount) mount($("sheet"));
 }
+// Browser und iPhone legen die Tastatur über die Seite. Die Maske endet dann an der Tastatur, damit die Knöpfe unten sichtbar bleiben.
+if (window.visualViewport) { const vv = window.visualViewport, fit = () => { const m = $("modal").style, on = vv.scale < 1.01 && innerHeight - vv.height > 80; m.top = on ? vv.offsetTop + "px" : ""; m.height = on ? vv.height + "px" : ""; m.bottom = on ? "auto" : ""; }; vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
 function closeSheet() { sheetGuard = false; if (window.VOICE) VOICE.stop(); $("modal").classList.add("hidden"); $("sheet").innerHTML = ""; if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); }
 // Nur ein Tipp, der neben der Maske anfängt und endet, schließt sie. Sonst schlösse sie sich beim Markieren von Text, beim Doppeltipp auf den Knopf davor oder wenn die Tastatur sie verschiebt.
 $("modal").addEventListener("pointerdown", e => { sheetAt.down = e.target === $("modal") && Date.now() - sheetAt.t > 600; });
@@ -553,19 +555,34 @@ function mealPrompt(wish) {
   const have = all("meal").filter(m => m.date >= from && m.date <= to).map(m => `${m.date} ${m.slot}: ${m.title}`), last = [...new Set(all("meal").filter(m => m.date < from && m.date >= L.addDays(from, -21)).map(m => m.title))].slice(0, 30);
   return `Plane unser Essen von ${from} bis ${to} für ${persons().length || 2} Personen.\n${C.food ? "Das gilt bei uns immer: " + C.food + "\n" : ""}${wish ? "Wunsch für diese Woche: " + wish + "\n" : ""}\nSo sehen die Tage aus:\n${K.join("\n")}\n${have.length ? "\nSchon geplant, bitte so lassen:\n" + have.join("\n") + "\n" : ""}${all("stock").length ? "\nDas haben wir noch da, bitte möglichst aufbrauchen und zuerst, was bald abläuft:\n" + L.stockLines(all("stock")).join("\n") + "\n" : ""}${last.length ? "\nIn den letzten Wochen gab es: " + last.join(", ") + "\n" : ""}\n${PLAN_FORMAT}`;
 }
+/** Eingefügter Text, der nach einem fertigen Plan aussieht */
+const planLike = t => /"(mahlzeiten|einkauf)"\s*:/.test(t);
 function claudeMeals() {
-  sheet(`<h2>Essen mit Claude planen</h2><label class="f">Wünsche für diese Woche<textarea id="wi" placeholder="z. B. zweimal vegetarisch, Reste verwerten"></textarea></label><label class="f">Gilt bei euch immer<textarea id="fo" placeholder="z. B. Ziel 1.700 kcal pro Tag, keine Pilze, Einkauf bei Lidl">${esc(cfg().food)}</textarea></label>
-    <ol class="steps"><li><button class="btn main" id="cq">Auftrag kopieren und Claude öffnen</button></li><li>Dort einfügen und abschicken. Das geht mit jedem eurer beiden Konten.</li><li>Claudes ganze Antwort kopieren und hier einfügen:<textarea id="an" aria-label="Antwort von Claude"></textarea></li></ol><div class="row"><button class="btn" data-x>Schließen</button><button class="btn main" id="im">Plan übernehmen</button></div>
-    <p class="mute">Der Auftrag enthält eure Essenswünsche, die bisherigen Gerichte, was in der Speisekammer ist und wann ihr abends belegt seid. Titel von Terminen und Gesundheitsdaten sind nicht dabei.</p>`, () => {
-    $("cq").onclick = async () => { const c = cfg(); if ((c.food || "") !== $("fo").value.trim()) { c.food = $("fo").value.trim(); put("cfg", c, "cfg"); } if (await copy(mealPrompt($("wi").value.trim()), "Kopiert. Jetzt bei Claude einfügen.")) openUrl("https://claude.ai/new"); };
-    $("im").onclick = () => importPlan($("an").value);
+  sheet(`<h2>Essen mit Claude planen</h2><div class="row"><button class="btn" id="ap">Fertigen Plan einfügen</button></div><label class="f">Wünsche für diese Woche<textarea id="wi" rows="2" placeholder="z. B. zweimal vegetarisch, Reste verwerten"></textarea></label><label class="f">Gilt bei euch immer<textarea id="fd" rows="2" placeholder="z. B. Ziel 1.700 kcal pro Tag, keine Pilze, Einkauf bei Lidl">${esc(cfg().food)}</textarea></label>
+    <p>Die App kopiert daraus einen Auftrag. Füge ihn bei Claude ein und schick ihn ab. Das geht mit jedem eurer beiden Konten.</p>
+    <p class="mute">Der Auftrag enthält eure Essenswünsche, die bisherigen Gerichte, was in der Speisekammer ist und wann ihr abends belegt seid. Titel von Terminen und Gesundheitsdaten sind nicht dabei.</p><div class="row stick"><button class="btn" data-x>Schließen</button><button class="btn main" id="cq">Auftrag kopieren</button></div>`, () => {
+    $("ap").onclick = () => planPaste();
+    // Landet die Antwort von Claude in einem dieser Felder, geht es gleich beim Einfügen weiter
+    ["wi", "fd"].forEach(i => { $(i).addEventListener("input", e => { const t = e.target.value; if (planLike(t)) planPaste(t); }); });
+    $("cq").onclick = async () => { const c = cfg(), f = $("fd").value.trim(), w = $("wi").value.trim(); if ((c.food || "") !== f) { c.food = f; put("cfg", c, "cfg"); } if (await copy(mealPrompt(w), "Kopiert. Jetzt bei Claude einfügen.")) { planPaste(); openUrl("https://claude.ai/new"); } };
+  });
+}
+/** Antwort von Claude einfügen. Der Knopf bleibt unten immer sichtbar, darüber steht gleich, was erkannt wurde. */
+function planPaste(txt) {
+  sheet(`<h2>Plan von Claude einfügen</h2><label class="f">Kopiere Claudes ganze Antwort und füge sie hier ein<textarea id="an"></textarea></label><details><summary>Der Plan wird nicht erkannt?</summary><p>Die App liest nur Pläne in einer bestimmten Form. Kopiere diesen Auftrag, füge ihn in dem Claude-Chat ein, in dem dein Plan steht, und hol dir die neue Antwort.</p><button class="btn" id="af">Auftrag für einen vorhandenen Plan kopieren</button></details><div class="row stick"><p id="as" role="status" style="flex:1 0 100%;margin:0"></p><button class="btn" data-x>Schließen</button><button class="btn main" id="im">Weiter</button></div>`, () => {
+    const say = (t, bad) => { $("as").textContent = t; $("as").className = bad ? "late" : ""; }, count = (n, a, b) => n === 1 ? a : n + " " + b;
+    const look = () => { if (!$("an").value.trim()) { say(""); return null; } try { const p = L.parsePlan($("an").value); say("Erkannt: " + [p.meals.length && count(p.meals.length, "eine Mahlzeit", "Mahlzeiten"), p.shop.length && count(p.shop.length, "ein Einkauf", "Einkäufe")].filter(Boolean).join(" und ") + "."); return p; } catch (e) { say(e.message, true); return null; } };
+    $("an").value = txt || ""; if (txt) { $("an").dataset.typed = 1; look(); } $("an").oninput = look;
+    $("im").onclick = () => { if (!$("an").value.trim()) { say("Füge zuerst die Antwort von Claude ein.", true); $("an").focus(); return; } const p = look(); if (p) importPlan(p, $("an").value); };
+    $("af").onclick = () => copy("Gib den Essensplan aus diesem Chat vollständig in der folgenden Form aus. Ändere nichts am Inhalt und ergänze zu jeder Mahlzeit das Datum.\n\n" + PLAN_FORMAT, "Kopiert. Jetzt im Chat mit dem Plan einfügen.");
   });
 }
 function openUrl(u) { if (NATIVE) NATIVE.open(u); else window.open(u, "_blank", "noopener"); }
-function importPlan(txt) {
-  let p; try { p = L.parsePlan(txt); } catch (e) { return toast(e.message, 5000); }
+/** p: geprüfter Plan, txt: der eingefügte Text, damit „Zurück“ ihn nicht verliert */
+function importPlan(p, txt) {
   const M = all("meal"), rep = p.meals.filter(m => M.some(o => o.date === m.date && o.slot === m.slot)).length;
-  sheet(`<h2>${p.meals.length} Mahlzeiten übernehmen?</h2><ul>${p.meals.map(m => `<li>${esc(L.wdm(m.date) + ", " + m.slot + ": " + m.title)}</li>`).join("")}</ul>${p.shop.length ? `<p>Dazu ${p.shop.length} Sachen für die Einkaufsliste.</p>` : ""}${rep ? `<p class="late">${rep === 1 ? "Eine Mahlzeit" : rep + " Mahlzeiten"} im Plan ${rep === 1 ? "wird" : "werden"} ersetzt.</p>` : ""}${p.bad.length ? `<p class="late">Nicht lesbar: ${esc(p.bad.join(", "))}</p>` : ""}<div class="row"><button class="btn" data-x>Abbrechen</button><button class="btn main" id="ok">Übernehmen</button></div>`, () => {
+  sheet(`<h2>${p.meals.length ? (p.meals.length === 1 ? "Eine Mahlzeit" : p.meals.length + " Mahlzeiten") : "Einkäufe"} übernehmen?</h2><ul>${p.meals.map(m => `<li>${esc(L.wdm(m.date) + ", " + m.slot + ": " + m.title)}</li>`).join("")}</ul>${p.shop.length ? `<p>Dazu ${p.shop.length} Sachen für die Einkaufsliste.</p>` : ""}${rep ? `<p class="late">${rep === 1 ? "Eine Mahlzeit" : rep + " Mahlzeiten"} im Plan ${rep === 1 ? "wird" : "werden"} ersetzt.</p>` : ""}${p.bad.length ? `<p class="late">Nicht lesbar: ${esc(p.bad.join(", "))}</p>` : ""}<div class="row stick"><button class="btn" id="bk">Zurück</button><button class="btn main" id="ok">Übernehmen</button></div>`, () => {
+    sheetGuard = true; $("bk").onclick = () => planPaste(txt);
     $("ok").onclick = () => {
       p.meals.forEach(m => { M.filter(o => o.date === m.date && o.slot === m.slot).forEach(o => del(o.id)); put("meal", m, uid()); }); if (p.shop.length) addShop(p.shop);
       closeSheet(); if (p.meals.length) V.mon = L.monday(p.meals.map(m => m.date).sort()[0]); go("essen"); toast("Übernommen");
@@ -574,10 +591,10 @@ function importPlan(txt) {
 }
 PAGES.claude = { t: "Claude", s: () => "Essen planen, Einkäufe und Termine per Chat", r: v => {
   const link = S.claude && S.conn ? S.conn.url + "?claude=" + S.claude : "";
-  v.innerHTML = `<h2>Essensplan übernehmen</h2><p>Lass Claude eine Woche planen und füge die Antwort hier ein.</p><div class="row"><button class="btn main" id="cm">Essen mit Claude planen</button></div>
+  v.innerHTML = `<h2>Essensplan übernehmen</h2><p>Lass Claude eine Woche planen und füge die Antwort hier ein.</p><div class="row"><button class="btn main" id="cm">Essen mit Claude planen</button><button class="btn" id="cn">Plan einfügen</button></div>
     <h2>Claude am Computer verbinden</h2><p>Mit der Erweiterung „Familie“ liest Claude im Chat eure Termine, den Essensplan und die Listen und ergänzt sie. Das geht nur in der Claude-App am Computer. Am Handy und im Browser lehnt Claude die Verbindung ab, weil Google Antworten über eine zweite Adresse umleitet. Zyklus-, Schlaf- und Schrittdaten, Geld und Arbeitszeiten sieht Claude nicht.</p>
     ${!S.conn ? '<p class="empty">Dafür muss die App erst mit Google verbunden sein.</p>' : link ? `<ol class="steps"><li>Am Computer die Datei <b>Familie.mcpb</b> doppelt anklicken und <b>Installieren</b> wählen. Öffnet sie sich nicht, geht es in der Claude-App unter <b>Einstellungen</b>, <b>Erweiterungen</b>, <b>Erweiterte Einstellungen</b>.</li><li>Diese Adresse in das Feld „Adresse für Claude“ einfügen und speichern:<textarea class="code" readonly id="cu">${esc(link)}</textarea><button class="btn small" id="cc">Adresse kopieren</button></li><li>Im Chat zum Beispiel schreiben: „Plan mit Familie unser Essen für nächste Woche und setz die Zutaten auf die Liste.“</li></ol><p class="mute">Die Adresse ist wie ein Schlüssel zu Kalender und Listen. Gib sie nur in eure eigene Claude-App ein.</p>` : '<div class="row"><button class="btn" id="cg">Adresse für Claude anzeigen</button></div>'}`;
-  $("cm").onclick = claudeMeals; if ($("cc")) $("cc").onclick = () => copy(link, "Adresse kopiert");
+  $("cm").onclick = claudeMeals; $("cn").onclick = () => planPaste(); if ($("cc")) $("cc").onclick = () => copy(link, "Adresse kopiert");
   if ($("cg")) $("cg").onclick = async () => { try { S.claude = (await call({ a: "claude" })).claude; save(); render(); } catch (e) { toast(e.message, 5000); } };
 } };
 

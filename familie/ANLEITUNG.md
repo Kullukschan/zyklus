@@ -244,7 +244,7 @@ Was mit gleichem Titel und Beginn schon im Kalender steht, ist abgewählt. Gesun
 
 ## 5. Claude
 
-**Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App. Rezepte und Einkaufsliste sind dann eingetragen. Für den bisherigen Essensplan: Öffne ihn im Claude-Chat, füge den Auftrag aus der App dazu und bitte Claude, den Plan in dieser Form auszugeben.
+**Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App, unter **Fertigen Plan einfügen**. Die App zeigt gleich, wie viele Mahlzeiten sie erkannt hat. Tippe auf **Weiter** und dann auf **Übernehmen**. Rezepte und Einkaufsliste sind dann eingetragen. Hast du schon einen Plan in einem anderen Chat, kopiere dort unter **Der Plan wird nicht erkannt?** den passenden Auftrag hinein und nimm die neue Antwort.
 
 **Claude am Computer direkt verbinden:** Damit liest Claude eure Termine, den Essensplan und die Listen selbst und trägt auf Wunsch etwas ein.
 

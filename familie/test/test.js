@@ -899,3 +899,8 @@ test("Fernschalten: In der Android-App verschickt der Java-Teil das Päckchen, i
     A.ok(out.every(([f, t]) => /^sz[0-9a-f]{40}$/.test(f) && /^[A-Za-z0-9+/]+={0,2}$/.test(t)));
   } finally { delete globalThis.document; delete globalThis.FamNative; globalThis.fetch = alt; }
 });
+test("Stilregeln: eine Kennung aus einer Maske trifft nicht versehentlich eine andere", () => {
+  const fs = require("fs"), dir = require("path").join(__dirname, ".."), css = fs.readFileSync(dir + "/style.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), js = fs.readdirSync(dir).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(dir + "/" + f, "utf8"));
+  const bare = new Set(); css.split("}").forEach(r => { const [sel, body] = r.split("{"); if (body && /position:\s*(absolute|fixed)/.test(body)) sel.split(",").forEach(x => { const m = x.trim().match(/^#([\w-]+)/); if (m) bare.add(m[1]); }); });
+  bare.forEach(id => A.ok(js.reduce((n, t) => n + t.split('id="' + id + '"').length - 1, 0) < 2, "#" + id + " gibt es mehrfach"));
+});
