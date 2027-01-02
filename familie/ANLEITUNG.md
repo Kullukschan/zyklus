@@ -113,6 +113,10 @@ Unter **Mehr**, **Zeitachse** siehst du für jeden Tag, wo du warst und wie lang
 
 **Selbst aufzeichnen:** Wähle auf dem Handy, das du immer dabeihast, unter **Aufzeichnen** eine Stufe und erlaube den Standort mit **Immer zulassen**.
 
+**Ein Tag vollständig:** Halte ab fünf Minuten stehen mit Beginn und Ende da. Wurde ein Ort nur kurz gemessen, steht „Um … Uhr kurz gemessen“ dabei. Fehlen Messungen ab 45 Minuten, steht dort **Nichts aufgezeichnet**, auf dem aufzeichnenden Handy mit dem Hinweis, falls Android die App angehalten hatte oder das Handy aus war.
+
+**Wenn Orte fehlen (Xiaomi):** Schalte den **Autostart** für „Familie“ ein, wähle in den App-Einstellungen beim Akku **Keine Beschränkungen** und sperre die App in der Übersicht der zuletzt benutzten Apps mit dem Schloss. Sonst beendet „Alle schließen“ auch die Aufzeichnung.
+
 - **Sparsam** misst etwa alle 5 bis 15 Minuten. Kurze Halte können fehlen, und Beginn und Ende stimmen nur ungefähr. Im Tiefschlaf misst Android seltener.
 - **Genau** misst unterwegs etwa jede Minute. Das braucht mehr Akku, und Android zeigt solange eine Benachrichtigung.
 - Ein Aufenthalt zählt ab etwa acht Minuten. Womit du unterwegs warst, erkennt die App nicht, dort steht „Unterwegs“.

@@ -19,7 +19,7 @@ public class SyncJob extends JobService {
 
     @Override public boolean onStartJob(JobParameters p) {
         if (job != null) return false; // der andere Abgleich läuft noch
-        job = p; MainActivity a = MainActivity.live;
+        Track.start(this); job = p; MainActivity a = MainActivity.live;
         if (a != null) { if (!a.background()) { job = null; Reminders.tick(this, true); return false; } h.postDelayed(this::end, 25000); return true; }
         live = this;
         try {
