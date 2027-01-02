@@ -18,7 +18,7 @@ jobs:
       matrix:
         mac: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26-intel", "xcode-27"]' || '["macos-26-intel"]') }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     defaults: { run: { working-directory: familie/ios } }
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +46,16 @@ jobs:
           xcrun simctl uninstall "$SIM" de.didi.familie || true
           # Die Fahrt beenden, sie bremst sonst den Simulator
           xcrun simctl location "$SIM" clear || true
-          testen -only-testing:FamilieUITests -resultBundlePath build/Ergebnis.xcresult || ok=1
+          if ! testen -only-testing:FamilieUITests -resultBundlePath build/Ergebnis.xcresult; then
+            # Antwortet der Testdienst des Simulators nicht, sagt das nichts über die App. Nur dann den Simulator neu starten und einmal wiederholen.
+            if grep -qi 'from testmanagerd' test.log; then
+              echo "GEPRÜFT: Der Testdienst des Simulators hing, zweiter Versuch"
+              mv test.log test-haenger.txt; rm -rf build/Ergebnis.xcresult
+              xcrun simctl shutdown "$SIM" || true; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b
+              xcrun simctl uninstall "$SIM" de.didi.familie || true
+              testen -only-testing:FamilieUITests -resultBundlePath build/Ergebnis.xcresult || ok=1
+            else ok=1; fi
+          fi
           exit $ok
       - name: Fassung für echte iPhones bauen
         run: ./scripts/archiv.sh > archiv.log 2>&1 || { grep -E 'error:' archiv.log; tail -30 archiv.log; exit 1; }
