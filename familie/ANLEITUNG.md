@@ -685,5 +685,5 @@ Familie-App, Vermittler im Internet, Schaltzentrale, Gerät. Google und Tuya sin
 - Ist das alte Handy aus oder dein Internet zu Hause gestört, geht das Schalten hier nicht. In der Schaltzentrale selbst geht es ohne Internet weiter, und der Knopf am Gerät geht immer.
 - Der Vermittler nimmt 250 Nachrichten am Tag je Internetanschluss an. Einmal Schalten braucht zwei. Zu Hause zählen dein Handy und das alte zusammen. Ist die Grenze erreicht, sagt es dir die App.
 - Geschaltet werden nur Lampen und Steckdosen. Schlösser, Tore, Heizungen und Kameras bietet die Schaltzentrale nicht an.
-- Das `Code.gs` aus Version 1.34 reicht weiter für alles. Ein neueres mit Tuya-Teil brauchst du nicht.
+- Am Google-Teil ändert sich für Lampen und Steckdosen nichts.
 
