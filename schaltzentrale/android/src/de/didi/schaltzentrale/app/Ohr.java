@@ -10,6 +10,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 import de.didi.schaltzentrale.kern.Befehl;
+import de.didi.schaltzentrale.kern.Eigene;
 import de.didi.schaltzentrale.kern.Gehoer;
 import de.didi.schaltzentrale.kern.Plan;
 import de.didi.schaltzentrale.kern.Sprache;
@@ -25,8 +26,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,7 +36,7 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** Hört auf dem alten Handy mit. Der Ton verlässt den Arbeitsspeicher nicht. */
+/** Hört auf dem alten Handy mit. Der Ton verlässt den Arbeitsspeicher nicht. Von eingesprochenen Befehlen bleibt nur ihr Klangmuster. */
 final class Ohr {
     enum Stand { AUS, KEINE_ERLAUBNIS, MODELL_FEHLT, LAEDT, OEFFNEN, BEREITET_VOR, HOERT, STOERUNG }
 
@@ -47,19 +48,22 @@ final class Ohr {
     private final Context c;
     private final Zentrale zentrale;
     private final Plan plan;
+    final Eigene eigene;
     private final SharedPreferences p;
     private final Sprache sprache = new Sprache();
     private volatile Stand stand = Stand.AUS;
     private volatile int prozent;
     private volatile String zuletzt = "", fehler = "";
     private volatile long zuletztUm;
+    private final ArrayDeque<String> gehoert = new ArrayDeque<>();
     private volatile Worterkenner erkenner;
     private volatile Thread faden;
     private boolean holt;
     private ToneGenerator toene;
     private volatile Runnable beobachter;
 
-    Ohr(Context c, Zentrale z, Plan plan) {
+    Ohr(Context c, Zentrale z, Plan plan, Eigene eigene) {
+        this.eigene = eigene;
         this.c = c;
         this.plan = plan;
         zentrale = z;
@@ -96,6 +100,56 @@ final class Ohr {
     /** Letzter ausgeführter Ruf, nur zum Anzeigen und nur im Arbeitsspeicher */
     String zuletzt() {
         return zuletzt;
+    }
+
+    /** Die letzten Rufe nach Klatschen oder „Licht“, der neueste zuerst. Nur im Arbeitsspeicher */
+    List<String> gehoert() {
+        synchronized (gehoert) {
+            return new ArrayList<>(gehoert);
+        }
+    }
+
+    private void merke(List<Gehoer.Wort> worte, String was) {
+        StringBuilder s = new StringBuilder();
+        for (Gehoer.Wort w : worte) s.append(s.length() > 0 ? " " : "").append(w.text.equals(Sprache.FREMD) ? "…" : w.text);
+        synchronized (gehoert) {
+            gehoert.addFirst("„" + s + "“: " + was);
+            if (gehoert.size() > 5) gehoert.removeLast();
+        }
+    }
+
+    // Einsprechen
+
+    interface Lehrer {
+        /** hinweis null: angenommen. Kommt nicht im Oberflächenfaden. */
+        void gehoert(String hinweis, boolean fertig);
+    }
+
+    private volatile Eigene.Aufnahme aufnahme;
+    private volatile Lehrer lehrer;
+
+    /** Die nächsten Sätze schalten nichts, sondern sind Beispiele für einen eigenen Befehl. null beendet das. */
+    synchronized void nimmAuf(Eigene.Aufnahme a, Lehrer l) {
+        lehrer = l;
+        aufnahme = a;
+    }
+
+    private void lerne(Eigene.Aufnahme a, short[] ton, int n, Gehoer g) {
+        String hinweis;
+        try {
+            hinweis = eigene.lerne(a, ton, n);
+        } catch (IOException | IllegalArgumentException x) {
+            Log.w("Schaltzentrale", "Einsprechen", x);
+            hinweis = "Speichern hat nicht geklappt.";
+        }
+        boolean fertig = hinweis == null && a.da() >= Eigene.Aufnahme.MAL;
+        Lehrer l = lehrer;
+        synchronized (this) {
+            if (aufnahme != a) return;
+            if (fertig) aufnahme = null;
+        }
+        ton(hinweis != null ? ToneGenerator.TONE_PROP_NACK : fertig ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_BEEP, hinweis == null && !fertig ? 120 : 300, g);
+        if (l != null) l.gehoert(hinweis, fertig);
     }
 
     long zuletztUm() {
@@ -310,13 +364,20 @@ final class Ohr {
             Gehoer[] g = {null};
             g[0] = new Gehoer(e, new Gehoer.Horcher() {
                 @Override
-                public void satz(List<Gehoer.Wort> w) {
-                    tue(sprache.satz(w, g[0].zeit()), g[0]);
+                public void satz(List<Gehoer.Wort> w, short[] ton, int n) {
+                    Eigene.Aufnahme a = aufnahme;
+                    if (a != null) {
+                        lerne(a, ton, n, g[0]);
+                        return;
+                    }
+                    Sprache.Ergebnis r = sprache.hoere(w, ton, n, eigene, zentrale.geraete(), g[0].zeit());
+                    if (r != null && (!r.wartet || r.verfehlt)) merke(w, r.verfehlt ? "nicht verstanden" : r.text);
+                    tue(r, g[0]);
                 }
 
                 @Override
                 public void geklatscht() {
-                    if (klatschen()) tue(sprache.geklatscht(g[0].zeit()), g[0]);
+                    if (klatschen() && aufnahme == null) tue(sprache.geklatscht(g[0].zeit()), g[0]);
                 }
             });
             short[] ton = new short[Gehoer.STUECK];
@@ -325,7 +386,11 @@ final class Ohr {
                     for (int i = 0; dran(); i++) {
                         if (i % 200 == 0) {
                             String neu = wortschatz();
-                            if (!neu.equals(worte)) e.wortschatz(sprache.wortschatz());
+                            if (!neu.equals(worte)) {
+                                List<String> alle = sprache.saetze();
+                                alle.addAll(eigene.saetze());
+                                e.wortschatz(alle);
+                            }
                             worte = neu;
                             stand(Stand.HOERT);
                         }
@@ -356,14 +421,14 @@ final class Ohr {
         Map<String, String> ruf = new HashMap<>();
         for (Map.Entry<String, ?> x : p.getAll().entrySet()) if (x.getKey().startsWith("ruf ")) ruf.put(x.getKey().substring(4), "" + x.getValue());
         sprache.stelle(zentrale.geraete(), ruf, menge("ausgenommen"), menge("dazu"));
-        Collection<String> w = sprache.wortschatz();
-        return w.toString();
+        return sprache.namen() + eigene.namen();
     }
 
     private void tue(Sprache.Ergebnis r, Gehoer g) {
         if (r == null) return;
         if (r.wartet) {
-            ton(ToneGenerator.TONE_PROP_BEEP, 120, g);
+            ton(r.verfehlt ? ToneGenerator.TONE_PROP_NACK : ToneGenerator.TONE_PROP_BEEP, r.verfehlt ? 300 : 120, g);
+            if (r.verfehlt) melde();
             return;
         }
         zuletzt = r.text;

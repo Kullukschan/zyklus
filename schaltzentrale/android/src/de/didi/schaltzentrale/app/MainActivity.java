@@ -38,10 +38,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 import de.didi.schaltzentrale.R;
 import de.didi.schaltzentrale.kern.Befehl;
+import de.didi.schaltzentrale.kern.Eigene;
 import de.didi.schaltzentrale.kern.Fernzugriff;
 import de.didi.schaltzentrale.kern.Geraet;
 import de.didi.schaltzentrale.kern.Kanal;
 import de.didi.schaltzentrale.kern.Plan;
+import de.didi.schaltzentrale.kern.Sprache;
 import de.didi.schaltzentrale.kern.Tuya;
 import de.didi.schaltzentrale.kern.Zentrale;
 import io.nayuki.qrcodegen.QrCode;
@@ -67,6 +69,8 @@ public final class MainActivity extends Activity {
     private LinearLayout inhalt;
     private ScrollView rolle;
     private String seite = "";
+    /** Wohin „Zurück“ von einer Unterseite führt, sonst null */
+    private Runnable zurueckZu;
     private String aufbau = "";
     private boolean uebersicht;
     /** Zählt hoch, sobald ein Verbinden-Vorgang nicht mehr gilt, etwa nach „Zurück“. */
@@ -139,7 +143,11 @@ public final class MainActivity extends Activity {
         haupt.removeCallbacks(takt);
         if (zentrale != null) zentrale.beobachte(null);
         if (fern != null) fern.beobachte(null);
-        if (ohr != null) ohr.beobachte(null);
+        if (ohr != null) {
+            ohr.beobachte(null);
+            // Wer die Seite verlässt, spricht nichts mehr ein
+            if (aufnahmeAus != null) aufnahmeAus.run();
+        }
         super.onStop();
     }
 
@@ -153,7 +161,7 @@ public final class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fern != null) fern.koppelnBeenden();
-        if (uebersicht || zentrale == null) super.onBackPressed(); else if (zeitOffen) zeigePlan(); else zeigeUebersicht();
+        if (uebersicht || zentrale == null) super.onBackPressed(); else if (zurueckZu != null) zurueckZu.run(); else if (zeitOffen) zeigePlan(); else zeigeUebersicht();
     }
 
     private void defekt() {
@@ -744,6 +752,7 @@ public final class MainActivity extends Activity {
     private void ohrGeaendert() {
         if (hoerStand != null) {
             hoerStand.setText(hoerText());
+            zeigeGehoert();
             // Fertig geladen oder erst jetzt sind die unbekannten Namen zu sehen: neu aufbauen
             if (ohr.stand() != gezeigt && ohr.stand() != Ohr.Stand.BEREITET_VOR) zeigeMithoeren();
         }
@@ -751,6 +760,13 @@ public final class MainActivity extends Activity {
     }
 
     private Ohr.Stand gezeigt;
+    private TextView hoerListe;
+
+    private void zeigeGehoert() {
+        List<String> l = ohr.gehoert();
+        hoerListe.setVisibility(l.isEmpty() ? View.GONE : View.VISIBLE);
+        hoerListe.setText("Zuletzt gehört:\n" + android.text.TextUtils.join("\n", l));
+    }
 
     private String hoerText() {
         switch (ohr.stand()) {
@@ -771,7 +787,7 @@ public final class MainActivity extends Activity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         leer("Mithören");
         gezeigt = ohr.stand();
-        inhalt.addView(text("Klatsche zweimal oder sag „Licht“. Nach dem Ton hast du sieben Sekunden für den Raum, zum Beispiel „Schlafzimmer“. Ist dort Licht an, geht es aus, sonst an. Es geht auch in einem Satz: „Licht Küche aus“. Ein Timer geht so: „Schlafzimmer Timer vierzig Minuten“.", 16, R.color.text));
+        inhalt.addView(text("Klatsche zweimal oder sag „Licht“. Nach dem Ton hast du sieben Sekunden für den Raum, zum Beispiel „Schlafzimmer“. Ist dort Licht an, geht es aus, sonst an. Es geht auch in einem Satz: „Licht Küche aus“. Ein Timer geht so: „Schlafzimmer Timer vierzig Minuten“.\n\nLampen verstehen auch heller, dunkler, hell, dunkel, wärmer, kälter, warm, kalt und Farben wie blau. Kurz nach einem Ruf reicht das eine Wort. „Licht heller“ ohne Raum gilt für die zuletzt gerufenen Lampen, sonst für alle, die an sind.\n\nEin tiefer Ton heißt: nicht verstanden. Sag es dann einfach noch einmal, ohne neu zu klatschen.", 16, R.color.text));
         LinearLayout k = karte();
         k.addView(wahl("Mithören", ohr.an(), an -> {
             ohr.an(an);
@@ -784,8 +800,13 @@ public final class MainActivity extends Activity {
         if (ohr.an() && ohr.stand() == Ohr.Stand.KEINE_ERLAUBNIS) k.addView(abstand(knopf("Mikrofon in den Einstellungen erlauben", true, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))), 12));
         k.addView(wahl("Auf Klatschen hören", ohr.klatschen(), an -> ohr.setze("klatschen", an)));
         k.addView(wahl("Töne zur Bestätigung", ohr.toene(), an -> ohr.setze("toene", an)));
+        hoerListe = text("", 14, R.color.leise);
+        k.addView(hoerListe);
+        zeigeGehoert();
         inhalt.addView(k);
-        inhalt.addView(abstand(text("Ausgewertet wird alles auf diesem Handy. Nichts davon wird gespeichert oder verschickt. Beim ersten Einschalten lädt die App einmal ein Sprachmodell (" + Ohr.MODELL_MB + " MB).", 15, R.color.leise), 10));
+        int eigene = ohr.eigene.alle().size();
+        inhalt.addView(abstand(knopf(eigene == 0 ? "Eigene Befehle einsprechen" : "Eigene Befehle (" + eigene + ")", eigene == 0 && ohr.stand() == Ohr.Stand.HOERT, v -> zeigeEigene()), 12));
+        inhalt.addView(abstand(text("Ausgewertet wird alles auf diesem Handy. Nichts davon wird verschickt. Gespeichert werden nur die Klangmuster eurer eigenen Befehle. Beim ersten Einschalten lädt die App einmal ein Sprachmodell (" + Ohr.MODELL_MB + " MB).", 15, R.color.leise), 10));
 
         List<Geraet> alle = zentrale.geraete();
         java.util.LinkedHashSet<String> raeume = new java.util.LinkedHashSet<>();
@@ -816,6 +837,142 @@ public final class MainActivity extends Activity {
         m.addView(text("Steckdosen sind anfangs aus, damit ein Ruf nichts abschaltet, was laufen soll. Jedes Gerät hört außerdem auf seinen eigenen Namen, wenn die Spracherkennung ihn kennt.", 14, R.color.leise));
         inhalt.addView(m);
         inhalt.addView(abstand(knopf("Zurück", false, x -> zeigeUebersicht()), 16));
+    }
+
+    // Eigene Befehle
+
+    private Runnable aufnahmeAus;
+
+    private static String tatName(String tat) {
+        for (String[] x : Sprache.AUSWAHL) if (x[0].equals(tat)) return x[1];
+        return tat;
+    }
+
+    private void zeigeEigene() {
+        leer("Eigene Befehle");
+        zurueckZu = this::zeigeMithoeren;
+        inhalt.addView(text("Denkt euch eine Formulierung aus, legt fest, was sie tun soll, und sprecht sie ein, jeder dreimal. Danach erkennt dieses Handy sie am Klang eurer Stimmen.", 16, R.color.text));
+        inhalt.addView(abstand(text("Am besten klappen drei bis sechs Silben, die ihr sonst nicht sagt und die verschieden klingen. Zum Beispiel „Kuschelstunde“ für gedimmt, „Mehr Helligkeit“ für heller, „Bitte abdunkeln“ für dunkler, „Kaminfeuer“ für warm und „Arbeitsmodus“ für kalt. „Heller“ und „dunkler“ allein klingen sich zu ähnlich.", 15, R.color.leise), 8));
+        for (Eigene.Eintrag e : ohr.eigene.alle()) {
+            LinearLayout k = karte();
+            k.addView(text("„" + e.name + "“", 18, R.color.text));
+            k.addView(text(tatName(e.tat) + ", " + (e.ziele.isEmpty() ? "zuletzt gerufene Lampen" : namen(e.ziele)), 14, R.color.leise));
+            if (e.proben() == 0) k.addView(text("Noch nicht eingesprochen", 14, R.color.warnung));
+            k.setOnClickListener(v -> zeigeEinsprechen(e.id));
+            inhalt.addView(k);
+        }
+        inhalt.addView(abstand(knopf("Befehl hinzufügen", true, v -> eigenerBearbeiten(null)), 16));
+        inhalt.addView(abstand(knopf("Zurück", false, v -> zeigeMithoeren()), 10));
+    }
+
+    private void eigenerBearbeiten(Eigene.Eintrag alt) {
+        leer(alt == null ? "Neuer Befehl" : "Befehl ändern");
+        Runnable weg = alt == null ? this::zeigeEigene : () -> zeigeEinsprechen(alt.id);
+        zurueckZu = weg;
+        LinearLayout k = karte();
+        EditText name = feld(k, "Was wollt ihr sagen?", alt == null ? "" : alt.name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        name.setSingleLine(true);
+        String[] tat = {alt == null ? "um" : alt.tat};
+        TextView was = knopf(tatName(tat[0]), false, null);
+        was.setOnClickListener(v -> {
+            String[] n = new String[Sprache.AUSWAHL.length];
+            int da = 0;
+            for (int i = 0; i < n.length; i++) {
+                n[i] = Sprache.AUSWAHL[i][1];
+                if (Sprache.AUSWAHL[i][0].equals(tat[0])) da = i;
+            }
+            new AlertDialog.Builder(this).setTitle("Was soll geschehen?").setSingleChoiceItems(n, da, (d, i) -> {
+                tat[0] = Sprache.AUSWAHL[i][0];
+                was.setText(n[i]);
+                d.dismiss();
+            }).show();
+        });
+        k.addView(abstand(text("Was soll geschehen?", 14, R.color.leise), 12));
+        k.addView(abstand(was, 6));
+        boolean[] frei = {alt == null || alt.frei};
+        k.addView(abstand(wahl("Hört auch ohne Klatschen", frei[0], an -> frei[0] = an), 10));
+        k.addView(text("Das geht nur mit längeren Formulierungen. Ganz kurze wie „warm“ brauchen vorher zwei Klatscher oder „Licht“.", 14, R.color.leise));
+        inhalt.addView(k);
+        ueberschrift("Welche Geräte?");
+        LinearLayout w = karte();
+        w.addView(text("Ohne Auswahl gilt der Befehl für die zuletzt gerufenen Lampen, sonst für alle, die an sind. Das passt gut zu heller, dunkler, wärmer und kälter.", 14, R.color.leise));
+        java.util.LinkedHashSet<String> ziele = new java.util.LinkedHashSet<>();
+        if (alt != null) ziele.addAll(alt.ziele);
+        for (Geraet g : zentrale.geraete()) w.addView(haken(g.name + (g.raum.isEmpty() ? "" : ", " + g.raum), ziele.contains(g.id), x -> {
+            if (x) ziele.add(g.id); else ziele.remove(g.id);
+        }));
+        inhalt.addView(w);
+        if (alt != null && alt.proben() > 0) inhalt.addView(abstand(text("Mit einer anderen Formulierung müsst ihr neu einsprechen.", 14, R.color.leise), 10));
+        inhalt.addView(abstand(knopf(alt == null ? "Weiter zum Einsprechen" : "Speichern", true, v -> sicher(() -> zeigeEinsprechen(ohr.eigene.setze(alt == null ? null : alt.id, name.getText().toString(), tat[0], ziele, frei[0])))), 16));
+        inhalt.addView(abstand(knopf("Abbrechen", false, v -> weg.run()), 10));
+    }
+
+    private void zeigeEinsprechen(String id) {
+        Eigene.Eintrag e = ohr.eigene.einer(id);
+        if (e == null) {
+            zeigeEigene();
+            return;
+        }
+        leer("„" + e.name + "“");
+        zurueckZu = this::zeigeEigene;
+        LinearLayout b = karte();
+        b.addView(text(tatName(e.tat) + "\n" + (e.ziele.isEmpty() ? "Zuletzt gerufene Lampen" : namen(e.ziele)) + "\n" + (e.frei ? "Hört auch ohne Klatschen" : "Nur nach Klatschen oder „Licht“"), 15, R.color.text));
+        b.addView(link("Ändern", v -> eigenerBearbeiten(e)));
+        inhalt.addView(b);
+        ueberschrift("Einsprechen");
+        LinearLayout k = karte();
+        int male = e.proben() / Eigene.Aufnahme.MAL;
+        String da = male == 0 ? "Noch nicht eingesprochen." : male == 1 ? "Eine Person hat eingesprochen. Jetzt kann die zweite." : male + " Mal drei Beispiele sind gespeichert. Das reicht für zwei Personen.";
+        TextView t = text(da, 16, R.color.text);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        k.addView(t);
+        TextView los = knopf(male == 0 ? "Erste Person: dreimal einsprechen" : male == 1 ? "Zweite Person: dreimal einsprechen" : "Noch einmal dreimal einsprechen", male < 2, null);
+        boolean[] laeuft = {false};
+        aufnahmeAus = () -> {
+            ohr.nimmAuf(null, null);
+            if (!laeuft[0]) return;
+            laeuft[0] = false;
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            t.setText(da);
+            los.setText("Dreimal einsprechen");
+        };
+        los.setOnClickListener(v -> {
+            if (laeuft[0]) {
+                aufnahmeAus.run();
+                return;
+            }
+            if (ohr.stand() != Ohr.Stand.HOERT) {
+                hinweis("Schalte zuerst das Mithören ein. Hier muss „Hört mit“ stehen.");
+                zeigeMithoeren();
+                return;
+            }
+            laeuft[0] = true;
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            los.setText("Abbrechen");
+            Eigene.Aufnahme a = new Eigene.Aufnahme(id);
+            t.setText(bitte(e.name, 0));
+            ohr.nimmAuf(a, (hinweis, fertig) -> haupt.post(() -> {
+                if (!laeuft[0]) return;
+                if (fertig) {
+                    hinweis("Gespeichert. Probiert es gleich aus.");
+                    zeigeEinsprechen(id);
+                } else t.setText((hinweis == null ? "" : hinweis + "\n\n") + bitte(e.name, a.da()));
+            }));
+        });
+        k.addView(abstand(los, 12));
+        k.addView(abstand(text("Stellt euch einen bis drei Meter vor das Handy und sprecht so, wie ihr später ruft. Bleibt es dabei ruhig, klappt es am besten.", 14, R.color.leise), 10));
+        if (e.proben() > 0) k.addView(link("Alles Eingesprochene löschen", v -> {
+            if (sicher(() -> ohr.eigene.probenWeg(id))) zeigeEinsprechen(id);
+        }));
+        inhalt.addView(k);
+        inhalt.addView(abstand(knopf("Zurück", false, v -> zeigeEigene()), 16));
+        inhalt.addView(abstand(knopf("Befehl löschen", false, v -> new AlertDialog.Builder(this).setTitle("„" + e.name + "“ löschen?").setPositiveButton("Löschen", (d, w) -> {
+            if (sicher(() -> ohr.eigene.weg(id))) zeigeEigene();
+        }).setNegativeButton("Abbrechen", null).show()), 10));
+    }
+
+    private static String bitte(String name, int da) {
+        return "Sagt jetzt „" + name + "“ und wartet auf den Ton.\n" + da + " von " + Eigene.Aufnahme.MAL + " aufgenommen";
     }
 
     private void hoerWechsel() {
@@ -1095,6 +1252,10 @@ public final class MainActivity extends Activity {
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(inhalt.getWindowToken(), 0);
         inhalt.removeAllViews();
         frisch.clear();
+        zurueckZu = null;
+        hoerStand = null;
+        if (aufnahmeAus != null) aufnahmeAus.run();
+        aufnahmeAus = null;
         inhalt.addView(titel(titel));
         // Eine neue Seite beginnt oben, dieselbe bleibt beim Auffrischen, wo sie ist
         if (!titel.equals(seite)) rolle.scrollTo(0, 0);

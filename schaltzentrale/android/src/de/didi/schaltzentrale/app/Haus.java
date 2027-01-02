@@ -1,6 +1,7 @@
 package de.didi.schaltzentrale.app;
 
 import android.content.Context;
+import de.didi.schaltzentrale.kern.Eigene;
 import de.didi.schaltzentrale.kern.Fernzugriff;
 import de.didi.schaltzentrale.kern.Plan;
 import de.didi.schaltzentrale.kern.Zentrale;
@@ -27,7 +28,7 @@ final class Haus {
     }
 
     static synchronized Ohr ohr(Context c) throws IOException {
-        if (ohr == null) ohr = new Ohr(c.getApplicationContext(), zentrale(c), plan(c));
+        if (ohr == null) ohr = new Ohr(c.getApplicationContext(), zentrale(c), plan(c), new Eigene(new Tresor(c.getApplicationContext(), "befehle.bin")));
         return ohr;
     }
 

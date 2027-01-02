@@ -29,6 +29,13 @@ public class KernTest {
         Fernzugriff f = null;
         String[] handys = {null};
         Sprache sprache = new Sprache();
+        String[] eigenText = {null};
+        Zentrale.Speicher es = new Zentrale.Speicher() {
+            public String lesen() { return eigenText[0]; }
+            public void schreiben(String s) { eigenText[0] = s; }
+        };
+        Eigene eigene = new Eigene(es);
+        short[] klang = null;
         BufferedReader r = new BufferedReader(new InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
         for (String zeile; (zeile = r.readLine()) != null; ) {
             String[] a = zeile.split(" ");
@@ -48,8 +55,10 @@ public class KernTest {
                         sprache.stelle(z.geraete(), ruf, new java.util.HashSet<>(), new java.util.HashSet<>());
                         java.util.List<Gehoer.Wort> w = new java.util.ArrayList<>();
                         for (int i = 2; i < a.length; i++) { String[] p = a[i].split(":"); w.add(new Gehoer.Wort(p[0], p.length > 1 ? Double.parseDouble(p[1]) : 1)); }
-                        Sprache.Ergebnis e = sprache.satz(w, Long.parseLong(a[1]));
+                        Sprache.Ergebnis e = klang == null ? sprache.hoere(w, new short[0], 0, eigene, z.geraete(), Long.parseLong(a[1])) : sprache.hoere(w, klang, klang.length, eigene, z.geraete(), Long.parseLong(a[1]));
+                        klang = null;
                         if (e == null) { aus = "nichts"; break; }
+                        if (e.verfehlt) { aus = "verfehlt"; break; }
                         if (e.timer != 0) {
                             if (e.timer > 0) plan.timer(e.timerZiele, e.timer, e.timerAn, e.timerAnlassen); else plan.timerWeg(e.timerZiele);
                             aus = e.text + " " + e.timerZiele.size();
@@ -60,6 +69,20 @@ public class KernTest {
                         aus = e.text + " " + e.befehle.size();
                         break;
                     }
+                    case "eigen": aus = eigene.setze(a[1].equals("-") ? null : a[1], a[2].replace('_', ' '), a[3], a[4].equals("-") ? new java.util.ArrayList<>() : java.util.Arrays.asList(a[4].split(",")), a[5].equals("frei")); break; // eigen id name tat ziele frei|nur
+                    case "eigenneu": eigene = new Eigene(es); break;
+                    case "eigenzeige": {
+                        StringBuilder s = new StringBuilder();
+                        for (Eigene.Eintrag e : eigene.alle()) s.append(e.name).append("/").append(e.tat).append(e.ziele).append(e.proben()).append(e.frei ? "frei " : "nur ");
+                        aus = s.toString().trim();
+                        break;
+                    }
+                    case "lerne": { // lerne id datei datei datei, rohe 16-Bit-Werte
+                        Eigene.Aufnahme b = new Eigene.Aufnahme(a[1]);
+                        for (int i = 2; i < a.length; i++) { short[] t1 = lies(a[i]); String h = eigene.lerne(b, t1, t1.length); if (h != null) aus = h; }
+                        break;
+                    }
+                    case "klang": klang = lies(a[1]); break; // gehört zum nächsten sag
                     case "timer": plan.timer(java.util.Arrays.asList(a[2].split(",")), Integer.parseInt(a[1]), a[3].equals("an"), true); break; // timer minuten ziele an|aus
                     case "zeit": { // zeit minuten-ab-jetzt tage-ab-heute|einmal|täglich ziele an|aus
                         java.util.Calendar c = java.util.Calendar.getInstance();
@@ -129,6 +152,13 @@ public class KernTest {
             System.out.println(aus);
             System.out.flush();
         }
+    }
+
+    static short[] lies(String datei) throws Exception {
+        java.nio.ShortBuffer b = java.nio.ByteBuffer.wrap(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(datei))).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+        short[] t = new short[b.remaining()];
+        b.get(t);
+        return t;
     }
 
     /** Viele Tage im Zeitraffer, ohne echte Geräte. Liefert Kennzahlen. */

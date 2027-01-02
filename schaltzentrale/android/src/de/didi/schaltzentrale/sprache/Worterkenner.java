@@ -41,9 +41,18 @@ public final class Worterkenner implements Gehoer.Erkenner, AutoCloseable {
         return Suche.vosk_model_find_word(modell.getPointer(), wort) >= 0;
     }
 
-    public synchronized void wortschatz(Collection<String> worte) throws IOException {
+    /** saetze: einzelne Wörter oder übliche Sätze. Die Erkennung bevorzugt Wörter, die darin aufeinander folgen. */
+    public synchronized void wortschatz(Collection<String> saetze) throws IOException {
         JSONArray a = new JSONArray();
-        for (String w : worte) if (kennt(w)) a.put(w);
+        java.util.Map<String, Boolean> bekannt = new java.util.HashMap<>();
+        for (String s : saetze) {
+            boolean alle = true;
+            for (String w : s.split(" ")) {
+                if (!bekannt.containsKey(w)) bekannt.put(w, kennt(w));
+                alle &= bekannt.get(w);
+            }
+            if (alle) a.put(s);
+        }
         a.put(Sprache.FREMD);
         if (r != null) r.close();
         r = new Recognizer(modell, Gehoer.RATE, a.toString());
