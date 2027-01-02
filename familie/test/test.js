@@ -82,7 +82,7 @@ test("Zugang für Claude", () => {
   const M1 = { datum: "2026-12-28", mahlzeit: "Abend", titel: "Suppe", zutaten: [{ name: "Lauch", menge: 2, einheit: "Stange", abteilung: "Obst & Gemüse" }] };
   A.ok(!tool("essen_planen", { mahlzeiten: [M1], zutaten_auf_einkaufsliste: true }).isError); tool("essen_planen", { mahlzeiten: [Object.assign({}, M1, { titel: "Eintopf" })], zutaten_auf_einkaufsliste: true });
   tool("termin_anlegen", { titel: "Treffen", datum: L.addDays(L.keyOf(new Date()), 1), von: "23:30" }); A.ok(tool("termin_anlegen", { titel: "x", datum: "2026-12-28", kalender: "Feiertage" }).isError);
-  const u = JSON.parse(tool("uebersicht", { tage: 60 }).content[0].text); A.equal(u.essen.length, 1); A.equal(u.essen[0].titel, "Eintopf"); A.equal(u.einkaufsliste[0].menge, "4 Stange"); A.equal(u.termine.length, 1); A.ok(!JSON.stringify(u).includes("GEHEIM"));
+  const u = JSON.parse(tool("uebersicht", { tage: 60 }).content[0].text); A.equal(u.essen.length, 1); A.equal(u.essen[0].titel, "Eintopf"); A.equal(u.einkaufsliste[0].menge, "2 Stange"); A.equal(u.termine.length, 1); A.ok(!JSON.stringify(u).includes("GEHEIM"));
   tool("abhaken", { id: u.einkaufsliste[0].id }); A.equal(JSON.parse(tool("uebersicht", {}).content[0].text).einkaufsliste.length, 0);
 });
 test("Geld: Beträge, feste Posten, Budgets, Sparziele", () => {
@@ -903,4 +903,68 @@ test("Stilregeln: eine Kennung aus einer Maske trifft nicht versehentlich eine a
   const fs = require("fs"), dir = require("path").join(__dirname, ".."), css = fs.readFileSync(dir + "/style.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), js = fs.readdirSync(dir).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(dir + "/" + f, "utf8"));
   const bare = new Set(); css.split("}").forEach(r => { const [sel, body] = r.split("{"); if (body && /position:\s*(absolute|fixed)/.test(body)) sel.split(",").forEach(x => { const m = x.trim().match(/^#([\w-]+)/); if (m) bare.add(m[1]); }); });
   bare.forEach(id => A.ok(js.reduce((n, t) => n + t.split('id="' + id + '"').length - 1, 0) < 2, "#" + id + " gibt es mehrfach"));
+});
+
+// ------------------------------------------------------------------ Essensplan mit einer Datei
+const { planGuide } = require("../plan.js");
+/** Kleiner Speicher wie in der App: Änderungen anwenden, dann mit dem neuen Stand weiterrechnen */
+function kitchen(stock = [], today = "2027-01-09") {
+  let n = 0; const S = {}, uid = () => "u" + ++n, all = t => Object.keys(S).filter(k => S[k].type === t).map(k => Object.assign({ id: k }, S[k].data));
+  const put = o => { if (o.del) delete S[o.id]; else S[o.id] = JSON.parse(JSON.stringify({ type: o.type, data: o.data })); }; stock.forEach(d => put({ id: uid(), type: "stock", data: d }));
+  const ctx = () => ({ today, now: Date.parse(today + "T12:00"), meals: all("meal"), recipes: all("recipe"), shop: all("shop"), stock: all("stock"), persons: 2 }), run = ops => ops.forEach(put);
+  const K = { S, all, put, ctx, uid, run, plan: (p, C) => { const r = L.planImport(ctx(), L.parsePlan(typeof p === "string" ? p : JSON.stringify(p)), Object.assign({ rep: {}, rec: {}, home: {} }, C), uid); run(r.ops); return r; },
+    change: ch => { const r = L.changeMeals(ctx(), ch, uid); run(r.ops); return r; }, list: () => all("shop").filter(x => !x.done).map(x => (L.fmtQ(x.q, x.u) + " " + x.n).trim()).sort(), meals: () => [...new Set(all("meal").map(m => m.date))].sort().flatMap(d => L.orderDay(all("meal").filter(m => m.date === d))),
+    meal: t => all("meal").find(m => m.title === t && !m.cook), data: m => { const o = Object.assign({}, m); delete o.id; return o; } };
+  return K;
+}
+const Z = (name, menge, einheit, x) => Object.assign({ name, menge, einheit }, x), MZ = (datum, mahlzeit, titel, zutaten, x) => Object.assign({ datum, mahlzeit, titel, zutaten }, x), PL = (mahlzeiten, x) => Object.assign({ format: "familie-essensplan", version: 2, id: "t", mahlzeiten }, x);
+test("Plan: Obst und Süßes getrennt, freie Namen, mehrere Einträge im Feld, Reihenfolge der Datei", () => {
+  const K = kitchen(); K.plan(PL([MZ("2027-01-11", "Obst", "Orange", [], { kcal: 85 }), MZ("2027-01-11", "Süßes", "Schokolade", [], { kcal: 55 }), MZ("2027-01-11", "Süßes", "Bananenbrot", [], { kcal: 210 }), MZ("2027-01-11", "Nach dem Sport", "Shake", []), MZ("2027-01-11", "Frühstück", "Brei", [])]));
+  A.deepEqual(K.meals().map(m => [L.field(m), m.title, m.kcal || 0]), [["Obst", "Orange", 85], ["Süßes", "Schokolade", 55], ["Süßes", "Bananenbrot", 210], ["Nach dem Sport", "Shake", 0], ["Frühstück", "Brei", 0]]);
+  K.all("meal").forEach(m => A.ok(["Frühstück", "Mittag", "Snack", "Abend"].includes(m.slot), "ältere Versionen kennen nur diese vier: " + m.slot));
+  const o = K.meals()[0]; A.equal(L.field(Object.assign({}, o, { slot: "Abend" })), "Abend", "ein altes Gerät ändert slot, dann gilt dessen Wert");
+});
+test("Plan: erneutes Einlesen ersetzt die frühere Fassung, von Hand Eingetragenes bleibt", () => {
+  const K = kitchen(); K.put({ id: "hand", type: "meal", data: { date: "2027-01-11", slot: "Abend", title: "Pizza bei Oma", ing: [], steps: [] } });
+  const P = PL([MZ("2027-01-11", "Abend", "Suppe", [Z("Lauch", 2, "Stange")]), MZ("2027-01-12", "Abend", "Auflauf", [Z("Kartoffeln", 1, "kg")])]); const r = K.plan(P); A.equal(r.clash.length, 1); A.equal(r.clash[0].on, false);
+  A.equal(K.all("meal").length, 3); K.plan(P); A.equal(K.all("meal").length, 3); A.deepEqual(K.list(), ["1 kg Kartoffeln", "2 Stange Lauch"]);
+  P.mahlzeiten[1] = MZ("2027-01-12", "Abend", "Curry", [Z("Kichererbsen", 1, "Dose")]); const u = K.plan(P); A.ok(u.updated); A.deepEqual(K.meals().map(m => m.title).sort(), ["Curry", "Pizza bei Oma", "Suppe"]); A.deepEqual(K.list(), ["1 Dose Kichererbsen", "2 Stange Lauch"]);
+  K.plan(P, { rep: { hand: true } }); A.ok(!K.S.hand, "nur mit Haken");
+});
+test("Plan: Speisekammer mit anderen Einheiten, ca., unklar und abgelaufen", () => {
+  const K = kitchen([{ n: "Kartoffeln", q: 400, u: "g" }, { n: "Orangen", q: 5, u: "Stück" }, { n: "Milch", q: 2, u: "l", exp: "2027-01-01" }, { n: "Reis", q: 1, u: "kg" }, { n: "Kichererbsen", q: 1, u: "Dose" }]);
+  const r = K.plan(PL([MZ("2027-01-11", "Mittag", "A", [Z("Kartoffeln", 1, "kg"), Z("Orangen", 0.91, "kg"), Z("Milch", 500, "ml"), Z("Basmatireis", 200, "g")]), MZ("2027-01-12", "Mittag", "B", [Z("Kichererbsen", 1, "Dose", { hinweis: "abgetropft" })]), MZ("2027-01-13", "Mittag", "C", [Z("Kichererbsen", 1, "Dose")])]));
+  const q = n => r.list.find(z => L.fold(z.n).includes(n)); A.equal(L.fmtQ(q("kartoffel").q, q("kartoffel").u), "0,6 kg"); A.ok(!q("orange"), "0,91 kg sind etwa fünf Stück"); A.ok(q("milch"), "Abgelaufenes zählt nicht"); A.equal(q("kichererbsen").q, 1, "die eine Dose wird nicht zweimal verrechnet");
+});
+test("Plan: glutenfrei wird strikt verglichen", () => {
+  const P = h => PL([MZ("2027-01-11", "Frühstück", "Brei", [Z("Haferflocken", 300, "g", h ? { hinweis: "glutenfrei" } : {})])]);
+  let K = kitchen([{ n: "Haferflocken", q: 500, u: "g" }]); K.plan(P(true)); A.equal(K.list().length, 1); A.equal(K.all("shop")[0].note, "glutenfrei");
+  K = kitchen([{ n: "Haferflocken glutenfrei", q: 500, u: "g" }]); K.plan(P(true)); A.deepEqual(K.list(), []);
+});
+test("Plan: nichts doppelt einkaufen, Ändern und Löschen passt die offene Menge an", () => {
+  const K = kitchen(); K.put({ id: "s", type: "shop", data: { n: "Zwiebeln", q: 3, u: "Stück", d: "Obst & Gemüse" } }); K.plan(PL([MZ("2027-01-11", "Abend", "Suppe", [Z("Zwiebeln", 2, "Stück"), Z("Lauch", 2, "Stange")])]));
+  const ids = [K.meal("Suppe").id]; A.deepEqual(L.missing(K.ctx(), ids).filter(z => z.on), [], "steht schon auf der Liste"); const lauch = K.all("shop").find(x => x.n === "Lauch");
+  K.put({ id: lauch.id, type: "shop", data: Object.assign(K.data(lauch), { done: 1, doneAt: Date.parse("2027-01-09") }) }); A.deepEqual(L.missing(K.ctx(), ids).filter(z => z.on), [], "gekauft zählt auch");
+  const m = K.meal("Suppe"); K.change({ [m.id]: Object.assign(K.data(m), { ing: m.ing.map(z => /Zwiebel/.test(z.n) ? Object.assign({}, z, { q: 4 }) : z) }) }); A.deepEqual(K.list(), ["7 Stück Zwiebeln"]);
+  K.change({ [m.id]: null }); A.deepEqual(K.list(), ["3 Stück Zwiebeln"], "von Hand Eingetragenes bleibt"); A.ok(K.S[lauch.id], "Abgehaktes bleibt");
+});
+test("Plan: einmal kochen, mehrmals essen", () => {
+  const soup = { titel: "Linsensuppe", portionen: 4, zutaten: [Z("Rote Linsen", 300, "g")], schritte: [{ text: "Kochen" }] }, E = d => ({ datum: d, mahlzeit: "Mittag", rezept: "Linsensuppe", portionen: 2 }), K = kitchen();
+  K.plan(PL([E("2027-01-11"), E("2027-01-12")], { rezepte: [soup], kochen: [{ datum: "2027-01-10", rezept: "Linsensuppe", portionen: 4 }] })); const pot = K.all("meal").find(m => m.cook);
+  A.deepEqual(K.list(), ["300 g Rote Linsen"]); A.equal(pot.date, "2027-01-10"); A.equal(K.all("recipe").length, 1); K.all("meal").filter(m => !m.cook).forEach(m => { A.equal(m.from, pot.id); A.equal(m.rid, K.all("recipe")[0].id); });
+  const k2 = kitchen(); k2.plan(PL([E("2027-01-11")], { rezepte: [soup] })); A.deepEqual(k2.list(), ["150 g Rote Linsen"], "ohne Kochtag nach Portionen");
+  const two = K.plan(PL([E("2027-01-18")], { id: "zwei", rezepte: [soup] })); A.equal(two.recipes[0].st, "gleich"); A.equal(K.all("recipe").length, 1);
+});
+test("Plan: Variante umschalten ändert Kalorien und Liste", () => {
+  const K = kitchen(); K.plan(PL([MZ("2027-01-11", "Frühstück", "Brei", [Z("Haferflocken", 100, "g")], { kcal: 400, variante: "Brei", alternativen: [{ name: "Stullen", titel: "Stullen", kcal: 480, zutaten: [Z("Brot", 4, "Scheibe")] }] })]));
+  const m = K.meal("Brei"); A.match(K.list()[0], /Haferflocken/); K.change({ [m.id]: L.pickVar(K.data(m), 1) }); const s = K.meal("Stullen"); A.equal(s.kcal, 480); A.equal(s.id, m.id); A.equal(K.list().length, 1); A.match(K.list()[0], /Brot/);
+  K.change({ [m.id]: L.pickVar(K.data(s), 0) }); A.equal(K.meal("Brei").kcal, 400); A.match(K.list()[0], /Haferflocken/);
+  const H = kitchen(), P = JSON.parse(planGuide().match(/```json\n([\s\S]*?)```/)[1]), k = L.planImport(H.ctx(), L.parsePlan(JSON.stringify(P)), { rep: {}, rec: {}, home: {} }, H.uid).ask[0].k; H.plan(P, { home: { [k]: true } }); const zimt = () => H.list().some(x => /Zimt/.test(x)); A.ok(zimt());
+  const b = H.meal("Porridge"); H.change({ [b.id]: L.pickVar(H.data(b), 1) }); A.ok(!zimt()); H.change({ [b.id]: L.pickVar(H.data(H.meal("Stullen mit Käse")), 0) }); A.ok(zimt(), "als fehlend angetippt bleibt fehlend");
+});
+test("Plan: altes Format geht weiter, Formatbeschreibung ist gültig", () => {
+  const K = kitchen([], "2026-12-20"); K.plan('Hier:\n```json\n{"mahlzeiten":[{"datum":"2026-12-28","mahlzeit":"Abend","titel":"Suppe","kcal":450,"zutaten":[{"name":"Lauch","menge":2,"einheit":"Stange","abteilung":"Obst & Gemüse"}],"zubereitung":["Schneiden"]}],"einkauf":[{"name":"Lauch","menge":2,"einheit":"Stange","abteilung":"Obst & Gemüse"}]}\n```');
+  A.equal(K.meal("Suppe").steps[0], "Schneiden"); A.deepEqual(K.list(), ["2 Stange Lauch"]);
+  const p = L.parsePlan(planGuide()); A.deepEqual(p.bad, []); A.equal(p.meals.length, 5); A.equal(p.recipes.length, 2); A.equal(p.cooks.length, 1); A.equal(p.newer, false); const G = kitchen(), r = G.plan(planGuide()); A.deepEqual(r.warn, []); A.equal(r.list.length, 5); A.deepEqual(r.ask.map(z => z.n), ["Zimt"]);
+  A.equal(require("fs").readFileSync(require("path").join(__dirname, "../FORMAT-ESSENSPLAN.md"), "utf8"), planGuide());
 });

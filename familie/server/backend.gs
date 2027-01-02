@@ -276,7 +276,7 @@ function morgens() {
     ev.forEach(function (e) { L.push('• ' + (e.ad ? 'ganztägig' : hm(e.s) + '–' + hm(e.e)) + '  ' + e.t + (e.loc ? ' (' + e.loc + ')' : '')); });
     if (!ev.length) L.push('• keine Termine');
     var me = by.meal.filter(function (m) { return m.date === c.today; });
-    if (me.length) { L.push('', 'Essen'); me.forEach(function (m) { L.push('• ' + m.slot + ': ' + m.title); }); }
+    if (me.length) { L.push('', 'Essen'); FL.orderDay(me).forEach(function (m) { if (!m.cook) L.push('• ' + FL.field(m) + ': ' + m.title); else if (FL.potUsed(m, by.meal)) L.push('• Heute kochen: ' + (m.rt || m.title)); }); }
     var td = by.todo.filter(function (x) { return !x.done && x.due && x.due <= c.today && (!x.who || x.who === p.id); });
     if (td.length) { L.push('', 'To-dos'); td.forEach(function (x) { L.push('• ' + x.title); }); }
     var ch = by.chore.filter(function (x) { var d = FL.choreDue(x), w = FL.choreWho(x); return d && d <= c.today && (!w || w === p.id); });
@@ -389,11 +389,18 @@ function tuyaSchalten_(id, c, v) {
 }
 
 // ------------------------------------------------------------------ Zugang für Claude (MCP über HTTP)
-var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() } }, required: ['name'] };
+var S_ = { type: 'string' }, ING_ = { type: 'object', properties: { name: S_, menge: { type: 'number' }, einheit: S_, abteilung: { type: 'string', enum: FL_DEPTS_() }, hinweis: { type: 'string', description: 'Worauf beim Kauf zu achten ist, zum Beispiel kein Roggen' } }, required: ['name'] },
+  DISH_ = { titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, rezept: { type: 'string', description: 'Titel eines Rezepts aus rezepte oder aus der App, dann zutaten weglassen' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } };
 function FL_DEPTS_() { return ['Obst & Gemüse', 'Kräuter', 'Kühlregal', 'Fleisch & Wurst', 'Tiefkühl', 'Trockenes & Konserven', 'Backen', 'Öl, Essig & Gewürze', 'Getränke', 'Drogerie & Haushalt', 'Sonstiges']; }
 var TOOLS_ = [
   { name: 'uebersicht', description: 'Zeigt Termine, Essensplan, Speisekammer, Einkaufsliste, offene To-dos, Haushaltsaufgaben, Freunde und Verwandte (zuletzt gesehen oder gesprochen) und Hinweise der Familie. Zuerst aufrufen, bevor du etwas planst.', inputSchema: { type: 'object', properties: { tage: { type: 'integer', minimum: 1, maximum: 60, description: 'Tage ab heute, Standard 14' } } }, annotations: { readOnlyHint: true } },
-  { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein. Eine vorhandene Mahlzeit am selben Tag und zur selben Tageszeit wird ersetzt. Mengen gelten für die ganze Familie.', inputSchema: { type: 'object', properties: { mahlzeiten: { type: 'array', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', enum: ['Frühstück', 'Mittag', 'Snack', 'Abend'] }, titel: S_, kcal: { type: 'number', description: 'pro Person' }, portionen: { type: 'number' }, zutaten: { type: 'array', items: ING_ }, zubereitung: { type: 'array', items: S_ } }, required: ['datum', 'mahlzeit', 'titel'] } }, zutaten_auf_einkaufsliste: { type: 'boolean' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
+  { name: 'essen_planen', description: 'Trägt Mahlzeiten in den Essensplan ein, auf Wunsch mit Rezepten, Kochtagen, Einkauf und Vorrat in einem Aufruf. Der Name der Mahlzeit ist frei, mehrere Einträge im selben Feld sind erlaubt. Ein Plan mit derselben id ersetzt seine frühere Fassung. Von Hand Eingetragenes bleibt stehen, außer vorhandene_ersetzen ist gesetzt. Mengen gelten für alle zusammen, die Speisekammer zieht die App selbst ab.', inputSchema: { type: 'object', properties: {
+    id: { type: 'string', description: 'Kennung des Plans, bei Änderungen gleich lassen' }, personen: { type: 'number' },
+    mahlzeiten: { type: 'array', items: { type: 'object', properties: Object.assign({ datum: { type: 'string', description: 'JJJJ-MM-TT' }, mahlzeit: { type: 'string', description: 'Frühstück, Mittag, Obst, Süßes, Snack, Abend oder ein eigener Name' }, variante: { type: 'string', description: 'Name dieser Fassung, wenn es alternativen gibt' }, alternativen: { type: 'array', items: { type: 'object', properties: Object.assign({ name: S_ }, DISH_), required: ['name'] } }, hinweis: S_ }, DISH_), required: ['datum', 'mahlzeit'] } },
+    rezepte: { type: 'array', items: { type: 'object', properties: { titel: S_, portionen: { type: 'number' }, minuten: { type: 'number' }, kcal: { type: 'number', description: 'pro Portion' }, tags: { type: 'array', items: S_ }, quelle: S_, notiz: S_, zutaten: { type: 'array', items: ING_ }, schritte: { type: 'array', items: { type: 'object', properties: { abschnitt: S_, text: S_ }, required: ['text'] } } }, required: ['titel', 'zutaten'] } },
+    kochen: { type: 'array', description: 'Nur wenn einmal für mehrere Mahlzeiten gekocht wird', items: { type: 'object', properties: { datum: { type: 'string', description: 'JJJJ-MM-TT' }, rezept: S_, portionen: { type: 'number' }, hinweis: S_ }, required: ['datum', 'rezept'] } },
+    einkauf: { type: 'array', items: ING_, description: 'Gesamtbedarf, ohne die Speisekammer abzuziehen' }, vorrat: { type: 'array', items: ING_, description: 'Was vermutlich zu Hause ist' },
+    zutaten_auf_einkaufsliste: { type: 'boolean' }, vorhandene_ersetzen: { type: 'boolean', description: 'Ersetzt auch von Hand Eingetragenes zur selben Zeit. Nur, wenn die Familie das möchte' } }, required: ['mahlzeiten'] }, annotations: { destructiveHint: true } },
   { name: 'einkauf_hinzufuegen', description: 'Setzt Sachen auf die Einkaufsliste. Gleiche Sachen mit gleicher Einheit werden zusammengezählt.', inputSchema: { type: 'object', properties: { sachen: { type: 'array', items: ING_ } }, required: ['sachen'] }, annotations: { destructiveHint: false } },
   { name: 'todo_hinzufuegen', description: 'Legt ein To-do an.', inputSchema: { type: 'object', properties: { titel: S_, faellig: { type: 'string', description: 'JJJJ-MM-TT' }, person: S_ }, required: ['titel'] }, annotations: { destructiveHint: false } },
   { name: 'abhaken', description: 'Hakt einen Eintrag der Einkaufsliste oder ein To-do ab. Die Kennung steht in der Übersicht.', inputSchema: { type: 'object', properties: { id: S_ }, required: ['id'] }, annotations: { destructiveHint: false } },
@@ -432,8 +439,8 @@ function tool_(name, a) {
     calList_().forEach(function (k) { names[k.id] = k.name; });
     return JSON.stringify({ heute: t, wochentag: FL.WDL[FL.wday(t)], familie: by.person.map(function (p) { return p.name; }),
       termine: c.events.filter(function (e) { return FL.evTo(e) >= t && FL.evFrom(e) <= to; }).map(function (e) { return { titel: e.t, von: e.s, bis: e.e, ganztaegig: e.ad || undefined, ort: e.loc, kalender: names[e.cal], beruflich: FL.isWork(e, c.cfg) || undefined }; }),
-      essen: by.meal.filter(function (m) { return m.date >= FL.addDays(t, -7) && m.date <= to; }).map(function (m) { return { datum: m.date, mahlzeit: m.slot, titel: m.title, kcal: m.kcal || undefined }; }),
-      einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, abteilung: x.d }; }),
+      essen: by.meal.filter(function (m) { return m.date >= FL.addDays(t, -7) && m.date <= to; }).map(function (m) { return m.cook ? { datum: m.date, kochen: m.rt || m.title } : { datum: m.date, mahlzeit: FL.field(m), titel: m.title, kcal: m.kcal || undefined, varianten: m.vars ? m.vars.map(function (v) { return v.n; }) : undefined }; }),
+      einkaufsliste: by.shop.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, name: x.n, menge: FL.fmtQ(x.q, x.u) || undefined, hinweis: x.note || undefined, abteilung: x.d }; }),
       todos: by.todo.filter(function (x) { return !x.done; }).map(function (x) { return { id: x.id, titel: x.title, faellig: x.due || undefined, person: nm(x.who) || undefined }; }),
       haushalt: by.chore.map(function (x) { return { aufgabe: x.title, faellig: FL.choreDue(x), dran: nm(FL.choreWho(x)) || undefined }; }),
       freunde: by.friend.map(function (f) { var s = FL.seen(f, c.hist.concat(c.events), t); var k = FL.contact(f, c.hist.concat(c.events), t); return { name: f.name, familie: f.kind === 'fam' || undefined, zuletzt_gesprochen: k.last || undefined, wunschabstand_gespraech_tage: +f.talk || undefined, zuletzt: s.last, naechstes_treffen: s.next || undefined, wunschabstand_tage: +f.every || undefined }; }),
@@ -441,14 +448,14 @@ function tool_(name, a) {
       hinweise: FL.hints(c).map(function (h) { return h.title + '. ' + h.text + (h.slots ? ' ' + h.slots.map(function (s) { return s.day + ' ' + s.from; }).join(', ') : ''); }) });
   }
   if (name === 'essen_planen') {
-    var p = FL.parsePlan({ mahlzeiten: a.mahlzeiten }), ops = [], ings = [];
-    p.meals.forEach(function (m) {
-      by.meal.filter(function (o) { return o.date === m.date && o.slot === m.slot; }).forEach(function (o) { ops.push({ id: o.id, del: true }); });
-      ops.push({ id: neu_(), type: 'meal', data: m }); ings = ings.concat(m.ing);
-    });
-    if (a.zutaten_auf_einkaufsliste) ops = ops.concat(shopAdd_(by, ings));
-    write_(ops);
-    return p.meals.length + ' Mahlzeiten eingetragen' + (a.zutaten_auf_einkaufsliste ? ', Zutaten stehen auf der Einkaufsliste' : '') + (p.bad.length ? '. Nicht lesbar: ' + p.bad.join(', ') : '') + '.';
+    var src = {}; ['id', 'titel', 'personen', 'mahlzeiten', 'rezepte', 'kochen', 'einkauf', 'vorrat'].forEach(function (k) { if (a[k] != null) src[k] = a[k]; });
+    var p = FL.parsePlan(src), shop = a.zutaten_auf_einkaufsliste != null ? !!a.zutaten_auf_einkaufsliste : !!(a.einkauf && a.einkauf.length);
+    var r = FL.planImport({ today: t, now: Date.now(), meals: by.meal, recipes: by.recipe, shop: by.shop, stock: by.stock, persons: by.person.length || null }, p, { all: !!a.vorhandene_ersetzen, list: shop }, neu_);
+    write_(r.ops); var stay = r.clash.filter(function (c) { return !c.on; });
+    return r.meals.filter(function (m) { return !m.cook; }).length + ' Mahlzeiten eingetragen' + (r.recipes.some(function (x) { return x.take; }) ? ', dazu Rezepte' : '') + (shop ? ', ' + r.list.length + ' Sachen stehen auf der Einkaufsliste, die Speisekammer ist abgezogen' : '') + '.'
+      + (shop && r.ask.length ? ' Bitte fragen, ob das noch da ist: ' + r.ask.map(function (x) { return x.n; }).join(', ') + '.' : '')
+      + (stay.length ? ' Zur selben Zeit von Hand eingetragen und stehen geblieben: ' + stay.map(function (c) { return c.o.date + ' ' + FL.field(c.o) + ': ' + c.o.title; }).join('; ') + '. Ersetzen nur auf Wunsch mit vorhandene_ersetzen.' : '')
+      + (r.warn.length ? ' ' + r.warn.join(' ') : '') + (p.bad.length ? ' Nicht lesbar: ' + p.bad.join(', ') + '.' : '');
   }
   if (name === 'einkauf_hinzufuegen') { var o2 = shopAdd_(by, (a.sachen || []).slice(0, 200).map(FL.ing)); write_(o2); return o2.length + ' Einträge auf der Einkaufsliste ergänzt.'; }
   if (name === 'todo_hinzufuegen') {

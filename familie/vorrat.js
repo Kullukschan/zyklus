@@ -90,6 +90,7 @@ function bindShares(f, kcal, free) {
   f.addEventListener("input", up); up(); return { read, up };
 }
 function cookSheet(meal) {
+  const mid = meal && meal.id; if (meal && meal.cook) meal = Object.assign({}, meal, { title: meal.rt || meal.title, kcal: meal.kp });
   const X = [], stock = () => all("stock").filter(s => s.q > 0), miss = [];
   if (meal) (meal.ing || []).forEach(z => { const s = L.findStock(stock().filter(s => !X.some(x => x.id === s.id)), z.n); if (s) { const n = L.needOf(s, z); X.push({ id: s.id, q: n || (L.isWeight(s.u) ? 0 : Math.min(1, s.q)), sure: n != null }); } else miss.push(z.n); });
   const por = meal && meal.kcal ? meal.kcal * (meal.por || persons().length) : null;
@@ -113,7 +114,7 @@ function cookSheet(meal) {
       e.preventDefault(); const d = fd(f), r = sh.read(); if (r.bad || r.over) return toast($("rs").textContent, 4000); if (d.kcal.trim() && kval() == null) return toast("Die Kalorien kann ich nicht lesen");
       for (const x of X) { const s = get(x.id); if (!s) return toast("Eine Zutat wurde gerade auf einem anderen Handy aufgebraucht", 4000); if (!x.q) return toast("Bei " + s.n + " fehlt die Menge"); if (x.q > s.q + 0.001) return toast("Von " + s.n + " sind nur " + Q(s.q, s.u) + " da", 4000); }
       closeSheet(); const used = X.map(x => takeStock(x.id, x.q)).filter(Boolean), parts = Object.keys(r.r).map(w => ({ w, p: r.r[w], d: d.d }));
-      put("dish", { t: d.t.trim(), d: d.d, at: Date.now(), kcal: kval(), parts, bad: 0, used }, uid()); toast("Eingetragen"); offerShop(used);
+      put("dish", { t: d.t.trim(), d: d.d, at: Date.now(), kcal: kval(), parts, bad: 0, used }, uid()); const m1 = mid && S.items[mid] && get(mid); if (m1) put("meal", Object.assign(m1, { ck: d.d })); toast("Eingetragen"); offerShop(used);
     };
   });
 }

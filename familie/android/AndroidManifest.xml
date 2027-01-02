@@ -49,6 +49,14 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
+            <!-- Essensplan von Claude als Datei oder Text -->
+            <intent-filter android:label="Essensplan in Familie">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
         <!-- Pflicht für Health Connect: erklärt, wofür die Daten gelesen werden -->
         <activity android:name=".PrivacyActivity" android:exported="true" android:label="Gesundheitsdaten in der Familien-App">

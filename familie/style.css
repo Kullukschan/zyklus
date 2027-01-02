@@ -159,7 +159,7 @@ label.c small { display: block; }
 .code { font: 13px/1.4 ui-monospace, monospace; word-break: break-all; }
 .qr { background: #fff; border-radius: 14px; padding: 8px; max-width: 280px; margin: 12px auto; display: block; }
 .steps { padding-left: 22px; } .steps li { margin: 8px 0; }
-.toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; z-index: 20; width: max-content; max-width: 90vw; }
+.toast { position: fixed; pointer-events: none; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; z-index: 20; width: max-content; max-width: 90vw; }
 .demo { background: var(--acc); color: var(--accink); padding: 8px 16px; font-size: 14px; text-align: center; }
 .demo button { background: none; border: 0; text-decoration: underline; font-weight: 700; min-height: 32px; }
 
@@ -335,3 +335,9 @@ summary small { font-weight: 400; color: var(--mute); margin-left: 10px; }
 .zfl .chip { touch-action: auto; cursor: pointer; text-align: center; } .zfl .chip small { display: block; font-weight: 400; }
 #an { min-height: 0; height: min(38vh, 300px); resize: none; }
 #as:empty { display: none; }
+
+/* Essensplan: Zeile mit Knöpfen für Variante und Rezept */
+.mrow { display: flex; align-items: center; gap: 8px; } .mrow .meal { flex: 1; min-width: 0; width: auto; } .mrow .meal b { overflow-wrap: anywhere; } .mrow small { display: block; font-weight: 400; font-size: 14px; color: var(--mute); } .mrow .btn { flex: none; max-width: 42%; overflow-wrap: anywhere; }
+.mrow.cook { border-left: 4px solid var(--acc); padding-left: 10px; margin: 6px 0; background: var(--soft); border-radius: 10px; padding-right: 8px; } .mrow.off { opacity: .6; }
+.vgrp { margin: 14px 0 0; } .undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } small.nt { display: block; font-weight: 400; font-size: 14px; color: var(--mute); }
+.mrow.cook .btn { background: var(--bg, #fff); }

@@ -244,7 +244,7 @@ Was mit gleichem Titel und Beginn schon im Kalender steht, ist abgewählt. Gesun
 
 ## 5. Claude
 
-**Essen planen, geht mit beiden Konten:** Unter „Mehr“, „Claude“ kopiert die App einen fertigen Auftrag mit euren Wünschen und freien Abenden. Du fügst ihn bei Claude ein und die Antwort wieder in der App, unter **Fertigen Plan einfügen**. Die App zeigt gleich, wie viele Mahlzeiten sie erkannt hat. Tippe auf **Weiter** und dann auf **Übernehmen**. Rezepte und Einkaufsliste sind dann eingetragen. Hast du schon einen Plan in einem anderen Chat, kopiere dort unter **Der Plan wird nicht erkannt?** den passenden Auftrag hinein und nimm die neue Antwort.
+**Essen planen, geht mit beiden Konten:** Unter **Essen**, **Mit Claude planen** kopiert die App einen fertigen Auftrag mit euren Wünschen, der Speisekammer und freien Abenden. Du fügst ihn bei Claude ein und liest die Antwort unter **Essensplan einlesen** wieder ein. Wie das geht, steht in Abschnitt 7 unter „Essensplan einlesen“.
 
 **Claude am Computer direkt verbinden:** Damit liest Claude eure Termine, den Essensplan und die Listen selbst und trägt auf Wunsch etwas ein.
 
@@ -400,6 +400,23 @@ Unter **Essen**, oben auf **Speisekammer**.
 Die App sucht die Nummer online und schlägt Name, Packungsgröße, Kalorien und Ort vor. Prüf die Liste, trag bei Bedarf das Haltbarkeitsdatum ein und speichere. Dasselbe Produkt zweimal gescannt zählt als zwei. Was die Suche nicht kennt, trägst du einmal ein, danach merkt es sich die App. Die Suche lässt sich im selben Fenster abschalten.
 
 Trägst du ein Haltbarkeitsdatum ein, erinnert die App rechtzeitig. Auf dem Bon steht es nicht.
+
+### Essensplan einlesen
+
+Unter **Essen** auf **Essensplan einlesen** tippen, die Datei von Claude wählen oder die ganze Antwort einfügen, dann **Übernehmen**. Mahlzeiten, Rezepte und Einkauf dürfen zusammen in einer Datei stehen. In der Android-App geht es auch aus einer anderen App über **Teilen** und **Essensplan in Familie**.
+
+- **Habt ihr das noch?** Hier steht, was der Plan als vorhanden annimmt. Tippe an, was fehlt, dann kommt es auf die Liste.
+- **Steht zur selben Zeit schon etwas da,** bleibt beides stehen. Erst mit dem Haken wird eine von Hand eingetragene Mahlzeit ersetzt. Eine neue Fassung desselben Plans ersetzt nur die alte Fassung.
+- **Rückgängig** nimmt das ganze Einlesen zurück: Mahlzeiten, Rezepte und Einkaufsliste. Abgehaktes bleibt. Das geht auf dem Gerät, auf dem du eingelesen hast.
+- **Felder:** Frühstück, Mittag, Obst, Süßes, Snack, Abend oder ein eigener Name. Pro Feld gehen mehrere Einträge.
+- **Varianten:** Der Knopf mit ⇄ schaltet einen Tag um. Die Knöpfe über der Woche schalten alle kommenden Tage des Plans um. Kalorien und offene Einkaufsliste ändern sich mit.
+- **Kochtag:** Wird einmal für mehrere Mahlzeiten gekocht, steht am Kochtag **Kochen** mit den Mahlzeiten, für die es reicht. Eingekauft wird nur einmal.
+- **Einkaufsliste:** Die App zieht ab, was in der Speisekammer ist, und rechnet Einheiten um. Geschätztes trägt „ca.“. Passt etwas nur vielleicht, bleibt es auf der Liste. Abgelaufenes zählt nicht, und „glutenfrei“ muss auch in der Speisekammer so stehen.
+- **Änderst oder löschst du eine Mahlzeit,** passt sich die offene Menge auf der Liste an. Von Hand Eingetragenes und Abgehaktes bleibt.
+
+**Plan aus einem anderen Chat:** Unter **Essensplan einlesen**, **Format für andere Chats** kopierst du die Formatbeschreibung für Claude. Dieselbe Beschreibung steht in [FORMAT-ESSENSPLAN.md](FORMAT-ESSENSPLAN.md).
+
+**Beide Handys aktualisieren:** Ein Handy mit älterer Version zeigt Obst und Süßes als Snack und verliert nichts. Ändert es dort eine Mahlzeit, passt sich die Einkaufsliste nicht an.
 
 ### Rezepte
 
